@@ -1,5 +1,5 @@
-// Plattformteil für Windows: LoadLibraryExW, CreateProcessW in einem Job-Objekt (Dienste enden mit der
-// Engine), WinHTTP (nur https, Proxy automatisch), BCryptGenRandom.
+// Platform part for Windows: LoadLibraryExW, CreateProcessW in a job object (services end with the
+// engine), WinHTTP (https only, automatic proxy), BCryptGenRandom.
 #include <windows.h>
 #include <bcrypt.h>
 #include <winhttp.h>
@@ -10,9 +10,9 @@
 #include <functional>
 #include <vector>
 
-#include "kw/platform.hpp"
+#include "sb/platform.hpp"
 
-namespace kw {
+namespace sb {
 namespace {
 
 std::wstring widen(const std::string& s) {
@@ -36,13 +36,13 @@ std::string last_error_text() {
     wchar_t* buf = nullptr;
     const DWORD n = FormatMessageW(FORMAT_MESSAGE_ALLOCATE_BUFFER | FORMAT_MESSAGE_FROM_SYSTEM | FORMAT_MESSAGE_IGNORE_INSERTS,
                                    nullptr, code, 0, reinterpret_cast<wchar_t*>(&buf), 0, nullptr);
-    std::string text = n != 0 && buf != nullptr ? narrow(std::wstring(buf, n)) : "Fehler " + std::to_string(code);
+    std::string text = n != 0 && buf != nullptr ? narrow(std::wstring(buf, n)) : "error " + std::to_string(code);
     if (buf != nullptr) LocalFree(buf);
     while (!text.empty() && (text.back() == '\n' || text.back() == '\r' || text.back() == ' ')) text.pop_back();
     return text;
 }
 
-// ── Module ───────────────────────────────────────────────────────────────────
+// ── Modules ─────────────────────────────────────────────────────────────────
 class WinModule : public LoadedModule {
 public:
     explicit WinModule(HMODULE h) : h_(h) {}
@@ -64,7 +64,7 @@ private:
 class WinLoader : public ModuleLoader {
 public:
     std::unique_ptr<LoadedModule> load(const std::filesystem::path& file, std::string& error) override {
-        // Abhängige DLLs nur aus dem App-Ordner und System32 – nicht aus dem aktuellen Ordner.
+        // Dependent DLLs only from the app folder and System32 – not from the current folder.
         HMODULE h = LoadLibraryExW(file.c_str(), nullptr,
                                    LOAD_LIBRARY_SEARCH_DLL_LOAD_DIR | LOAD_LIBRARY_SEARCH_SYSTEM32);
         if (h == nullptr) {
@@ -75,7 +75,7 @@ public:
     }
 };
 
-// ── Prozesse ────────────────────────────────────────────────────────────────
+// ── Processes ───────────────────────────────────────────────────────────────
 class WinProcess : public Process {
 public:
     WinProcess(HANDLE process, HANDLE job) : process_(process), job_(job) {}
@@ -132,7 +132,7 @@ public:
         std::wstring cmd = quote_arg(exe.wstring());
         for (const auto& a : args) cmd += L" " + quote_arg(widen(a));
 
-        // Umgebung: aktuelle plus eigene Variablen (eigene überschreiben gleichnamige)
+        // Environment: current plus our own variables (ours override those with the same name)
         std::vector<std::wstring> vars;
         if (wchar_t* block = GetEnvironmentStringsW()) {
             for (const wchar_t* p = block; *p != L'\0'; p += wcslen(p) + 1) {
@@ -203,7 +203,7 @@ public:
     bool download(const std::string& url, const std::filesystem::path& to, std::string& error) override {
         std::ofstream out(to, std::ios::binary | std::ios::trunc);
         if (!out) {
-            error = "Datei nicht schreibbar";
+            error = "file not writable";
             return false;
         }
         int status = 0;
@@ -232,18 +232,18 @@ private:
         uc.dwUrlPathLength = static_cast<DWORD>(-1);
         uc.dwExtraInfoLength = static_cast<DWORD>(-1);
         if (!WinHttpCrackUrl(wurl.c_str(), 0, 0, &uc)) {
-            error = "URL ungültig";
+            error = "invalid URL";
             return false;
         }
         if (uc.nScheme != INTERNET_SCHEME_HTTPS) {
-            error = "nur https erlaubt";
+            error = "only https is allowed";
             return false;
         }
         const std::wstring host(uc.lpszHostName, uc.dwHostNameLength);
         std::wstring path(uc.lpszUrlPath, uc.dwUrlPathLength);
         if (uc.lpszExtraInfo != nullptr) path.append(uc.lpszExtraInfo, uc.dwExtraInfoLength);
 
-        Handle session(WinHttpOpen(L"KlangWerk/2", WINHTTP_ACCESS_TYPE_AUTOMATIC_PROXY, WINHTTP_NO_PROXY_NAME,
+        Handle session(WinHttpOpen(L"SoundBar/2", WINHTTP_ACCESS_TYPE_AUTOMATIC_PROXY, WINHTTP_NO_PROXY_NAME,
                                    WINHTTP_NO_PROXY_BYPASS, 0));
         if (session.h == nullptr) {
             error = last_error_text();
@@ -282,7 +282,7 @@ private:
             }
             if (read == 0) break;
             if (!sink(buf.data(), read)) {
-                error = "Schreiben fehlgeschlagen";
+                error = "writing failed";
                 return false;
             }
         }
@@ -301,4 +301,4 @@ bool secure_random(void* buf, std::size_t size) {
                            BCRYPT_USE_SYSTEM_PREFERRED_RNG) == 0;
 }
 
-}  // namespace kw
+}  // namespace sb

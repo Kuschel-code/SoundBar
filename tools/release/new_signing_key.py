@@ -1,15 +1,15 @@
 #!/usr/bin/env python3
-"""Erzeugt den Release-Signaturschlüssel von KlangWerk (minisign-Format, ohne Passwort für die CI).
+"""Creates the SoundBar release signing key (minisign format, no password, for CI).
 
-  python3 tools/release/new_signing_key.py --repo Kuschel-code/KlangWerk
+  python3 tools/release/new_signing_key.py --repo Kuschel-code/SoundBar
 
-- schreibt keys/klangwerk-release.pub – öffentlich; kommt ins Repository und wird in den Updater eingebaut
-- schreibt den geheimen Schlüssel nach ~/.config/klangwerk/minisign-release.key (nur für dich lesbar)
-- hinterlegt ihn als GitHub-Secret MINISIGN_SECRET_KEY über `gh secret set` (es wird nichts davon ausgegeben)
+- writes keys/soundbar-release.pub – public; goes into the repository and is built into the updater
+- writes the secret key to ~/.config/soundbar/minisign-release.key (readable only by you)
+- stores it as the GitHub secret MINISIGN_SECRET_KEY via `gh secret set` (nothing of it is printed)
 
-Bricht ab, wenn schon ein Schlüssel existiert: Ein neuer Schlüssel macht Updates für alle installierten
-Versionen unmöglich, die nur den alten öffentlichen Schlüssel kennen. Dann bewusst mit --force.
-Braucht pynacl (pip install pynacl) und für das Secret die GitHub-CLI `gh`.
+Stops if a key already exists: a new key makes updates impossible for every installed
+version that only knows the old public key. Replace deliberately with --force.
+Needs pynacl (pip install pynacl) and, for the secret, the GitHub CLI `gh`.
 """
 
 from __future__ import annotations
@@ -25,29 +25,29 @@ ROOT = HERE.parent.parent
 sys.path.insert(0, str(HERE))
 import minisign_py as ms  # noqa: E402
 
-DEFAULT_PUB = ROOT / "keys" / "klangwerk-release.pub"
-DEFAULT_SECRET = Path.home() / ".config" / "klangwerk" / "minisign-release.key"
+DEFAULT_PUB = ROOT / "keys" / "soundbar-release.pub"
+DEFAULT_SECRET = Path.home() / ".config" / "soundbar" / "minisign-release.key"
 SECRET_NAME = "MINISIGN_SECRET_KEY"
 
 
 def main(argv: list[str] | None = None) -> int:
-    ap = argparse.ArgumentParser(description="Release-Signaturschlüssel erzeugen und als GitHub-Secret hinterlegen")
-    ap.add_argument("--repo", help="GitHub-Repository owner/name für das Secret")
+    ap = argparse.ArgumentParser(description="Create the release signing key and store it as a GitHub secret")
+    ap.add_argument("--repo", help="GitHub repository owner/name for the secret")
     ap.add_argument("--pub", type=Path, default=DEFAULT_PUB)
     ap.add_argument("--secret", type=Path, default=DEFAULT_SECRET)
-    ap.add_argument("--no-secret", action="store_true", help="kein GitHub-Secret setzen")
-    ap.add_argument("--force", action="store_true", help="vorhandenen Schlüssel ersetzen")
+    ap.add_argument("--no-secret", action="store_true", help="do not set a GitHub secret")
+    ap.add_argument("--force", action="store_true", help="replace an existing key")
     args = ap.parse_args(argv)
     if not args.no_secret and not args.repo:
-        ap.error("--repo fehlt (oder --no-secret)")
+        ap.error("--repo is missing (or pass --no-secret)")
     for p in (args.pub, args.secret):
         if p.exists() and not args.force:
-            print(f"FEHLER: {p} existiert schon – nichts geändert (bewusst ersetzen mit --force).", file=sys.stderr)
+            print(f"ERROR: {p} already exists – nothing changed (replace deliberately with --force).", file=sys.stderr)
             return 1
     try:
         kp = ms.generate()
     except ms.MinisignError as e:
-        print(f"FEHLER: {e}", file=sys.stderr)
+        print(f"ERROR: {e}", file=sys.stderr)
         return 1
     secret_text = ms.secret_key_text(kp)
     args.secret.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
@@ -56,16 +56,16 @@ def main(argv: list[str] | None = None) -> int:
         f.write(secret_text)
     args.pub.parent.mkdir(parents=True, exist_ok=True)
     args.pub.write_text(ms.public_key_text(kp), encoding="utf-8")
-    print(f"Schlüssel-ID      {ms.key_id_hex(kp.key_id)}")
-    print(f"öffentlich        {args.pub}")
-    print(f"geheim            {args.secret}  (nur für dich lesbar; offline sichern)")
+    print(f"key ID            {ms.key_id_hex(kp.key_id)}")
+    print(f"public            {args.pub}")
+    print(f"secret            {args.secret}  (readable only by you; back it up offline)")
     if not args.no_secret:
         res = subprocess.run(["gh", "secret", "set", SECRET_NAME, "--repo", args.repo],
                              input=secret_text, text=True, capture_output=True)
         if res.returncode != 0:
-            print(f"FEHLER: Secret konnte nicht gesetzt werden: {res.stderr.strip()}", file=sys.stderr)
+            print(f"ERROR: could not set the secret: {res.stderr.strip()}", file=sys.stderr)
             return 1
-        print(f"GitHub-Secret     {SECRET_NAME} in {args.repo} gesetzt")
+        print(f"GitHub secret     {SECRET_NAME} set in {args.repo}")
     return 0
 
 

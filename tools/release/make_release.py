@@ -1,18 +1,18 @@
 #!/usr/bin/env python3
-"""Baut die Release-Dateien von KlangWerk aus dem Ordner mit den installierten Dateien.
+"""Builds the SoundBar release files from the folder with the installed files.
 
-  python3 tools/release/make_release.py --version 2.0.0-alpha.1 --app-dir dist/app --out dist/release \\
-      [--previous previous/release-manifest.json] [--driver-version 2.0.0.1] [--released 2026-12-05T12:00:00Z]
+  python3 tools/release/make_release.py --version 1.0.0-alpha.1 --app-dir dist/app --out dist/release \\
+      [--previous previous/release-manifest.json] [--driver-version 1.0.0.1] [--released 2026-12-05T12:00:00Z]
 
-Erzeugt in --out:
-  KlangWerk-<v>-win-x64.zip                Vollpaket (reproduzierbar: sortiert, feste Zeitstempel)
-  KlangWerk-<alt>-to-<v>-win-x64.zip       Delta mit geänderten und neuen Dateien (nur mit --previous)
-  release-manifest.json                    Version, Kanal, jede Datei mit Größe und SHA-256, Pakete
-  SHA256SUMS                               Prüfsummen aller Release-Dateien ("<hex>  <name>")
+Writes to --out:
+  SoundBar-<v>-win-x64.zip                 full package (reproducible: sorted, fixed timestamps)
+  SoundBar-<old>-to-<v>-win-x64.zip        delta with changed and new files (only with --previous)
+  release-manifest.json                    version, channel, every file with size and SHA-256, packages
+  SHA256SUMS                               checksums of all release files ("<hex>  <name>")
 
-Die CI signiert danach release-manifest.json und SHA256SUMS mit minisign (*.minisig).
-Der Updater (core/include/kw/update.hpp) liest genau dieses Format.
-Nur Standardbibliothek (Python ≥ 3.11).
+CI then signs release-manifest.json and SHA256SUMS with minisign (*.minisig).
+The updater (core/include/sb/update.hpp) reads exactly this format.
+Standard library only (Python ≥ 3.11).
 """
 
 from __future__ import annotations
@@ -28,12 +28,12 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from make_app_package import SEMVER_RE, _zip_entry, sha256_file  # noqa: E402
 from make_catalog import semver_key  # noqa: E402
 
-PRODUCT = "KlangWerk"
+PRODUCT = "SoundBar"
 PLATFORM = "windows-x64"
 ZIP_PLATFORM = "win-x64"
 MANIFEST = "release-manifest.json"
 SUMS = "SHA256SUMS"
-MIN_UPDATER = "2.0.0-alpha.1"   # ältester Updater, der dieses Format versteht
+MIN_UPDATER = "1.0.0-alpha.1"   # oldest updater that understands this format
 
 
 class ReleaseError(Exception):
@@ -43,7 +43,7 @@ class ReleaseError(Exception):
 def channel_of(version: str) -> str:
     m = SEMVER_RE.match(version)
     if not m:
-        raise ReleaseError(f"Version {version!r} ist keine SemVer-Version")
+        raise ReleaseError(f"version {version!r} is not a SemVer version")
     pre = m.group(4)
     if not pre:
         return "stable"
@@ -52,15 +52,15 @@ def channel_of(version: str) -> str:
 
 def collect(app_dir: Path) -> list[tuple[str, Path]]:
     if not app_dir.is_dir():
-        raise ReleaseError(f"{app_dir} ist kein Ordner")
+        raise ReleaseError(f"{app_dir} is not a folder")
     files = []
     for p in sorted(app_dir.rglob("*")):
         if p.is_symlink():
-            raise ReleaseError(f"symbolische Verknüpfung nicht erlaubt: {p}")
+            raise ReleaseError(f"symbolic links are not allowed: {p}")
         if p.is_file():
             files.append((p.relative_to(app_dir).as_posix(), p))
     if not files:
-        raise ReleaseError(f"{app_dir} ist leer")
+        raise ReleaseError(f"{app_dir} is empty")
     return files
 
 
@@ -74,19 +74,19 @@ def write_zip(path: Path, files: list[tuple[str, Path]]) -> dict:
 def load_previous(path: Path, version: str) -> dict:
     prev = json.loads(path.read_text(encoding="utf-8"))
     if prev.get("product") != PRODUCT or prev.get("format") != 1:
-        raise ReleaseError(f"{path} ist kein KlangWerk-Release-Manifest")
+        raise ReleaseError(f"{path} is not a SoundBar release manifest")
     pv = prev.get("version", "")
     if not SEMVER_RE.match(pv):
-        raise ReleaseError(f"{path}: Version {pv!r} ungültig")
+        raise ReleaseError(f"{path}: invalid version {pv!r}")
     if semver_key(pv) >= semver_key(version):
-        raise ReleaseError(f"Vorgänger {pv} ist nicht älter als {version}")
+        raise ReleaseError(f"previous version {pv} is not older than {version}")
     return prev
 
 
 def build_release(version: str, app_dir: Path, out: Path, previous: Path | None = None,
                   driver_version: str | None = None, released: str | None = None) -> dict:
     if not SEMVER_RE.match(version):
-        raise ReleaseError(f"Version {version!r} ist keine SemVer-Version")
+        raise ReleaseError(f"version {version!r} is not a SemVer version")
     files = collect(app_dir)
     out.mkdir(parents=True, exist_ok=True)
     entries = [{"path": arc, "size": p.stat().st_size, "sha256": sha256_file(p)} for arc, p in files]
@@ -122,19 +122,19 @@ def build_release(version: str, app_dir: Path, out: Path, previous: Path | None 
 
 
 def main(argv: list[str] | None = None) -> int:
-    ap = argparse.ArgumentParser(description="KlangWerk-Release-Dateien bauen")
+    ap = argparse.ArgumentParser(description="Build the SoundBar release files")
     ap.add_argument("--version", required=True)
-    ap.add_argument("--app-dir", type=Path, required=True, help="Ordner mit den installierten Dateien")
+    ap.add_argument("--app-dir", type=Path, required=True, help="folder with the installed files")
     ap.add_argument("--out", type=Path, required=True)
-    ap.add_argument("--previous", type=Path, help="release-manifest.json der Vorversion (für das Delta)")
-    ap.add_argument("--driver-version", help="Version des Treibers in diesem Release")
-    ap.add_argument("--released", help="Zeitstempel (ISO 8601, UTC); Standard: jetzt")
+    ap.add_argument("--previous", type=Path, help="release-manifest.json of the previous version (for the delta)")
+    ap.add_argument("--driver-version", help="driver version in this release")
+    ap.add_argument("--released", help="timestamp (ISO 8601, UTC); default: now")
     args = ap.parse_args(argv)
     try:
         result = build_release(args.version, args.app_dir, args.out, args.previous,
                                args.driver_version, args.released)
     except (ReleaseError, OSError, json.JSONDecodeError) as e:
-        print(f"FEHLER: {e}", file=sys.stderr)
+        print(f"ERROR: {e}", file=sys.stderr)
         return 1
     print(json.dumps(result, ensure_ascii=False))
     return 0

@@ -1,20 +1,21 @@
-# Design-Entwürfe
+# Design drafts
 
-Entwürfe zur Freigabe, bevor die Oberfläche gebaut wird (Auftrag 0c). Alle Entwürfe liegen auf einer bedienbaren Design-Fläche bei Claude: [KlangWerk Entwürfe](https://claude.ai/artifact/YM792vcg2nikRZDs52T3wQ). Der Link ist privat und muss zum Weitergeben über „Teilen“ freigegeben werden.
+Drafts for approval before the interface is built (brief 0c). All drafts are on an interactive design canvas at Claude: [SoundBar Designs](https://claude.ai/artifact/YM792vcg2nikRZDs52T3wQ). The link is private and has to be shared through "Share" before passing it on.
 
-| Entwurf | Inhalt | Stand |
+| Draft | Content | Status |
 |---|---|---|
-| [App-Manager](https://claude.ai/artifact/YM792vcg2nikRZDs52T3wQ#artboard-Main) | Seite „Apps“: Filter, Kategorien, Liste mit Installieren/Aktualisieren/Fortschritt, Detailbereich mit Einstellungen pro Kanal, Funktionsschaltern, Änderungen, Berechtigungen; Ansicht „Eingebaut“ mit allen 88 eingebauten Schaltern. Enthält die Soundboard-App (Kategorie „Aufnahme & Wiedergabe“). | Optik freigegeben (05.12.2026) als Grundlage für alle Seiten |
-| [Pult A – Kanalzüge](https://claude.ai/artifact/YM792vcg2nikRZDs52T3wQ#artboard-PultA) | Klassisches Pult: Kanalzüge nebeneinander (Hardware, virtuell, App-Kanäle), rechts die Busse A und B. Je Kanal Gate, Kompressor, Panorama, EQ/FX, Bus-Zuweisung A1–B3, Fader mit Stereo-Pegel, M/S/Mono. Ungenutzte Kanäle und Busse eingeklappt. Unten die Soundboard-Leiste (App), oben der Recorder. | zur Auswahl |
-| [Pult B – Matrix](https://claude.ai/artifact/YM792vcg2nikRZDs52T3wQ#artboard-PultB) | Routing zuerst: Zeilen = Eingänge, Spalten = Busse; jedes Feld schaltet die Zuweisung und zeigt den Matrix-Pegel (Rechtsklick = Wert eingeben). Bus-Summen unten, Inspektor rechts mit Gerät, Treiber-API, Matrix-Pegel je Bus und Modulen. Skaliert auf viele Kanäle. | zur Auswahl |
-| [Pult C – Fokus](https://claude.ai/artifact/YM792vcg2nikRZDs52T3wQ#artboard-PultC) | Schmale Kanalzüge oben, darunter der gewählte Kanal groß: 6-Band-EQ mit Kurve, Dynamik mit Gain-Reduktion, De-Esser aus der App Stimm-Werkzeuge. Rechts Soundboard mit Seiten und „Pad aufnehmen“, Recorder und Szenen. Für Streamer gedacht. | zur Auswahl |
+| [App Manager](https://claude.ai/artifact/YM792vcg2nikRZDs52T3wQ#artboard-Main) | "Apps" page: filters, categories, list with install/update/progress, detail area with per-channel settings, feature switches, changes, permissions; "Built in" view with all 88 built-in switches. Contains the soundboard app (category "Recording & playback") and the language pack. | look approved (2026-12-05) as the basis for all pages |
+| [Console A – channel strips](https://claude.ai/artifact/YM792vcg2nikRZDs52T3wQ#artboard-PultA) | Classic console: channel strips side by side (hardware, virtual, app channels), buses A and B on the right. Per channel gate, compressor, pan, EQ/FX, bus routing A1–B3, fader with stereo meter, M/S/mono. Unused channels and buses collapsed. Soundboard bar (app) at the bottom, recorder at the top. | to choose from |
+| [Console B – matrix](https://claude.ai/artifact/YM792vcg2nikRZDs52T3wQ#artboard-PultB) | Routing first: rows = inputs, columns = buses; every cell toggles the routing and shows the matrix level (right-click = enter a value). Bus sums at the bottom, inspector on the right with device, driver API, matrix level per bus and modules. Scales to many channels. | to choose from |
+| [Console C – focus](https://claude.ai/artifact/YM792vcg2nikRZDs52T3wQ#artboard-PultC) | Narrow channel strips at the top, the selected channel large below: 6-band EQ with curve, dynamics with gain reduction, de-esser from the voice tools app. Soundboard with pages and "Record pad", recorder and scenes on the right. Meant for streamers. | to choose from |
 
-Gemeinsam in allen Pult-Entwürfen:
-- Recorder (eingebaut) mit Aufnahme, Wiedergabe, Stopp und Laufzeit; Quelle B3, WAV 24 bit.
-- Pegelanzeigen mit Peak-Hold: grün bis −12 dB, gelb bis −3 dB, rot darüber. Im Entwurf sind die Pegel simuliert und laufen mit etwa 12 Bildern/s; das echte Pult zeichnet mit 60 Bildern/s.
-- Fader mit Regelweg −60 … +12 dB (0 dB bei etwa 80 % des Wegs). Doppelklick = Standard, Rechtsklick = Wert eingeben (Pult A, Matrix-Felder in B), Pfeiltasten = Schritt.
-- Tweaks: Theme dunkel/hell/hoher Kontrast, Akzentfarbe, Skalierung 75–200 %.
+Common to all console drafts:
+- Recorder (built in) with record, play, stop and elapsed time; source B3, WAV 24 bit.
+- Meters with peak hold: green up to −12 dB, yellow up to −3 dB, red above. In the drafts the levels are simulated at about 12 frames/s; the real console draws at 60 frames/s.
+- Faders with a travel of −60 … +12 dB (0 dB at about 80 % of the travel). Double-click = default, right-click = enter a value (console A, matrix cells in B), arrow keys = step.
+- Tweaks: theme dark/light/high contrast, accent color, scaling 75–200 %.
+- Interface language: English; with the language pack, right-to-left languages (Arabic, Urdu, Persian) mirror the layout.
 
-Gestaltungsregeln (aus dem Auftrag): dichte Liste statt Kachelwand, warme Grautöne, eine frei wählbare Akzentfarbe, Signalfarben nur mit Bedeutung (Pegel, Mute, Solo, Aufnahme), IBM Plex Sans + IBM Plex Mono mit Tabellenziffern, 4-px-Raster, Radien 2–3 px, 1-px-Linien statt Schatten, eigene Linien-Symbole, keine Emojis, Bewegung nur 120 ms beim Ein-/Ausklappen und bei Pegeln.
+Design rules (from the brief): dense lists instead of tile walls, warm grays, one freely chosen accent color, signal colors only with meaning (level, mute, solo, record), IBM Plex Sans + IBM Plex Mono with tabular figures, 4 px grid, radii 2–3 px, 1 px lines instead of shadows, own line icons, no emojis, motion only 120 ms when expanding/collapsing and for meters.
 
-Versionen, Größen, Gerätenamen, Pegel und Status-Werte in den Entwürfen sind Beispieldaten.
+Versions, sizes, device names, levels and status values in the drafts are sample data.

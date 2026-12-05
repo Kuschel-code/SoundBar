@@ -1,21 +1,21 @@
-#include "kw/install_state.hpp"
+#include "sb/install_state.hpp"
 
 #include <algorithm>
 
 #include <nlohmann/json.hpp>
 
-#include "kw/error.hpp"
+#include "sb/error.hpp"
 
-namespace kw {
+namespace sb {
 
 InstallState InstallState::parse(std::string_view json) {
     nlohmann::json doc;
     try {
         doc = nlohmann::json::parse(json.begin(), json.end());
     } catch (const nlohmann::json::exception& e) {
-        throw Error(std::string("install-state.json ist kein gültiges JSON: ") + e.what());
+        throw Error(std::string("install-state.json is not valid JSON: ") + e.what());
     }
-    if (!doc.is_object()) throw Error("install-state.json: Objekt erwartet");
+    if (!doc.is_object()) throw Error("install-state.json: object expected");
     InstallState s;
     s.current = doc.value("current", std::string());
     s.previous = doc.value("previous", std::string());
@@ -74,4 +74,4 @@ std::vector<std::string> removable_versions(const InstallState& s, const std::ve
     return out;
 }
 
-}  // namespace kw
+}  // namespace sb

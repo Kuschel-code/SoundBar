@@ -1,216 +1,217 @@
 # ─────────────────────────────────────────────────────────────────────────────
-# KlangWerk – Funktionskatalog (Feature-Manager), Quelle der Wahrheit
+# SoundBar – feature catalog (feature switches), single source of truth
 #
-# Daraus erzeugt model/generate.py: C++-Tabelle, features.json für die UI und
-# docs/funktionen.md. Jede Funktion ist zusätzlich als Parameter
-# "feature.<id>" (bool) erreichbar – per API, MIDI, Macro, Hotkey und Szene.
+# model/generate.py validates it and generates features.json for the UI, the English base
+# strings in i18n/en.json and docs/features.md. Every feature can also be reached as the
+# parameter "feature.<id>" (bool) – via API, MIDI, macros, hotkeys and scenes.
 #
-# Felder je Funktion:
-#   id       eindeutige ID  (gruppe.name)
-#   name     kurzer deutscher Name (Einstellungsseite "Funktionen")
-#   origin   vm    = Voicemeeter-/VB-Cable-Umfang
-#            core  = KlangWerk-Grundausstattung (Abschnitte 0–0d, 1)
-#            extra = Zusatzfunktion aus Abschnitt 12
-#   p        Profile, in denen die Funktion an ist:
-#            M = Minimal, P = Voicemeeter-Potato-Umfang (= Standard beim ersten Start),
-#            S = Streamer. "Alles an" enthält immer alles.
-#   lv       Ebenen, auf denen geschaltet werden darf:
-#            g = global, s = pro Kanal (Strip), b = pro Bus, z = pro Szene
-#   restart  none   = wirkt sofort (mit Überblendung, Standard 10 ms)
-#            device = nur das betroffene Gerät startet kurz neu
-#            engine = Engine-Neustart (automatisch)
-#            driver = Treiber-Neustart (über den Helfer-Dienst)
-#   deps     Funktionen, die vorher an sein müssen (werden beim Einschalten mitgezogen)
-#   desc     Erklärung für die Einstellungsseite (ein Satz)
+# Fields per feature:
+#   id       unique ID (group.name)
+#   name     short English name (translations in i18n/)
+#   origin   vm    = Voicemeeter / VB-Cable scope
+#            core  = SoundBar basics (spec sections 0–0d, 1)
+#            extra = additional feature (spec section 12)
+#   p        profiles in which the feature is on:
+#            M = minimal, P = Voicemeeter Potato scope (= default on first start),
+#            S = streamer. "All on" always contains everything.
+#   lv       levels at which it may be switched:
+#            g = global, s = per channel (strip), b = per bus, z = per scene
+#   restart  none   = takes effect immediately (with a crossfade, default 10 ms)
+#            device = only the affected device restarts briefly
+#            engine = engine restart (automatic)
+#            driver = driver restart (through the helper service)
+#   deps     features that must be on first (switched on together)
+#   desc     one-sentence explanation for the settings page
 # ─────────────────────────────────────────────────────────────────────────────
 
 format = 1
 
-# Ausnahmen der Regel "Zusatzfunktionen beim ersten Start aus" (Auftrag 0a).
+# Exceptions to the rule "additional features are off on first start" (spec 0a).
 default_on_extras = ["cmf.device_recognition", "cmf.undo", "cmf.diagnostics"]
 
 [group.drv]
-name = "Treiber & Geräte"
+name = "Drivers & devices"
 items = [
-  { id = "drv.vaio_in",        name = "Virtuelle Eingänge (VAIO-In)",     origin = "vm",   p = "MPS", lv = "g",  restart = "device", desc = "Wiedergabegeräte für Apps, deren Ton als virtueller Kanal im Pult ankommt." },
-  { id = "drv.vaio_out",       name = "Virtuelle Ausgänge (VAIO-Out)",    origin = "vm",   p = "MPS", lv = "g",  restart = "device", desc = "Aufnahmegeräte, auf denen die virtuellen Busse für Apps wie Discord oder OBS erscheinen." },
-  { id = "drv.vaio_hw_inputs", name = "VAIO auf Hardware-Eingängen",      origin = "vm",   p = "",    lv = "gs", restart = "device", desc = "Jeder Hardware-Eingang kann zusätzlich als virtuelles Gerät erscheinen (wie die VAIO-Extension, ohne Lizenz)." },
-  { id = "drv.vaio_a_buses",   name = "VAIO auf A-Bussen",                origin = "vm",   p = "",    lv = "gb", restart = "device", desc = "Jeder Hardware-Bus kann zusätzlich als virtuelles Aufnahmegerät erscheinen." },
-  { id = "drv.cables",         name = "Extra-Kabel (Cable, A, B, C, D …)", origin = "vm",   p = "PS",  lv = "g",  restart = "device", desc = "Unabhängige virtuelle Kabel: was in die Wiedergabeseite geht, kommt auf der Aufnahmeseite heraus. Einzelne Kabel über cable[n].enabled." },
-  { id = "drv.hifi",           name = "Hi-Fi-Kabel",                      origin = "vm",   p = "P",   lv = "g",  restart = "device", desc = "Bit-genaues Kabel ohne Resampler bis 384 kHz." },
-  { id = "drv.asio_bridge",    name = "ASIO-Bridge",                      origin = "vm",   p = "P",   lv = "g",  restart = "none",   deps = ["drv.hifi", "api.asio"], desc = "Leitet das Hi-Fi-Kabel direkt auf ein ASIO-Gerät." },
-  { id = "drv.virtual_asio",   name = "Virtueller ASIO-Treiber",          origin = "vm",   p = "P",   lv = "g",  restart = "device", desc = "ASIO-Zugang für DAWs zu den virtuellen Geräten und zum Patch-Insert." },
-  { id = "drv.device_checker", name = "Device-Checker",                   origin = "vm",   p = "PS",  lv = "g",  restart = "none",   desc = "Werkzeug, das alle virtuellen Geräte, ihren Zustand und ihr Format zeigt und ändert." },
-  { id = "api.mme",            name = "Treiber-API MME",                  origin = "vm",   p = "MPS", lv = "g",  restart = "engine", desc = "Geräte über die alte Windows-Multimedia-Schnittstelle (größte Kompatibilität)." },
-  { id = "api.dsound",         name = "Treiber-API DirectSound",          origin = "core", p = "",    lv = "g",  restart = "engine", desc = "Geräte über DirectSound (im Original nicht vorhanden)." },
-  { id = "api.wasapi_shared",  name = "Treiber-API WASAPI geteilt",       origin = "vm",   p = "MPS", lv = "g",  restart = "engine", desc = "WDM-Geräte im geteilten Modus – andere Apps können das Gerät weiter nutzen." },
-  { id = "api.wasapi_exclusive", name = "Treiber-API WASAPI exklusiv",    origin = "vm",   p = "MPS", lv = "g",  restart = "engine", desc = "WDM-Geräte exklusiv – geringere Latenz, Gerät für andere Apps gesperrt." },
-  { id = "api.ks",             name = "Treiber-API Kernel Streaming",     origin = "vm",   p = "PS",  lv = "g",  restart = "engine", desc = "Direkter Zugriff auf den Audiotreiber ohne Windows-Mixer." },
-  { id = "api.asio",           name = "Treiber-API ASIO",                 origin = "vm",   p = "PS",  lv = "g",  restart = "engine", desc = "Geräte über ASIO-Treiber der Hersteller." },
+  { id = "drv.vaio_in",        name = "Virtual inputs (VAIO in)",     origin = "vm",   p = "MPS", lv = "g",  restart = "device", desc = "Playback devices for apps whose sound arrives as a virtual channel on the console." },
+  { id = "drv.vaio_out",       name = "Virtual outputs (VAIO out)",    origin = "vm",   p = "MPS", lv = "g",  restart = "device", desc = "Recording devices on which the virtual buses appear for apps such as Discord or OBS." },
+  { id = "drv.vaio_hw_inputs", name = "VAIO on hardware inputs",      origin = "vm",   p = "",    lv = "gs", restart = "device", desc = "Every hardware input can also appear as a virtual device (like the VAIO extension, without a license)." },
+  { id = "drv.vaio_a_buses",   name = "VAIO on A buses",                origin = "vm",   p = "",    lv = "gb", restart = "device", desc = "Every hardware bus can also appear as a virtual recording device." },
+  { id = "drv.cables",         name = "Extra cables (Cable, A, B, C, D …)", origin = "vm",   p = "PS",  lv = "g",  restart = "device", desc = "Independent virtual cables: whatever goes into the playback side comes out of the recording side. Individual cables via cable[n].enabled." },
+  { id = "drv.hifi",           name = "Hi-Fi cable",                      origin = "vm",   p = "P",   lv = "g",  restart = "device", desc = "Bit-exact cable without a resampler, up to 384 kHz." },
+  { id = "drv.asio_bridge",    name = "ASIO Bridge",                      origin = "vm",   p = "P",   lv = "g",  restart = "none",   deps = ["drv.hifi", "api.asio"], desc = "Routes the Hi-Fi cable directly to an ASIO device." },
+  { id = "drv.virtual_asio",   name = "Virtual ASIO driver",          origin = "vm",   p = "P",   lv = "g",  restart = "device", desc = "ASIO access for DAWs to the virtual devices and the patch insert." },
+  { id = "drv.device_checker", name = "Device Checker",                   origin = "vm",   p = "PS",  lv = "g",  restart = "none",   desc = "Tool that shows and changes all virtual devices, their state and their format." },
+  { id = "api.mme",            name = "Driver API MME",                  origin = "vm",   p = "MPS", lv = "g",  restart = "engine", desc = "Devices through the old Windows multimedia interface (widest compatibility)." },
+  { id = "api.dsound",         name = "Driver API DirectSound",          origin = "core", p = "",    lv = "g",  restart = "engine", desc = "Devices through DirectSound (not in the original)." },
+  { id = "api.wasapi_shared",  name = "Driver API WASAPI shared",       origin = "vm",   p = "MPS", lv = "g",  restart = "engine", desc = "WDM devices in shared mode – other apps can keep using the device." },
+  { id = "api.wasapi_exclusive", name = "Driver API WASAPI exclusive",    origin = "vm",   p = "MPS", lv = "g",  restart = "engine", desc = "WDM devices in exclusive mode – lower latency, the device is locked for other apps." },
+  { id = "api.ks",             name = "Driver API Kernel Streaming",     origin = "vm",   p = "PS",  lv = "g",  restart = "engine", desc = "Direct access to the audio driver without the Windows mixer." },
+  { id = "api.asio",           name = "Driver API ASIO",                 origin = "vm",   p = "PS",  lv = "g",  restart = "engine", desc = "Devices through the manufacturers' ASIO drivers." },
 ]
 
 [group.eng]
 name = "Engine"
 items = [
-  { id = "eng.swift",          name = "Swift-Modus (experimentell)",      origin = "vm",    p = "",    lv = "g",  restart = "engine", desc = "Rechnet in Teilblöcken mit eigenem Timer – geringere Latenz auf virtuellen Wegen, mehr CPU." },
-  { id = "eng.drift_comp",     name = "Takt-Drift-Ausgleich",             origin = "vm",    p = "MPS", lv = "g",  restart = "none",   desc = "Gleicht die minimal unterschiedlichen Takte unabhängiger Geräte aus." },
-  { id = "eng.resample",       name = "Resampling pro Gerät",             origin = "vm",    p = "MPS", lv = "g",  restart = "engine", desc = "Geräte dürfen eine andere Samplerate als die Engine haben." },
-  { id = "eng.sum64",          name = "64-bit-Summierung",                origin = "core",  p = "",    lv = "gb", restart = "none",   desc = "Busse summieren in doppelter Genauigkeit." },
-  { id = "eng.sr_follow",      name = "Samplerate folgen (bit-genau)",    origin = "extra", p = "",    lv = "gb", restart = "device", deps = ["eng.resample"], desc = "Ein Ausgang übernimmt die Samplerate der Quelle, statt zu resampeln." },
-  { id = "eng.auto_latency",   name = "Auto-Latenz",                      origin = "extra", p = "",    lv = "g",  restart = "none",   desc = "Testlauf, der den kleinsten stabilen Puffer pro Gerät vorschlägt." },
-  { id = "eng.auto_restart",   name = "Auto-Restart bei Geräteverlust",   origin = "vm",    p = "MPS", lv = "g",  restart = "none",   desc = "Engine startet selbst neu, wenn A1 oder ein anderes Gerät wegfällt und wiederkommt." },
-  { id = "eng.delayed_start",  name = "Verzögerter Start",                origin = "vm",    p = "MPS", lv = "g",  restart = "none",   desc = "Engine wartet nach der Anmeldung, bis Audiogeräte bereit sind (Standard 5 s)." },
+  { id = "eng.swift",          name = "Swift mode (experimental)",      origin = "vm",    p = "",    lv = "g",  restart = "engine", desc = "Processes in sub-blocks with its own timer – lower latency on virtual paths, more CPU." },
+  { id = "eng.drift_comp",     name = "Clock drift compensation",             origin = "vm",    p = "MPS", lv = "g",  restart = "none",   desc = "Compensates the slightly different clocks of independent devices." },
+  { id = "eng.resample",       name = "Resampling per device",             origin = "vm",    p = "MPS", lv = "g",  restart = "engine", desc = "Devices may use a different sample rate than the engine." },
+  { id = "eng.sum64",          name = "64-bit summing",                origin = "core",  p = "",    lv = "gb", restart = "none",   desc = "Buses sum in double precision." },
+  { id = "eng.sr_follow",      name = "Follow sample rate (bit-exact)",    origin = "extra", p = "",    lv = "gb", restart = "device", deps = ["eng.resample"], desc = "An output takes over the source's sample rate instead of resampling." },
+  { id = "eng.auto_latency",   name = "Auto latency",                      origin = "extra", p = "",    lv = "g",  restart = "none",   desc = "Test run that suggests the smallest stable buffer per device." },
+  { id = "eng.auto_restart",   name = "Auto restart on device loss",   origin = "vm",    p = "MPS", lv = "g",  restart = "none",   desc = "The engine restarts itself when A1 or another device disappears and comes back." },
+  { id = "eng.delayed_start",  name = "Delayed start",                origin = "vm",    p = "MPS", lv = "g",  restart = "none",   desc = "The engine waits after sign-in until audio devices are ready (default 5 s)." },
 ]
 
 [group.strip]
-name = "Strip-Module"
+name = "Channel modules"
 items = [
-  { id = "strip.intellipan_color", name = "Intellipan: Farbe/Stimme",     origin = "vm",    p = "PS",  lv = "gsz", restart = "none", desc = "XY-Feld für 3-Band-Klangfarbe und kleinen Hall." },
-  { id = "strip.intellipan_pos",   name = "Intellipan: Position/3D",      origin = "vm",    p = "PS",  lv = "gsz", restart = "none", desc = "Stereo-Position, optional 3D-binaural (nur Stereo)." },
-  { id = "strip.intellipan_mod",   name = "Intellipan: Modulation",       origin = "vm",    p = "P",   lv = "gsz", restart = "none", desc = "Chorus-artige Modulation über XY-Feld." },
-  { id = "strip.comp",         name = "Kompressor",                       origin = "vm",    p = "PS",  lv = "gsz", restart = "none", desc = "Dynamikkompressor mit Einfach-Knopf und allen Einzelparametern." },
-  { id = "strip.gate",         name = "Gate",                             origin = "vm",    p = "PS",  lv = "gsz", restart = "none", desc = "Noise-Gate mit Sidechain-Bandpass." },
-  { id = "strip.denoiser",     name = "Denoiser",                         origin = "vm",    p = "PS",  lv = "gsz", restart = "none", desc = "Klassische Rauschminderung, Stärke 0 … 10." },
-  { id = "strip.ai_denoise",   name = "KI-Rauschfilter",                  origin = "extra", p = "S",   lv = "gsz", restart = "none", desc = "Lokales neuronales Modell (RNNoise oder DeepFilterNet), Stärke 0 … 100 %." },
-  { id = "strip.voice",        name = "Voice-Modeler",                    origin = "vm",    p = "PS",  lv = "gsz", restart = "none", desc = "Tonhöhe und Formant ±12 Halbtöne mit Dry/Wet." },
-  { id = "strip.deesser",      name = "De-Esser",                         origin = "extra", p = "S",   lv = "gsz", restart = "none", desc = "Dämpft scharfe S-Laute." },
-  { id = "strip.expander",     name = "Expander",                         origin = "extra", p = "",    lv = "gsz", restart = "none", desc = "Senkt leise Anteile sanfter ab als ein Gate." },
-  { id = "strip.exciter",      name = "Exciter",                          origin = "extra", p = "",    lv = "gsz", restart = "none", desc = "Fügt Obertöne für mehr Präsenz hinzu." },
-  { id = "strip.saturation",   name = "Sättigung",                        origin = "extra", p = "",    lv = "gsz", restart = "none", desc = "Band- oder Röhren-artige Sättigung." },
-  { id = "strip.eq6",          name = "6-Band-EQ",                        origin = "vm",    p = "PS",  lv = "gsz", restart = "none", desc = "Parametrischer EQ pro Kanal mit Peak, Shelf, Pass, Notch und Bandpass." },
-  { id = "strip.eq3",          name = "3-Band-EQ",                        origin = "vm",    p = "PS",  lv = "gsz", restart = "none", desc = "Bass/Mitten/Höhen auf virtuellen Kanälen." },
-  { id = "strip.limiter",      name = "Limiter",                          origin = "vm",    p = "PS",  lv = "gsz", restart = "none", desc = "Kanal-Limiter, Typ gelb oder grün (5 ms Lookahead)." },
-  { id = "strip.karaoke",      name = "Karaoke",                          origin = "vm",    p = "P",   lv = "gsz", restart = "none", desc = "Entfernt die Stimme aus Musik (K-m, K-1, K-2, Kv)." },
-  { id = "strip.pan51",        name = "5.1-Panner",                       origin = "vm",    p = "P",   lv = "gsz", restart = "none", desc = "Positioniert virtuelle Kanäle im 5.1-Feld." },
-  { id = "strip.app_mixer",    name = "App-Mixer",                        origin = "vm",    p = "PS",  lv = "gsz", restart = "none", desc = "Lautstärke und Mute der Apps, die auf ein virtuelles Gerät spielen." },
-  { id = "strip.fx_sends",     name = "FX-Sends",                         origin = "vm",    p = "PS",  lv = "gsz", restart = "none", desc = "Sends zu Reverb, Delay, FX1 und FX2." },
-  { id = "strip.mc",           name = "M.C (Center stumm)",               origin = "vm",    p = "P",   lv = "gsz", restart = "none", desc = "Schaltet den Center-Kanal eines Mehrkanal-Signals stumm." },
-  { id = "strip.ducking",      name = "Ducking / Sidechain",              origin = "extra", p = "S",   lv = "gsz", restart = "none", desc = "Senkt Musik oder Spiel automatisch ab, wenn das Mikro spricht." },
-  { id = "strip.loudnorm",     name = "Lautheits-Normalisierung",         origin = "extra", p = "S",   lv = "gsbz", restart = "none", desc = "Regelt einen Kanal oder Bus langsam auf eine Ziel-Lautheit (LUFS)." },
+  { id = "strip.intellipan_color", name = "Intellipan: color/voice",     origin = "vm",    p = "PS",  lv = "gsz", restart = "none", desc = "XY pad for 3-band tone color and a little reverb." },
+  { id = "strip.intellipan_pos",   name = "Intellipan: position/3D",      origin = "vm",    p = "PS",  lv = "gsz", restart = "none", desc = "Stereo position, optionally 3D binaural (stereo only)." },
+  { id = "strip.intellipan_mod",   name = "Intellipan: modulation",       origin = "vm",    p = "P",   lv = "gsz", restart = "none", desc = "Chorus-like modulation via an XY pad." },
+  { id = "strip.comp",         name = "Compressor",                       origin = "vm",    p = "PS",  lv = "gsz", restart = "none", desc = "Dynamics compressor with a single knob and all individual parameters." },
+  { id = "strip.gate",         name = "Gate",                             origin = "vm",    p = "PS",  lv = "gsz", restart = "none", desc = "Noise gate with a sidechain band-pass." },
+  { id = "strip.denoiser",     name = "Denoiser",                         origin = "vm",    p = "PS",  lv = "gsz", restart = "none", desc = "Classic noise reduction, strength 0 … 10." },
+  { id = "strip.ai_denoise",   name = "AI noise filter",                  origin = "extra", p = "S",   lv = "gsz", restart = "none", desc = "Local neural model (RNNoise or DeepFilterNet), strength 0 … 100 %." },
+  { id = "strip.voice",        name = "Voice modeler",                    origin = "vm",    p = "PS",  lv = "gsz", restart = "none", desc = "Pitch and formant ±12 semitones with dry/wet." },
+  { id = "strip.deesser",      name = "De-esser",                         origin = "extra", p = "S",   lv = "gsz", restart = "none", desc = "Softens harsh S sounds." },
+  { id = "strip.expander",     name = "Expander",                         origin = "extra", p = "",    lv = "gsz", restart = "none", desc = "Lowers quiet parts more gently than a gate." },
+  { id = "strip.exciter",      name = "Exciter",                          origin = "extra", p = "",    lv = "gsz", restart = "none", desc = "Adds harmonics for more presence." },
+  { id = "strip.saturation",   name = "Saturation",                        origin = "extra", p = "",    lv = "gsz", restart = "none", desc = "Tape-like or tube-like saturation." },
+  { id = "strip.eq6",          name = "6-band EQ",                        origin = "vm",    p = "PS",  lv = "gsz", restart = "none", desc = "Parametric EQ per channel with peak, shelf, pass, notch and band-pass." },
+  { id = "strip.eq3",          name = "3-band EQ",                        origin = "vm",    p = "PS",  lv = "gsz", restart = "none", desc = "Bass/mid/treble on virtual channels." },
+  { id = "strip.limiter",      name = "Limiter",                          origin = "vm",    p = "PS",  lv = "gsz", restart = "none", desc = "Channel limiter, type yellow or green (5 ms lookahead)." },
+  { id = "strip.karaoke",      name = "Karaoke",                          origin = "vm",    p = "P",   lv = "gsz", restart = "none", desc = "Removes the voice from music (K-m, K-1, K-2, Kv)." },
+  { id = "strip.pan51",        name = "5.1 panner",                       origin = "vm",    p = "P",   lv = "gsz", restart = "none", desc = "Positions virtual channels in the 5.1 field." },
+  { id = "strip.app_mixer",    name = "App mixer",                        origin = "vm",    p = "PS",  lv = "gsz", restart = "none", desc = "Volume and mute of the apps playing to a virtual device." },
+  { id = "strip.fx_sends",     name = "FX sends",                         origin = "vm",    p = "PS",  lv = "gsz", restart = "none", desc = "Sends to reverb, delay, FX1 and FX2." },
+  { id = "strip.mc",           name = "M.C (mute center)",               origin = "vm",    p = "P",   lv = "gsz", restart = "none", desc = "Mutes the center channel of a multichannel signal." },
+  { id = "strip.ducking",      name = "Ducking / sidechain",              origin = "extra", p = "S",   lv = "gsz", restart = "none", desc = "Automatically lowers music or game audio while the microphone is speaking." },
+  { id = "strip.loudnorm",     name = "Loudness normalization",         origin = "extra", p = "S",   lv = "gsbz", restart = "none", desc = "Slowly regulates a channel or bus to a target loudness (LUFS)." },
 ]
 
 [group.bus]
-name = "Bus-Module"
+name = "Bus modules"
 items = [
-  { id = "bus.eq",             name = "Master-EQ",                        origin = "vm",    p = "PS",  lv = "gbz", restart = "none", desc = "6 Zellen pro Kanal × 8 Kanäle mit Trim und Delay pro Kanal." },
-  { id = "bus.modes",          name = "Bus-Modi",                         origin = "vm",    p = "PS",  lv = "gbz", restart = "none", desc = "Mix Down, Repeat, Up Mix, Composite, Kanal-Only-Modi." },
-  { id = "bus.composite",      name = "Composite-Patch",                  origin = "vm",    p = "P",   lv = "g",   restart = "none", deps = ["bus.modes"], desc = "Setzt 8 Bus-Kanäle aus beliebigen Eingangskanälen zusammen." },
-  { id = "bus.limiter",        name = "Bus-Limiter",                      origin = "vm",    p = "PS",  lv = "gbz", restart = "none", desc = "Limiter am Bus-Ausgang." },
-  { id = "bus.peak_remover",   name = "Peak-Remover",                     origin = "vm",    p = "P",   lv = "gbz", restart = "none", desc = "Fängt einzelne Spitzen ab, bevor sie clippen." },
-  { id = "bus.delay",          name = "Output-Delay",                     origin = "vm",    p = "PS",  lv = "gbz", restart = "none", desc = "Verzögert einen Bus, z. B. um Bild und Ton anzugleichen." },
-  { id = "bus.crossfeed",      name = "Kopfhörer-Crossfeed",              origin = "extra", p = "",    lv = "gbz", restart = "none", desc = "Mischt etwas Links in Rechts und umgekehrt für natürlicheres Hören." },
-  { id = "bus.hrtf",           name = "HRTF-Surround",                    origin = "extra", p = "",    lv = "gbz", restart = "none", desc = "Virtueller 7.1-Klang auf Kopfhörern, eigene SOFA-Dateien ladbar." },
-  { id = "bus.autoeq",         name = "AutoEQ-Import",                    origin = "extra", p = "",    lv = "gbz", restart = "none", deps = ["bus.eq"], desc = "Übernimmt Kopfhörer-Korrekturen aus AutoEQ- oder Equalizer-APO-Dateien." },
-  { id = "bus.shaker",         name = "Bass-Shaker-Bus",                  origin = "extra", p = "",    lv = "gb",  restart = "none", desc = "Bus-Typ mit Tiefpass, Kompressor und Delay-Ausgleich für Körperschallwandler." },
+  { id = "bus.eq",             name = "Master EQ",                        origin = "vm",    p = "PS",  lv = "gbz", restart = "none", desc = "6 cells per channel × 8 channels with trim and delay per channel." },
+  { id = "bus.modes",          name = "Bus modes",                         origin = "vm",    p = "PS",  lv = "gbz", restart = "none", desc = "Mix down, repeat, up mix, composite and channel-only modes." },
+  { id = "bus.composite",      name = "Composite patch",                  origin = "vm",    p = "P",   lv = "g",   restart = "none", deps = ["bus.modes"], desc = "Assembles 8 bus channels from any input channels." },
+  { id = "bus.limiter",        name = "Bus limiter",                      origin = "vm",    p = "PS",  lv = "gbz", restart = "none", desc = "Limiter at the bus output." },
+  { id = "bus.peak_remover",   name = "Peak remover",                     origin = "vm",    p = "P",   lv = "gbz", restart = "none", desc = "Catches single peaks before they clip." },
+  { id = "bus.delay",          name = "Output delay",                     origin = "vm",    p = "PS",  lv = "gbz", restart = "none", desc = "Delays a bus, e.g. to line up picture and sound." },
+  { id = "bus.crossfeed",      name = "Headphone crossfeed",              origin = "extra", p = "",    lv = "gbz", restart = "none", desc = "Mixes a little left into right and vice versa for more natural listening." },
+  { id = "bus.hrtf",           name = "HRTF surround",                    origin = "extra", p = "",    lv = "gbz", restart = "none", desc = "Virtual 7.1 sound on headphones; custom SOFA files can be loaded." },
+  { id = "bus.autoeq",         name = "AutoEQ import",                    origin = "extra", p = "",    lv = "gbz", restart = "none", deps = ["bus.eq"], desc = "Applies headphone corrections from AutoEQ or Equalizer APO files." },
+  { id = "bus.shaker",         name = "Bass shaker bus",                  origin = "extra", p = "",    lv = "gb",  restart = "none", desc = "Bus type with low-pass, compressor and delay compensation for tactile transducers." },
 ]
 
 [group.fx]
-name = "Effekte"
+name = "Effects"
 items = [
-  { id = "fx.reverb",          name = "Reverb",                           origin = "vm",    p = "PS",  lv = "gz",  restart = "none", desc = "Hall-Effekt-Bus mit Presets, Pre-Delay, Early Reflections und 3-Band-EQ." },
-  { id = "fx.delay",           name = "MultiTap-Delay",                   origin = "vm",    p = "P",   lv = "gz",  restart = "none", desc = "8 Stereo-Taps mit Tempo-Werkzeugen." },
-  { id = "fx.mbcomp",          name = "Multiband-Kompressor",             origin = "vm",    p = "P",   lv = "gz",  restart = "none", desc = "5-Band-Kompressor, wahlweise statt des Delays." },
-  { id = "fx.external",        name = "Externe FX1/FX2",                  origin = "vm",    p = "P",   lv = "gz",  restart = "none", desc = "Send/Return über Gerätekanäle zu externen Effektgeräten." },
-  { id = "fx.vst3",            name = "VST3-Plugins",                     origin = "extra", p = "",    lv = "gsbz", restart = "none", desc = "VST3-Plugins pro Kanal und Bus einhängen." },
+  { id = "fx.reverb",          name = "Reverb",                           origin = "vm",    p = "PS",  lv = "gz",  restart = "none", desc = "Reverb bus with presets, pre-delay, early reflections and a 3-band EQ." },
+  { id = "fx.delay",           name = "MultiTap delay",                   origin = "vm",    p = "P",   lv = "gz",  restart = "none", desc = "8 stereo taps with tempo tools." },
+  { id = "fx.mbcomp",          name = "Multiband compressor",             origin = "vm",    p = "P",   lv = "gz",  restart = "none", desc = "5-band compressor, optionally instead of the delay." },
+  { id = "fx.external",        name = "External FX1/FX2",                  origin = "vm",    p = "P",   lv = "gz",  restart = "none", desc = "Send/return through device channels to external effect units." },
+  { id = "fx.vst3",            name = "VST3 plug-ins",                     origin = "extra", p = "",    lv = "gsbz", restart = "none", desc = "Insert VST3 plug-ins per channel and bus." },
 ]
 
 [group.rec]
-name = "Aufnahme & Wiedergabe"
+name = "Recording & playback"
 items = [
-  { id = "rec.recorder",       name = "Recorder",                         origin = "vm",    p = "PS",  lv = "g",  restart = "none", desc = "Aufnahme als WAV, BWF, AIFF, MP3 oder FLAC." },
-  { id = "rec.player",         name = "Player",                           origin = "vm",    p = "PS",  lv = "g",  restart = "none", desc = "Spielt Dateien auf beliebige Busse." },
-  { id = "rec.prerecord",      name = "Pre-Recording-Puffer",             origin = "vm",    p = "P",   lv = "g",  restart = "none", deps = ["rec.recorder"], desc = "Hält die letzten Sekunden vor dem Aufnahmestart vor." },
-  { id = "rec.replay",         name = "Replay-Puffer",                    origin = "extra", p = "S",   lv = "gb", restart = "none", desc = "Die letzten X Sekunden jedes Busses laufen im RAM mit und lassen sich per Hotkey speichern." },
-  { id = "rec.soundboard",     name = "Soundboard",                       origin = "extra", p = "S",   lv = "gz", restart = "none", deps = ["ch.type_player"], desc = "Pads spielen Sounddateien über einen eigenen Kanal im Pult – mit Abspielarten, Pegel, Blenden und Choke-Gruppen." },
-  { id = "rec.soundboard_rec", name = "Soundboard: Pad aufnehmen",        origin = "extra", p = "S",   lv = "g",  restart = "none", deps = ["rec.soundboard"], desc = "Nimmt einen Kanal oder Bus direkt auf ein Pad auf, auf Wunsch mit den Sekunden vor dem Druck." },
-  { id = "rec.soundboard_cue", name = "Soundboard: Vorhören",             origin = "extra", p = "S",   lv = "g",  restart = "none", deps = ["rec.soundboard"], desc = "Spielt ein Pad nur auf dem Abhör-Bus, ohne dass Stream oder Call es hören." },
-  { id = "rec.soundboard_keys", name = "Soundboard: Tastenkürzel",        origin = "extra", p = "S",   lv = "g",  restart = "none", deps = ["rec.soundboard", "ctl.hotkeys"], desc = "Systemweites Tastenkürzel je Pad, registriert über die globalen Hotkeys." },
+  { id = "rec.recorder",       name = "Recorder",                         origin = "vm",    p = "PS",  lv = "g",  restart = "none", desc = "Records to WAV, BWF, AIFF, MP3 or FLAC." },
+  { id = "rec.player",         name = "Player",                           origin = "vm",    p = "PS",  lv = "g",  restart = "none", desc = "Plays files to any bus." },
+  { id = "rec.prerecord",      name = "Pre-recording buffer",             origin = "vm",    p = "P",   lv = "g",  restart = "none", deps = ["rec.recorder"], desc = "Keeps the last seconds before recording starts." },
+  { id = "rec.replay",         name = "Replay buffer",                    origin = "extra", p = "S",   lv = "gb", restart = "none", desc = "The last X seconds of every bus are kept in RAM and can be saved with a hotkey." },
+  { id = "rec.soundboard",     name = "Soundboard",                       origin = "extra", p = "S",   lv = "gz", restart = "none", deps = ["ch.type_player"], desc = "Pads play sound files through their own console channel – with play modes, level, fades and choke groups." },
+  { id = "rec.soundboard_rec", name = "Soundboard: record to pad",        origin = "extra", p = "S",   lv = "g",  restart = "none", deps = ["rec.soundboard"], desc = "Records a channel or bus straight onto a pad, optionally including the seconds before the press." },
+  { id = "rec.soundboard_cue", name = "Soundboard: cue",             origin = "extra", p = "S",   lv = "g",  restart = "none", deps = ["rec.soundboard"], desc = "Plays a pad only on the cue bus, so the stream or call does not hear it." },
+  { id = "rec.soundboard_keys", name = "Soundboard: hotkeys",        origin = "extra", p = "S",   lv = "g",  restart = "none", deps = ["rec.soundboard", "ctl.hotkeys"], desc = "System-wide hotkey per pad, registered through the global hotkeys." },
 ]
 
 [group.net]
-name = "Netzwerk"
+name = "Network"
 items = [
-  { id = "net.vban",           name = "VBAN",                             origin = "vm",    p = "P",   lv = "g",  restart = "none", desc = "Audio und Steuerung über das Netzwerk, kompatibel zu VBAN-Gegenstellen." },
-  { id = "net.vban_audio",     name = "VBAN-Audio-Streams",               origin = "vm",    p = "P",   lv = "gz", restart = "none", deps = ["net.vban"], desc = "Ein- und ausgehende Audio-Streams; einzelne Streams über vban.in/out[n].on." },
-  { id = "net.vban_text",      name = "VBAN-Text",                        origin = "vm",    p = "P",   lv = "g",  restart = "none", deps = ["net.vban"], desc = "Fernsteuerbefehle als Text über VBAN." },
-  { id = "net.vban_midi",      name = "VBAN-MIDI",                        origin = "vm",    p = "P",   lv = "g",  restart = "none", deps = ["net.vban"], desc = "MIDI-Nachrichten über VBAN." },
-  { id = "net.vban_serial",    name = "VBAN-Serial",                      origin = "vm",    p = "P",   lv = "g",  restart = "none", deps = ["net.vban"], desc = "Serielle Schnittstelle über VBAN." },
-  { id = "net.vban_video",     name = "VBAN-Video",                       origin = "vm",    p = "",    lv = "g",  restart = "none", deps = ["net.vban"], desc = "Bildschirmübertragung über VBAN." },
-  { id = "net.web_remote",     name = "Web-Fernsteuerung",                origin = "extra", p = "S",   lv = "g",  restart = "none", deps = ["ctl.remote_api"], desc = "Lokale Web-Oberfläche fürs Handy im WLAN, mit PIN." },
-  { id = "net.mqtt",           name = "MQTT",                             origin = "extra", p = "",    lv = "g",  restart = "none", deps = ["ctl.remote_api"], desc = "Zustand und Befehle über MQTT, z. B. für Home Assistant." },
+  { id = "net.vban",           name = "VBAN",                             origin = "vm",    p = "P",   lv = "g",  restart = "none", desc = "Audio and control over the network, compatible with VBAN peers." },
+  { id = "net.vban_audio",     name = "VBAN audio streams",               origin = "vm",    p = "P",   lv = "gz", restart = "none", deps = ["net.vban"], desc = "Incoming and outgoing audio streams; individual streams via vban.in/out[n].on." },
+  { id = "net.vban_text",      name = "VBAN text",                        origin = "vm",    p = "P",   lv = "g",  restart = "none", deps = ["net.vban"], desc = "Remote control commands as text over VBAN." },
+  { id = "net.vban_midi",      name = "VBAN MIDI",                        origin = "vm",    p = "P",   lv = "g",  restart = "none", deps = ["net.vban"], desc = "MIDI messages over VBAN." },
+  { id = "net.vban_serial",    name = "VBAN serial",                      origin = "vm",    p = "P",   lv = "g",  restart = "none", deps = ["net.vban"], desc = "Serial port over VBAN." },
+  { id = "net.vban_video",     name = "VBAN video",                       origin = "vm",    p = "",    lv = "g",  restart = "none", deps = ["net.vban"], desc = "Screen transmission over VBAN." },
+  { id = "net.web_remote",     name = "Web remote",                origin = "extra", p = "S",   lv = "g",  restart = "none", deps = ["ctl.remote_api"], desc = "Local web interface for phones on the Wi-Fi, with a PIN." },
+  { id = "net.mqtt",           name = "MQTT",                             origin = "extra", p = "",    lv = "g",  restart = "none", deps = ["ctl.remote_api"], desc = "State and commands over MQTT, e.g. for Home Assistant." },
 ]
 
 [group.ctl]
-name = "Steuerung"
+name = "Control"
 items = [
-  { id = "ctl.midi",           name = "MIDI-Mapping",                     origin = "vm",    p = "PS",  lv = "gz", restart = "none", desc = "Fader, Knöpfe, EQ und Transport auf MIDI-Controller legen, mit Feedback." },
-  { id = "ctl.macro",          name = "Macro-Buttons",                    origin = "vm",    p = "PS",  lv = "g",  restart = "none", desc = "Frei belegbare Knöpfe mit Skripten und vielen Auslösern." },
-  { id = "ctl.gamepad",        name = "Gamepad-Auslöser",                 origin = "vm",    p = "P",   lv = "g",  restart = "none", deps = ["ctl.macro"], desc = "Bis zu 4 XInput-Gamepads als Auslöser für Macro-Buttons." },
-  { id = "ctl.hid",            name = "HID-Auslöser",                     origin = "vm",    p = "P",   lv = "g",  restart = "none", deps = ["ctl.macro"], desc = "Beliebige HID-Geräte als Auslöser." },
-  { id = "ctl.audio_trigger",  name = "Audio-Trigger",                    origin = "vm",    p = "P",   lv = "g",  restart = "none", deps = ["ctl.macro"], desc = "Pegelschwellen mit Haltezeit als Auslöser." },
-  { id = "ctl.dmx",            name = "DMX512",                           origin = "vm",    p = "",    lv = "g",  restart = "none", deps = ["ctl.macro"], desc = "Lichtsteuerung über DMX512 an einer seriellen Schnittstelle." },
-  { id = "ctl.remote_api",     name = "Remote-API",                       origin = "vm",    p = "MPS", lv = "g",  restart = "none", desc = "Steuerung über DLL, Named Pipe und WebSocket (Stream Deck, Touch Portal, Skripte)." },
-  { id = "ctl.volume_keys",    name = "Windows-Lautstärketasten",         origin = "vm",    p = "PS",  lv = "g",  restart = "none", desc = "Lautstärketasten der Tastatur steuern einen wählbaren Bus." },
-  { id = "ctl.hotkeys",        name = "Globale Hotkeys",                  origin = "extra", p = "S",   lv = "g",  restart = "none", desc = "Systemweite Tastenkürzel für Szenen, Mute, Replay und Befehle." },
+  { id = "ctl.midi",           name = "MIDI mapping",                     origin = "vm",    p = "PS",  lv = "gz", restart = "none", desc = "Put faders, buttons, EQ and transport on MIDI controllers, with feedback." },
+  { id = "ctl.macro",          name = "Macro buttons",                    origin = "vm",    p = "PS",  lv = "g",  restart = "none", desc = "Freely assignable buttons with scripts and many triggers." },
+  { id = "ctl.gamepad",        name = "Gamepad triggers",                 origin = "vm",    p = "P",   lv = "g",  restart = "none", deps = ["ctl.macro"], desc = "Up to 4 XInput gamepads as triggers for macro buttons." },
+  { id = "ctl.hid",            name = "HID triggers",                     origin = "vm",    p = "P",   lv = "g",  restart = "none", deps = ["ctl.macro"], desc = "Any HID device as a trigger." },
+  { id = "ctl.audio_trigger",  name = "Audio triggers",                    origin = "vm",    p = "P",   lv = "g",  restart = "none", deps = ["ctl.macro"], desc = "Level thresholds with a hold time as triggers." },
+  { id = "ctl.dmx",            name = "DMX512",                           origin = "vm",    p = "",    lv = "g",  restart = "none", deps = ["ctl.macro"], desc = "Lighting control via DMX512 on a serial port." },
+  { id = "ctl.remote_api",     name = "Remote API",                       origin = "vm",    p = "MPS", lv = "g",  restart = "none", desc = "Control via DLL, named pipe and WebSocket (Stream Deck, Touch Portal, scripts)." },
+  { id = "ctl.volume_keys",    name = "Windows volume keys",         origin = "vm",    p = "PS",  lv = "g",  restart = "none", desc = "The keyboard's volume keys control a selectable bus." },
+  { id = "ctl.hotkeys",        name = "Global hotkeys",                  origin = "extra", p = "S",   lv = "g",  restart = "none", desc = "System-wide hotkeys for scenes, mute, replay and commands." },
 ]
 
 [group.ui]
-name = "Oberfläche & Analyse"
+name = "Interface & analysis"
 items = [
-  { id = "ui.meters",          name = "Pegelanzeigen",                    origin = "vm",    p = "MPS", lv = "gsb", restart = "none", desc = "Peak, RMS, Peak-Hold und Clip-Anzeige." },
-  { id = "ui.spectrum",        name = "Spektrum",                         origin = "extra", p = "S",   lv = "gsb", restart = "none", desc = "Echtzeit-Spektrum pro Kanal und Bus, auch hinter EQ-Kurven." },
-  { id = "ui.spectrogram",     name = "Spektrogramm",                     origin = "extra", p = "",    lv = "gsb", restart = "none", desc = "Frequenzverlauf über die Zeit." },
-  { id = "ui.loudness",        name = "LUFS/True-Peak",                   origin = "extra", p = "S",   lv = "gsb", restart = "none", desc = "Lautheit nach EBU R128 und True-Peak." },
-  { id = "ui.correlation",     name = "Korrelationsmesser",               origin = "extra", p = "",    lv = "gsb", restart = "none", desc = "Phasen- und Korrelationsanzeige." },
-  { id = "ui.views",           name = "Einfach-/Experten-Ansicht",        origin = "core",  p = "MPS", lv = "g",   restart = "none", desc = "Umschaltung zwischen reduzierter und vollständiger Ansicht." },
-  { id = "ui.console",         name = "Pult-Layout",                      origin = "vm",    p = "MPS", lv = "g",   restart = "none", desc = "Hardware links, virtuelle Kanäle in der Mitte, Busse rechts." },
-  { id = "ui.compact",         name = "Kompakt-Ansicht",                  origin = "extra", p = "S",   lv = "g",   restart = "none", desc = "Nur ausgewählte Kanäle und Busse, z. B. für Streamer." },
-  { id = "ui.matrix_view",     name = "Matrix-Ansicht",                   origin = "core",  p = "MPS", lv = "g",   restart = "none", desc = "Routing als Tabelle: Kanäle × Ausgänge mit Pegel pro Feld." },
-  { id = "ui.cable_view",      name = "Kabel-Ansicht",                    origin = "core",  p = "P",   lv = "g",   restart = "none", desc = "Routing als Knoten, verbunden per Drag & Drop." },
-  { id = "ui.tooltips",        name = "Tooltips",                         origin = "vm",    p = "MPS", lv = "g",   restart = "none", desc = "Kontexthilfe zu jedem Regler mit Bereich und Einheit." },
-  { id = "ui.tray",            name = "Tray",                             origin = "vm",    p = "MPS", lv = "g",   restart = "none", desc = "Symbol im Infobereich, auch wenn das Fenster geschlossen ist." },
-  { id = "ui.autostart",       name = "Autostart",                        origin = "vm",    p = "MPS", lv = "g",   restart = "none", desc = "Option, KlangWerk mit Windows zu starten." },
-  { id = "ui.always_on_top",   name = "Immer im Vordergrund",             origin = "vm",    p = "MPS", lv = "g",   restart = "none", desc = "Option, das Fenster über anderen zu halten." },
-  { id = "ui.gui_lock",        name = "GUI-Sperre",                       origin = "vm",    p = "MPS", lv = "g",   restart = "none", desc = "Sperrt die Oberfläche gegen versehentliche Änderungen." },
+  { id = "ui.meters",          name = "Level meters",                    origin = "vm",    p = "MPS", lv = "gsb", restart = "none", desc = "Peak, RMS, peak hold and clip indicator." },
+  { id = "ui.spectrum",        name = "Spectrum",                         origin = "extra", p = "S",   lv = "gsb", restart = "none", desc = "Real-time spectrum per channel and bus, also behind EQ curves." },
+  { id = "ui.spectrogram",     name = "Spectrogram",                     origin = "extra", p = "",    lv = "gsb", restart = "none", desc = "Frequency content over time." },
+  { id = "ui.loudness",        name = "LUFS/true peak",                   origin = "extra", p = "S",   lv = "gsb", restart = "none", desc = "Loudness according to EBU R128 and true peak." },
+  { id = "ui.correlation",     name = "Correlation meter",               origin = "extra", p = "",    lv = "gsb", restart = "none", desc = "Phase and correlation display." },
+  { id = "ui.views",           name = "Simple/expert view",        origin = "core",  p = "MPS", lv = "g",   restart = "none", desc = "Switches between a reduced and the complete view." },
+  { id = "ui.console",         name = "Console layout",                      origin = "vm",    p = "MPS", lv = "g",   restart = "none", desc = "Hardware on the left, virtual channels in the middle, buses on the right." },
+  { id = "ui.compact",         name = "Compact view",                  origin = "extra", p = "S",   lv = "g",   restart = "none", desc = "Only selected channels and buses, e.g. for streamers." },
+  { id = "ui.matrix_view",     name = "Matrix view",                   origin = "core",  p = "MPS", lv = "g",   restart = "none", desc = "Routing as a table: channels × outputs with a level per cell." },
+  { id = "ui.cable_view",      name = "Patch view",                    origin = "core",  p = "P",   lv = "g",   restart = "none", desc = "Routing as nodes, connected by drag & drop." },
+  { id = "ui.tooltips",        name = "Tooltips",                         origin = "vm",    p = "MPS", lv = "g",   restart = "none", desc = "Context help for every control with range and unit." },
+  { id = "ui.tray",            name = "Tray",                             origin = "vm",    p = "MPS", lv = "g",   restart = "none", desc = "Icon in the notification area, even when the window is closed." },
+  { id = "ui.autostart",       name = "Autostart",                        origin = "vm",    p = "MPS", lv = "g",   restart = "none", desc = "Option to start SoundBar with Windows." },
+  { id = "ui.always_on_top",   name = "Always on top",             origin = "vm",    p = "MPS", lv = "g",   restart = "none", desc = "Option to keep the window above others." },
+  { id = "ui.gui_lock",        name = "GUI lock",                       origin = "vm",    p = "MPS", lv = "g",   restart = "none", desc = "Locks the interface against accidental changes." },
+  { id = "ui.languages",       name = "Additional languages",             origin = "extra", p = "",    lv = "g",   restart = "none", desc = "Interface translations into more than 30 languages from the language pack app." },
 ]
 
 [group.ch]
-name = "Kanäle & Gruppen"
+name = "Channels & groups"
 items = [
-  { id = "ch.hot_add",         name = "Kanäle im Betrieb anlegen",        origin = "core",  p = "MPS", lv = "g",  restart = "none", desc = "Kanäle und Busse hinzufügen, löschen, duplizieren ohne Engine-Neustart." },
-  { id = "ch.type_app",        name = "Kanaltyp App",                     origin = "core",  p = "PS",  lv = "g",  restart = "none", desc = "Kanal, der den Ton bestimmter Apps abfängt." },
-  { id = "ch.type_loopback",   name = "Kanaltyp Loopback",                origin = "core",  p = "PS",  lv = "g",  restart = "none", desc = "Kanal, der mitnimmt, was auf einem Ausgabegerät läuft." },
-  { id = "ch.type_network",    name = "Kanaltyp Netzwerk",                origin = "core",  p = "P",   lv = "g",  restart = "none", deps = ["net.vban_audio"], desc = "VBAN-Eingangsstream als Kanal." },
-  { id = "ch.type_player",     name = "Kanaltyp Player",                  origin = "core",  p = "PS",  lv = "g",  restart = "none", deps = ["rec.player"], desc = "Datei-Player oder Soundboard-App als eigener Kanal." },
-  { id = "ch.type_bus_return", name = "Kanaltyp Bus-Return",              origin = "core",  p = "P",   lv = "g",  restart = "none", desc = "Bus-Ausgang wieder als Eingang, mit Rückkopplungsschutz." },
-  { id = "ch.direct_out",      name = "Direct Outs",                      origin = "core",  p = "PS",  lv = "gs", restart = "none", desc = "Kanal direkt auf eigene Geräte ausgeben, ohne Bus." },
-  { id = "ch.insert",          name = "Inserts",                          origin = "core",  p = "P",   lv = "gs", restart = "none", desc = "Externer Effekt oder Plugin vor oder nach den eigenen Modulen." },
-  { id = "ch.fallback",        name = "Ersatzgeräte",                     origin = "core",  p = "MPS", lv = "gsb", restart = "none", desc = "Springt ein, wenn das Hauptgerät fehlt." },
-  { id = "grp.folder",         name = "Ordner-Gruppen",                   origin = "core",  p = "PS",  lv = "g",  restart = "none", desc = "Kanäle einklappbar zusammenfassen." },
-  { id = "grp.link",           name = "Link-Gruppen",                     origin = "core",  p = "PS",  lv = "gz", restart = "none", desc = "Verbundene Kanäle bewegen sich gemeinsam." },
-  { id = "grp.vca",            name = "VCA-Gruppen",                      origin = "core",  p = "P",   lv = "gz", restart = "none", desc = "Gruppenfader steuert Mitglieder, ohne das Signal zu summieren." },
-  { id = "grp.submix",         name = "Submix-Gruppen",                   origin = "core",  p = "P",   lv = "gz", restart = "none", desc = "Gruppe mit eigenem Summen-Bus, eigenen Modulen und Ausgang." },
+  { id = "ch.hot_add",         name = "Create channels while running",        origin = "core",  p = "MPS", lv = "g",  restart = "none", desc = "Add, delete and duplicate channels and buses without restarting the engine." },
+  { id = "ch.type_app",        name = "Channel type app",                     origin = "core",  p = "PS",  lv = "g",  restart = "none", desc = "Channel that captures the sound of specific apps." },
+  { id = "ch.type_loopback",   name = "Channel type loopback",                origin = "core",  p = "PS",  lv = "g",  restart = "none", desc = "Channel that captures whatever plays on an output device." },
+  { id = "ch.type_network",    name = "Channel type network",                origin = "core",  p = "P",   lv = "g",  restart = "none", deps = ["net.vban_audio"], desc = "VBAN incoming stream as a channel." },
+  { id = "ch.type_player",     name = "Channel type player",                  origin = "core",  p = "PS",  lv = "g",  restart = "none", deps = ["rec.player"], desc = "File player or the soundboard app as a channel of its own." },
+  { id = "ch.type_bus_return", name = "Channel type bus return",              origin = "core",  p = "P",   lv = "g",  restart = "none", desc = "Bus output fed back as an input, with feedback protection." },
+  { id = "ch.direct_out",      name = "Direct outs",                      origin = "core",  p = "PS",  lv = "gs", restart = "none", desc = "Send a channel directly to its own devices, without a bus." },
+  { id = "ch.insert",          name = "Inserts",                          origin = "core",  p = "P",   lv = "gs", restart = "none", desc = "External effect or plug-in before or after the built-in modules." },
+  { id = "ch.fallback",        name = "Fallback devices",                     origin = "core",  p = "MPS", lv = "gsb", restart = "none", desc = "Steps in when the main device is missing." },
+  { id = "grp.folder",         name = "Folder groups",                   origin = "core",  p = "PS",  lv = "g",  restart = "none", desc = "Group channels in collapsible folders." },
+  { id = "grp.link",           name = "Link groups",                     origin = "core",  p = "PS",  lv = "gz", restart = "none", desc = "Linked channels move together." },
+  { id = "grp.vca",            name = "VCA groups",                      origin = "core",  p = "P",   lv = "gz", restart = "none", desc = "A group fader controls its members without summing the signal." },
+  { id = "grp.submix",         name = "Submix groups",                   origin = "core",  p = "P",   lv = "gz", restart = "none", desc = "Group with its own summing bus, modules and output." },
 ]
 
 [group.upd]
 name = "Updates"
 items = [
-  { id = "upd.auto",           name = "Auto-Update",                      origin = "core",  p = "MPS", lv = "g", restart = "none", desc = "Prüft GitHub-Releases und aktualisiert ohne Neuinstallation." },
-  { id = "upd.channel",        name = "Update-Kanal wählbar",             origin = "core",  p = "MPS", lv = "g", restart = "none", deps = ["upd.auto"], desc = "Stabil, Beta oder Nightly." },
-  { id = "upd.delta",          name = "Delta-Updates",                    origin = "core",  p = "MPS", lv = "g", restart = "none", deps = ["upd.auto"], desc = "Lädt nur geänderte Dateien." },
-  { id = "upd.driver",         name = "Treiber-Updates",                  origin = "core",  p = "MPS", lv = "g", restart = "none", deps = ["upd.auto"], desc = "Aktualisiert den Treiber, wenn sich seine Version ändert – ohne Neuinstallation." },
-  { id = "upd.rollback",       name = "Automatischer Rollback",           origin = "core",  p = "MPS", lv = "g", restart = "none", deps = ["upd.auto"], desc = "Kehrt zur vorherigen Version zurück, wenn die neue nicht sauber startet." },
+  { id = "upd.auto",           name = "Auto update",                      origin = "core",  p = "MPS", lv = "g", restart = "none", desc = "Checks GitHub releases and updates without reinstalling." },
+  { id = "upd.channel",        name = "Selectable update channel",             origin = "core",  p = "MPS", lv = "g", restart = "none", deps = ["upd.auto"], desc = "Stable, beta or nightly." },
+  { id = "upd.delta",          name = "Delta updates",                    origin = "core",  p = "MPS", lv = "g", restart = "none", deps = ["upd.auto"], desc = "Downloads only changed files." },
+  { id = "upd.driver",         name = "Driver updates",                  origin = "core",  p = "MPS", lv = "g", restart = "none", deps = ["upd.auto"], desc = "Updates the driver when its version changes – without reinstalling." },
+  { id = "upd.rollback",       name = "Automatic rollback",           origin = "core",  p = "MPS", lv = "g", restart = "none", deps = ["upd.auto"], desc = "Returns to the previous version when the new one does not start cleanly." },
 ]
 
 [group.cmf]
-name = "Komfort"
+name = "Comfort"
 items = [
-  { id = "cmf.app_routing",    name = "App-Routing im Mixer",             origin = "extra", p = "S",   lv = "g",  restart = "none", desc = "Laufende Apps per Auswahl einem Kanal zuweisen, ohne Windows-Einstellungen." },
-  { id = "cmf.scenes",         name = "Szenen/Snapshots",                 origin = "extra", p = "S",   lv = "g",  restart = "none", desc = "Komplette Mixer-Zustände speichern und mit Überblendung abrufen." },
-  { id = "cmf.scene_auto",     name = "Szenen-Automatik",                 origin = "extra", p = "S",   lv = "g",  restart = "none", deps = ["cmf.scenes"], desc = "Wechselt die Szene, wenn ein bestimmtes Programm startet." },
-  { id = "cmf.device_recognition", name = "Geräte-Wiedererkennung",       origin = "extra", p = "MPS", lv = "g",  restart = "none", desc = "Erkennt Geräte nach Umstecken oder Treiber-Update und verbindet sie wieder." },
-  { id = "cmf.undo",           name = "Undo/Redo",                        origin = "extra", p = "MPS", lv = "g",  restart = "none", desc = "Macht jede Mixer-Änderung rückgängig." },
-  { id = "cmf.ab_compare",     name = "A/B-Vergleich",                    origin = "extra", p = "",    lv = "g",  restart = "none", desc = "Zwei Einstellungen eines EQs oder Effekts vergleichen." },
-  { id = "cmf.diagnostics",    name = "Diagnose-Protokoll",               origin = "extra", p = "MPS", lv = "g",  restart = "none", desc = "Aussetzer mit Zeit, Gerät und Ursache protokollieren und exportieren." },
-  { id = "cmf.vm_import",      name = "Voicemeeter-XML-Import",           origin = "core",  p = "P",   lv = "g",  restart = "none", desc = "Übernimmt Einstellungen aus einer Voicemeeter-Settings-Datei." },
+  { id = "cmf.app_routing",    name = "App routing in the mixer",             origin = "extra", p = "S",   lv = "g",  restart = "none", desc = "Assign running apps to a channel from a list, without Windows settings." },
+  { id = "cmf.scenes",         name = "Scenes/snapshots",                 origin = "extra", p = "S",   lv = "g",  restart = "none", desc = "Save complete mixer states and recall them with a crossfade." },
+  { id = "cmf.scene_auto",     name = "Scene automation",                 origin = "extra", p = "S",   lv = "g",  restart = "none", deps = ["cmf.scenes"], desc = "Switches the scene when a specific program starts." },
+  { id = "cmf.device_recognition", name = "Device recognition",       origin = "extra", p = "MPS", lv = "g",  restart = "none", desc = "Recognizes devices after re-plugging or a driver update and reconnects them." },
+  { id = "cmf.undo",           name = "Undo/Redo",                        origin = "extra", p = "MPS", lv = "g",  restart = "none", desc = "Undoes every mixer change." },
+  { id = "cmf.ab_compare",     name = "A/B comparison",                    origin = "extra", p = "",    lv = "g",  restart = "none", desc = "Compare two settings of an EQ or effect." },
+  { id = "cmf.diagnostics",    name = "Diagnostics log",               origin = "extra", p = "MPS", lv = "g",  restart = "none", desc = "Logs dropouts with time, device and cause, and exports them." },
+  { id = "cmf.vm_import",      name = "Voicemeeter XML import",           origin = "core",  p = "P",   lv = "g",  restart = "none", desc = "Takes over settings from a Voicemeeter settings file." },
 ]

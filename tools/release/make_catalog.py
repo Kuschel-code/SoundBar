@@ -1,16 +1,16 @@
 #!/usr/bin/env python3
-"""Baut den App-Katalog (catalog.json) aus den veröffentlichten App-Releases.
+"""Builds the app catalog (catalog.json) from the published app releases.
 
-  python3 tools/release/make_catalog.py --records records --source Kuschel-code/KlangWerk \
+  python3 tools/release/make_catalog.py --records records --source Kuschel-code/SoundBar \
       --apps-model model/apps.toml --previous catalog-alt.json --out catalog.json
 
---records enthält je App-Release einen Unterordner (Name = Tag, z. B. app-kw.voice-tools-v1.0.0):
+--records holds one subfolder per app release (name = tag, e.g. app-sb.voice-tools-v1.0.0):
   release.json              `gh release view <tag> --json tagName,publishedAt,isPrerelease,body,assets`
-  klangwerk-app.json        Manifest aus dem Release
-  <id>-<version>.kwapp.sha256
+  soundbar-app.json         manifest from the release
+  <id>-<version>.sbapp.sha256
 
-Die Ausgabe wird danach in der CI mit minisign signiert (catalog.json.minisig).
-Format: docs/apps.md, Abschnitt 5. Nur Standardbibliothek (Python ≥ 3.11).
+CI then signs the output with minisign (catalog.json.minisig).
+Format: docs/apps.md, section 5. Standard library only (Python ≥ 3.11).
 """
 
 from __future__ import annotations
@@ -32,7 +32,7 @@ class CatalogError(Exception):
     pass
 
 
-# ─── SemVer (Vorrang nach semver.org §11) ──────────────────────────────────
+# ─── SemVer (precedence per semver.org §11) ────────────────────────────────
 
 def semver_key(v: str):
     core, _, pre = v.split("+", 1)[0].partition("-")
@@ -45,32 +45,32 @@ def semver_key(v: str):
     return (major, minor, patch, 0, tuple(ids))
 
 
-# ─── Einlesen ──────────────────────────────────────────────────────────────
+# ─── Reading ───────────────────────────────────────────────────────────────
 
 def read_record(folder: Path) -> dict:
-    rel_path, man_path = folder / "release.json", folder / "klangwerk-app.json"
+    rel_path, man_path = folder / "release.json", folder / "soundbar-app.json"
     for p in (rel_path, man_path):
         if not p.is_file():
-            raise CatalogError(f"{folder.name}: {p.name} fehlt")
+            raise CatalogError(f"{folder.name}: {p.name} is missing")
     release = json.loads(rel_path.read_text(encoding="utf-8"))
     raw_manifest = man_path.read_bytes()
     manifest = json.loads(raw_manifest)
     tag = release.get("tagName", folder.name)
     m = TAG_RE.match(tag)
     if not m:
-        raise CatalogError(f"{tag}: kein App-Tag (app-<id>-v<version>)")
+        raise CatalogError(f"{tag}: not an app tag (app-<id>-v<version>)")
     if (m["id"], m["version"]) != (manifest.get("id"), manifest.get("version")):
-        raise CatalogError(f"{tag}: Tag passt nicht zum Manifest ({manifest.get('id')} {manifest.get('version')})")
-    pkg_name = f"{manifest['id']}-{manifest['version']}.kwapp"
+        raise CatalogError(f"{tag}: tag does not match the manifest ({manifest.get('id')} {manifest.get('version')})")
+    pkg_name = f"{manifest['id']}-{manifest['version']}.sbapp"
     sha_path = folder / f"{pkg_name}.sha256"
     if not sha_path.is_file():
-        raise CatalogError(f"{tag}: {sha_path.name} fehlt")
+        raise CatalogError(f"{tag}: {sha_path.name} is missing")
     digest, _, listed = sha_path.read_text(encoding="utf-8").strip().partition("  ")
     if not HEX64.match(digest) or listed != pkg_name:
-        raise CatalogError(f"{tag}: Prüfsummen-Datei ungültig")
+        raise CatalogError(f"{tag}: invalid checksum file")
     assets = {a.get("name"): a for a in release.get("assets", [])}
     if pkg_name not in assets:
-        raise CatalogError(f"{tag}: Paket {pkg_name} fehlt in den Release-Assets")
+        raise CatalogError(f"{tag}: package {pkg_name} is missing from the release assets")
     return {
         "tag": tag, "manifest": manifest, "manifest_sha256": hashlib.sha256(raw_manifest).hexdigest(),
         "package": pkg_name, "size": int(assets[pkg_name]["size"]), "sha256": digest,
@@ -81,11 +81,11 @@ def read_record(folder: Path) -> dict:
 
 def read_records(records_dir: Path) -> list[dict]:
     if not records_dir.is_dir():
-        raise CatalogError(f"{records_dir} ist kein Ordner")
+        raise CatalogError(f"{records_dir} is not a folder")
     return [read_record(d) for d in sorted(records_dir.iterdir()) if d.is_dir()]
 
 
-# ─── Katalog bauen ─────────────────────────────────────────────────────────
+# ─── Building the catalog ──────────────────────────────────────────────────
 
 def download_url(source: str, tag: str, asset: str) -> str:
     return f"https://github.com/{source}/releases/download/{tag}/{asset}"
@@ -103,12 +103,12 @@ def build_catalog(records: list[dict], *, source: str, categories: dict, preinst
         for r in recs:
             v = r["manifest"]["version"]
             if v in seen:
-                raise CatalogError(f"{app_id} {v} ist doppelt veröffentlicht")
+                raise CatalogError(f"{app_id} {v} was published twice")
             seen.add(v)
         newest_stable = next((r for r in recs if not r["prerelease"]), recs[0])
         meta = newest_stable["manifest"]
         if meta["category"] not in categories:
-            raise CatalogError(f"{app_id}: unbekannte Kategorie {meta['category']!r}")
+            raise CatalogError(f"{app_id}: unknown category {meta['category']!r}")
         entry = {
             "id": app_id, "name": meta["name"], "summary": meta["summary"], "category": meta["category"],
             "publisher": meta["publisher"], "preinstalled": app_id in preinstalled,
@@ -135,12 +135,12 @@ def build_catalog(records: list[dict], *, source: str, categories: dict, preinst
 
 
 def main(argv: list[str] | None = None) -> int:
-    ap = argparse.ArgumentParser(description="KlangWerk-App-Katalog bauen")
+    ap = argparse.ArgumentParser(description="Build the SoundBar app catalog")
     ap.add_argument("--records", type=Path, required=True)
     ap.add_argument("--source", required=True, help="owner/repo")
     ap.add_argument("--apps-model", type=Path, default=Path(__file__).resolve().parents[2] / "model" / "apps.toml")
-    ap.add_argument("--previous", type=Path, help="bisheriger catalog.json (für die Sequenznummer)")
-    ap.add_argument("--keep", type=int, default=None, help="Versionen je App (Standard aus apps.toml)")
+    ap.add_argument("--previous", type=Path, help="previous catalog.json (for the sequence number)")
+    ap.add_argument("--keep", type=int, default=None, help="versions per app (default from apps.toml)")
     ap.add_argument("--out", type=Path, required=True)
     args = ap.parse_args(argv)
     try:
@@ -154,11 +154,11 @@ def main(argv: list[str] | None = None) -> int:
             preinstalled={a["id"] for a in model.get("app", []) if a.get("preinstalled")},
             previous_sequence=previous, keep=keep)
     except (CatalogError, KeyError, ValueError) as e:
-        print(f"FEHLER: {e}", file=sys.stderr)
+        print(f"ERROR: {e}", file=sys.stderr)
         return 1
     args.out.write_text(json.dumps(catalog, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
-    print(f"Katalog {catalog['sequence']}: {len(catalog['apps'])} Apps, "
-          f"{sum(len(a['versions']) for a in catalog['apps'])} Versionen → {args.out}")
+    print(f"catalog {catalog['sequence']}: {len(catalog['apps'])} apps, "
+          f"{sum(len(a['versions']) for a in catalog['apps'])} versions → {args.out}")
     return 0
 
 

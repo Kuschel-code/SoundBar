@@ -1,4 +1,4 @@
-// Plattformteil für Linux/macOS (Tests und Werkzeuge): dlopen, posix_spawn, /dev/urandom. Kein HTTP.
+// Platform part for Linux/macOS (tests and tools): dlopen, posix_spawn, /dev/urandom. No HTTP.
 #include <cerrno>
 #include <csignal>
 #include <cstring>
@@ -10,11 +10,11 @@
 #include <sys/wait.h>
 #include <unistd.h>
 
-#include "kw/platform.hpp"
+#include "sb/platform.hpp"
 
 extern char** environ;
 
-namespace kw {
+namespace sb {
 namespace {
 
 class PosixModule : public LoadedModule {
@@ -35,7 +35,7 @@ public:
         void* h = dlopen(file.c_str(), RTLD_NOW | RTLD_LOCAL);
         if (h == nullptr) {
             const char* e = dlerror();
-            error = e != nullptr ? e : "dlopen fehlgeschlagen";
+            error = e != nullptr ? e : "dlopen failed";
             return nullptr;
         }
         return std::make_unique<PosixModule>(h);
@@ -126,4 +126,4 @@ bool secure_random(void* buf, std::size_t size) {
     return static_cast<std::size_t>(in.gcount()) == size;
 }
 
-}  // namespace kw
+}  // namespace sb

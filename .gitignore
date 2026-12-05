@@ -7,6 +7,6 @@ node_modules/
 .vs/
 .vscode/
 *.user
-# Schlüssel nie einchecken – Ausnahme: der absichtlich öffentliche Testschlüssel der Tests
+# Never commit keys – exception: the deliberately public test key of the tests
 *.key
 !tests/data/test.key

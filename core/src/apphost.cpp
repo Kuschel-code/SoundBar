@@ -1,4 +1,4 @@
-#include "kw/apphost.hpp"
+#include "sb/apphost.hpp"
 
 #include <algorithm>
 #include <cstring>
@@ -9,17 +9,17 @@
 
 #include <nlohmann/json.hpp>
 
-#include "kw/error.hpp"
-#include "kw/sha256.hpp"
-#include "kw/utf8.hpp"
+#include "sb/error.hpp"
+#include "sb/sha256.hpp"
+#include "sb/utf8.hpp"
 
-namespace kw {
+namespace sb {
 namespace fs = std::filesystem;
 namespace {
 
 std::string read_text(const fs::path& p) {
     std::ifstream in(p, std::ios::binary);
-    if (!in) throw Error("Datei nicht lesbar: " + path_to_utf8(p));
+    if (!in) throw Error("file not readable: " + path_to_utf8(p));
     return std::string((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
 }
 
@@ -28,14 +28,14 @@ void write_text_atomic(const fs::path& p, const std::string& text) {
     {
         std::ofstream out(tmp, std::ios::binary | std::ios::trunc);
         out.write(text.data(), static_cast<std::streamsize>(text.size()));
-        if (!out) throw Error("Schreiben fehlgeschlagen: " + path_to_utf8(tmp));
+        if (!out) throw Error("writing failed: " + path_to_utf8(tmp));
     }
     fs::rename(tmp, p);
 }
 
 std::string random_hex(std::size_t bytes) {
     std::vector<std::uint8_t> b(bytes);
-    if (!secure_random(b.data(), b.size())) throw Error("Zufallsquelle des Systems nicht verfügbar");
+    if (!secure_random(b.data(), b.size())) throw Error("system random source not available");
     return to_hex(b.data(), b.size());
 }
 
@@ -63,7 +63,7 @@ std::vector<AppEvent> AppHost::load_state() {
     try {
         doc = nlohmann::json::parse(read_text(state_file()));
     } catch (const std::exception& e) {
-        events.push_back({"", std::string("apps-state.json unlesbar: ") + e.what()});
+        events.push_back({"", std::string("apps-state.json unreadable: ") + e.what()});
         return events;
     }
     catalog_sequence_ = doc.value("catalog_sequence", std::uint64_t{0});
@@ -72,16 +72,16 @@ std::vector<AppEvent> AppHost::load_state() {
         const std::string id = it.key();
         const auto v = SemVer::parse(it.value().value("version", std::string()));
         if (!v || !valid_app_id(id)) {
-            events.push_back({id, "Eintrag ungültig – übersprungen"});
+            events.push_back({id, "invalid entry – skipped"});
             continue;
         }
         const fs::path dir = opt_.root / path_from_utf8(id) / path_from_utf8(v->str());
         try {
             AppManifest m = AppManifest::parse(read_text(dir / kAppManifestName));
-            if (m.id != id || m.version != *v) throw Error("Manifest passt nicht zum Ordner");
+            if (m.id != id || m.version != *v) throw Error("manifest does not match the folder");
             apps_[id] = InstalledApp{id, *v, it.value().value("enabled", true), dir, std::move(m)};
         } catch (const std::exception& e) {
-            events.push_back({id, std::string("beschädigt, bitte neu installieren: ") + e.what()});
+            events.push_back({id, std::string("damaged, please reinstall: ") + e.what()});
         }
     }
     return events;
@@ -102,36 +102,36 @@ void AppHost::set_catalog_sequence(std::uint64_t s) {
 }
 
 std::optional<std::string> AppHost::incompatibility(const AppManifest& m) const {
-    if (!m.platform.empty() && m.platform != opt_.platform) return "andere Plattform: " + m.platform;
-    if (!m.requires_klangwerk.empty()) {
-        const auto range = SemVerRange::parse(m.requires_klangwerk);
-        if (!range) return "Versionsbereich ungültig: " + m.requires_klangwerk;
-        if (!range->contains(opt_.host_version, true)) return "braucht KlangWerk " + m.requires_klangwerk;
+    if (!m.platform.empty() && m.platform != opt_.platform) return "different platform: " + m.platform;
+    if (!m.requires_soundbar.empty()) {
+        const auto range = SemVerRange::parse(m.requires_soundbar);
+        if (!range) return "invalid version range: " + m.requires_soundbar;
+        if (!range->contains(opt_.host_version, true)) return "needs a different SoundBar version: " + m.requires_soundbar;
     }
     if (m.engine_module && m.module_abi != opt_.module_abi)
-        return "Modul-Schnittstelle " + std::to_string(m.module_abi) + " statt " + std::to_string(opt_.module_abi);
+        return "module interface " + std::to_string(m.module_abi) + " instead of " + std::to_string(opt_.module_abi);
     if (m.control_protocol > opt_.control_protocol)
-        return "braucht Steuerprotokoll " + std::to_string(m.control_protocol);
+        return "needs control protocol " + std::to_string(m.control_protocol);
     return std::nullopt;
 }
 
 const InstalledApp& AppHost::install(const fs::path& package, const std::string& expected_manifest_sha256) {
     fs::create_directories(opt_.root);
     const fs::path staging = opt_.root / (".install-" + random_hex(8));
-    AppManifest m = extract_kwapp(package, staging, expected_manifest_sha256);
+    AppManifest m = extract_sbapp(package, staging, expected_manifest_sha256);
     std::error_code ec;
     try {
-        if (!valid_app_id(m.id)) throw Error("ungültige App-ID: " + m.id);
+        if (!valid_app_id(m.id)) throw Error("invalid app ID: " + m.id);
         if (const auto why = incompatibility(m)) throw Error(m.id + " " + m.version.str() + ": " + *why);
         for (const auto& d : m.depends)
-            if (apps_.count(d) == 0) throw Error(m.id + " braucht " + d + " – zuerst installieren");
+            if (apps_.count(d) == 0) throw Error(m.id + " needs " + d + " – install it first");
     } catch (...) {
         fs::remove_all(staging, ec);
         throw;
     }
     if (is_running(m.id)) stop_app(m.id);
     const fs::path dir = opt_.root / path_from_utf8(m.id) / path_from_utf8(m.version.str());
-    fs::remove_all(dir, ec);  // gleiche Version erneut = reparieren
+    fs::remove_all(dir, ec);  // same version again = repair
     fs::create_directories(dir.parent_path());
     fs::rename(staging, dir);
     bool enabled = true;
@@ -167,11 +167,11 @@ void AppHost::prune_versions(const std::string& id) {
 
 void AppHost::remove(const std::string& id, bool keep_settings) {
     const auto it = apps_.find(id);
-    if (it == apps_.end()) throw Error("nicht installiert: " + id);
+    if (it == apps_.end()) throw Error("not installed: " + id);
     for (const auto& [other, app] : apps_) {
         if (other == id) continue;
         const auto& deps = app.manifest.depends;
-        if (std::find(deps.begin(), deps.end(), id) != deps.end()) throw Error(other + " braucht " + id);
+        if (std::find(deps.begin(), deps.end(), id) != deps.end()) throw Error(other + " needs " + id);
     }
     stop_app(id);
     std::error_code ec;
@@ -183,7 +183,7 @@ void AppHost::remove(const std::string& id, bool keep_settings) {
 
 void AppHost::set_enabled(const std::string& id, bool enabled) {
     const auto it = apps_.find(id);
-    if (it == apps_.end()) throw Error("nicht installiert: " + id);
+    if (it == apps_.end()) throw Error("not installed: " + id);
     it->second.enabled = enabled;
     if (!enabled) stop_app(id);
     save_state();
@@ -203,18 +203,18 @@ std::vector<AppEvent> AppHost::start_app(const std::string& id, double /*now*/) 
     std::vector<AppEvent> events;
     const auto it = apps_.find(id);
     if (it == apps_.end()) {
-        events.push_back({id, "nicht installiert"});
+        events.push_back({id, "not installed"});
         return events;
     }
     const InstalledApp& app = it->second;
     if (!app.enabled || is_running(id)) return events;
     if (const auto why = incompatibility(app.manifest)) {
-        events.push_back({id, "nicht gestartet: " + *why});
+        events.push_back({id, "not started: " + *why});
         return events;
     }
     const auto problems = verify_app_files(app.manifest, app.dir);
     if (!problems.empty()) {
-        events.push_back({id, "beschädigt, bitte reparieren: " + problems.front()});
+        events.push_back({id, "damaged, please repair: " + problems.front()});
         return events;
     }
     Running run;
@@ -232,7 +232,7 @@ std::vector<AppEvent> AppHost::start_app(const std::string& id, double /*now*/) 
         }
     }
     running_[id] = std::move(run);
-    events.push_back({id, "gestartet"});
+    events.push_back({id, "started"});
     return events;
 }
 
@@ -240,24 +240,24 @@ std::optional<std::string> AppHost::load_module(const InstalledApp& app, Running
     std::string err;
     const fs::path file = app.dir / path_from_utf8(*app.manifest.engine_module);
     auto mod = loader_.load(file, err);
-    if (!mod) return "Audio-Modul nicht ladbar: " + err;
-    void* sym = mod->symbol("kw_module_get");
-    if (sym == nullptr) return std::string("Audio-Modul ohne kw_module_get");
-    kw_module_get_fn get = nullptr;
-    static_assert(sizeof(get) == sizeof(sym), "Funktionszeiger und void* müssen gleich groß sein");
+    if (!mod) return "audio module cannot be loaded: " + err;
+    void* sym = mod->symbol("sb_module_get");
+    if (sym == nullptr) return std::string("audio module without sb_module_get");
+    sb_module_get_fn get = nullptr;
+    static_assert(sizeof(get) == sizeof(sym), "function pointer and void* must have the same size");
     std::memcpy(&get, &sym, sizeof get);
-    const kw_module_info* info = get(static_cast<std::uint32_t>(opt_.module_abi));
-    if (info == nullptr) return "Audio-Modul unterstützt Schnittstelle " + std::to_string(opt_.module_abi) + " nicht";
+    const sb_module_info* info = get(static_cast<std::uint32_t>(opt_.module_abi));
+    if (info == nullptr) return "audio module does not support interface " + std::to_string(opt_.module_abi);
     if (info->abi != static_cast<std::uint32_t>(opt_.module_abi))
-        return std::string("Audio-Modul meldet eine andere Schnittstellenversion");
-    if (info->app_id == nullptr || app.id != info->app_id) return std::string("Audio-Modul gehört zu einer anderen App");
+        return std::string("audio module reports a different interface version");
+    if (info->app_id == nullptr || app.id != info->app_id) return std::string("audio module belongs to a different app");
     if (info->version == nullptr || app.version.str() != info->version)
-        return std::string("Audio-Modul hat eine andere Version als das Manifest");
-    if (info->node_type_count > 0 && info->node_types == nullptr) return std::string("Audio-Modul: Knotentypen fehlen");
+        return std::string("audio module has a different version than the manifest");
+    if (info->node_type_count > 0 && info->node_types == nullptr) return std::string("audio module: node types missing");
     for (std::uint32_t i = 0; i < info->node_type_count; ++i) {
-        const kw_node_type& t = info->node_types[i];
+        const sb_node_type& t = info->node_types[i];
         if (t.id == nullptr || t.create == nullptr || t.destroy == nullptr || t.prepare == nullptr || t.process == nullptr)
-            return std::string("Audio-Modul: Knotentyp unvollständig");
+            return std::string("audio module: incomplete node type");
     }
     run.module = std::move(mod);
     run.info = info;
@@ -267,12 +267,12 @@ std::optional<std::string> AppHost::load_module(const InstalledApp& app, Running
 std::optional<std::string> AppHost::start_service(const InstalledApp& app, Running& run) {
     std::string err;
     const fs::path exe = app.dir / path_from_utf8(*app.manifest.service_exe);
-    const EnvVars env = {{"KLANGWERK_PIPE", opt_.pipe_name},
-                         {"KLANGWERK_APP_TOKEN", run.token},
-                         {"KLANGWERK_APP_ID", app.id},
-                         {"KLANGWERK_APP_DIR", path_to_utf8(app.dir)}};
+    const EnvVars env = {{"SOUNDBAR_PIPE", opt_.pipe_name},
+                         {"SOUNDBAR_APP_TOKEN", run.token},
+                         {"SOUNDBAR_APP_ID", app.id},
+                         {"SOUNDBAR_APP_DIR", path_to_utf8(app.dir)}};
     run.service = launcher_.start(exe, {}, env, err);
-    if (!run.service) return "Dienst nicht startbar: " + err;
+    if (!run.service) return "service cannot be started: " + err;
     return std::nullopt;
 }
 
@@ -287,19 +287,19 @@ std::vector<AppEvent> AppHost::supervise(double now) {
         run.crashes.erase(std::remove_if(run.crashes.begin(), run.crashes.end(),
                                          [now, window](double t) { return now - t > window; }),
                           run.crashes.end());
-        const std::string how = "Dienst beendet (Code " + (code ? std::to_string(*code) : std::string("?")) + ")";
+        const std::string how = "service exited (code " + (code ? std::to_string(*code) : std::string("?")) + ")";
         if (static_cast<int>(run.crashes.size()) >= opt_.max_crashes) {
             give_up.push_back(id);
-            events.push_back({id, how + " – zweimal kurz hintereinander, App ausgeschaltet"});
+            events.push_back({id, how + " – twice in a short time, app switched off"});
             continue;
         }
         const auto app = apps_.find(id);
         if (app == apps_.end()) continue;
         if (const auto err = start_service(app->second, run)) {
             give_up.push_back(id);
-            events.push_back({id, how + "; Neustart fehlgeschlagen: " + *err});
+            events.push_back({id, how + "; restart failed: " + *err});
         } else {
-            events.push_back({id, how + " – neu gestartet"});
+            events.push_back({id, how + " – restarted"});
         }
     }
     for (const auto& id : give_up) {
@@ -314,7 +314,7 @@ void AppHost::stop_app(const std::string& id) {
     const auto it = running_.find(id);
     if (it == running_.end()) return;
     if (it->second.service) it->second.service->terminate();
-    running_.erase(it);  // Modul wird hier entladen; die Engine entfernt vorher seine Knoten
+    running_.erase(it);  // the module is unloaded here; the engine removes its nodes beforehand
 }
 
 void AppHost::stop_all() {
@@ -330,7 +330,7 @@ std::vector<NodeTypeRef> AppHost::node_types() const {
     for (const auto& [id, run] : running_) {
         if (run.info == nullptr) continue;
         for (std::uint32_t i = 0; i < run.info->node_type_count; ++i) {
-            const kw_node_type& t = run.info->node_types[i];
+            const sb_node_type& t = run.info->node_types[i];
             out.push_back(NodeTypeRef{id, t.id, t.name ? t.name : t.id, t.slot,
                                       t.params_scope ? t.params_scope : "", &t});
         }
@@ -343,4 +343,12 @@ std::string AppHost::token_for(const std::string& id) const {
     return it == running_.end() ? std::string() : it->second.token;
 }
 
-}  // namespace kw
+std::vector<fs::path> AppHost::language_dirs() const {
+    std::vector<fs::path> dirs;
+    for (const auto& [id, app] : apps_) {
+        if (app.enabled && app.manifest.lang_dir) dirs.push_back(app.dir / path_from_utf8(*app.manifest.lang_dir));
+    }
+    return dirs;
+}
+
+}  // namespace sb

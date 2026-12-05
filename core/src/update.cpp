@@ -1,13 +1,13 @@
-#include "kw/update.hpp"
+#include "sb/update.hpp"
 
 #include <algorithm>
 #include <set>
 
 #include <nlohmann/json.hpp>
 
-#include "kw/error.hpp"
+#include "sb/error.hpp"
 
-namespace kw {
+namespace sb {
 namespace {
 
 const char* const kPlatform = "windows-x64";
@@ -19,7 +19,7 @@ std::string str_of(const nlohmann::json& j, const char* key) {
 
 SemVer version_of(const nlohmann::json& j, const char* key) {
     const auto v = SemVer::parse(str_of(j, key));
-    if (!v) throw Error(std::string("Release-Manifest: Version in \"") + key + "\" ungültig");
+    if (!v) throw Error(std::string("release manifest: invalid version in \"") + key + "\"");
     return *v;
 }
 
@@ -49,7 +49,7 @@ PackageRef package_of(const nlohmann::json& j) {
     r.size = j.value("size", std::uint64_t{0});
     r.sha256 = str_of(j, "sha256");
     if (r.name.empty() || r.name.find('/') != std::string::npos || !is_hex64(r.sha256))
-        throw Error("Release-Manifest: Paketangabe ungültig");
+        throw Error("release manifest: invalid package entry");
     return r;
 }
 
@@ -69,12 +69,12 @@ ReleaseManifest ReleaseManifest::parse(std::string_view json) {
     try {
         doc = nlohmann::json::parse(json.begin(), json.end());
     } catch (const nlohmann::json::exception& e) {
-        throw Error(std::string("Release-Manifest ist kein gültiges JSON: ") + e.what());
+        throw Error(std::string("release manifest is not valid JSON: ") + e.what());
     }
-    if (!doc.is_object() || doc.value("format", 0) != 1) throw Error("Release-Manifest: unbekanntes Format");
+    if (!doc.is_object() || doc.value("format", 0) != 1) throw Error("release manifest: unknown format");
     ReleaseManifest m;
     m.product = str_of(doc, "product");
-    if (m.product != "KlangWerk") throw Error("Release-Manifest gehört nicht zu KlangWerk");
+    if (m.product != "SoundBar") throw Error("release manifest does not belong to SoundBar");
     m.version = version_of(doc, "version");
     m.channel = str_of(doc, "channel");
     m.platform = str_of(doc, "platform");
@@ -83,14 +83,14 @@ ReleaseManifest ReleaseManifest::parse(std::string_view json) {
     std::set<std::string> seen;
     for (const auto& f : doc.value("files", nlohmann::json::array())) {
         FileEntry e{str_of(f, "path"), f.value("size", std::uint64_t{0}), str_of(f, "sha256")};
-        if (!safe_path(e.path)) throw Error("Release-Manifest: unzulässiger Pfad " + e.path);
-        if (!is_hex64(e.sha256)) throw Error("Release-Manifest: Prüfsumme ungültig bei " + e.path);
-        if (!seen.insert(e.path).second) throw Error("Release-Manifest: Datei doppelt: " + e.path);
+        if (!safe_path(e.path)) throw Error("release manifest: invalid path " + e.path);
+        if (!is_hex64(e.sha256)) throw Error("release manifest: invalid checksum for " + e.path);
+        if (!seen.insert(e.path).second) throw Error("release manifest: duplicate file: " + e.path);
         m.files.push_back(std::move(e));
     }
-    if (m.files.empty()) throw Error("Release-Manifest: keine Dateien");
+    if (m.files.empty()) throw Error("release manifest: no files");
     const auto& packages = doc.value("packages", nlohmann::json::object());
-    if (!packages.contains("full")) throw Error("Release-Manifest: Vollpaket fehlt");
+    if (!packages.contains("full")) throw Error("release manifest: full package is missing");
     m.full = package_of(packages["full"]);
     for (const auto& d : packages.value("delta", nlohmann::json::array())) {
         DeltaRef r;
@@ -99,7 +99,7 @@ ReleaseManifest ReleaseManifest::parse(std::string_view json) {
         r.files = strings_of(d, "files");
         r.removed = strings_of(d, "removed");
         for (const auto& p : r.files)
-            if (seen.count(p) == 0) throw Error("Release-Manifest: Delta enthält unbekannte Datei " + p);
+            if (seen.count(p) == 0) throw Error("release manifest: delta contains unknown file " + p);
         m.deltas.push_back(std::move(r));
     }
     return m;
@@ -112,9 +112,9 @@ const FileEntry* ReleaseManifest::file(std::string_view path) const {
 }
 
 UpdatePlan plan_update(const ReleaseManifest* installed, const ReleaseManifest& target, const SemVer& updater_version) {
-    if (target.platform != kPlatform) throw Error("Update ist für eine andere Plattform: " + target.platform);
+    if (target.platform != kPlatform) throw Error("update is for a different platform: " + target.platform);
     if (updater_version < target.min_updater)
-        throw Error("Updater zu alt für " + target.version.str() + " (braucht " + target.min_updater.str() + ")");
+        throw Error("updater too old for " + target.version.str() + " (needs " + target.min_updater.str() + ")");
     UpdatePlan plan;
     plan.to = target.version;
     if (installed != nullptr) plan.from = installed->version;
@@ -131,7 +131,7 @@ UpdatePlan plan_update(const ReleaseManifest* installed, const ReleaseManifest& 
                 if (in_delta.count(f.path) != 0) continue;
                 const FileEntry* old = installed->file(f.path);
                 if (old == nullptr || old->sha256 != f.sha256) {
-                    usable = false;  // Delta passt nicht zur installierten Version → Vollpaket
+                    usable = false;  // delta does not match the installed version → full package
                     break;
                 }
                 reuse.push_back(f.path);
@@ -158,7 +158,7 @@ UpdatePlan plan_update(const ReleaseManifest* installed, const ReleaseManifest& 
 }
 
 std::optional<Channel> parse_channel(std::string_view text) {
-    if (text == "stable" || text == "stabil") return Channel::stable;
+    if (text == "stable") return Channel::stable;
     if (text == "beta") return Channel::beta;
     if (text == "nightly") return Channel::nightly;
     return std::nullopt;
@@ -169,14 +169,14 @@ std::vector<ReleaseRef> parse_github_releases(std::string_view json) {
     try {
         doc = nlohmann::json::parse(json.begin(), json.end());
     } catch (const nlohmann::json::exception& e) {
-        throw Error(std::string("Release-Liste ist kein gültiges JSON: ") + e.what());
+        throw Error(std::string("release list is not valid JSON: ") + e.what());
     }
-    if (!doc.is_array()) throw Error("Release-Liste: Liste erwartet");
+    if (!doc.is_array()) throw Error("release list: array expected");
     std::vector<ReleaseRef> out;
     for (const auto& r : doc) {
         if (r.value("draft", false)) continue;
         const std::string tag = str_of(r, "tag_name");
-        if (tag.size() < 2 || tag[0] != 'v') continue;  // App-Releases (app-…) und Katalog überspringen
+        if (tag.size() < 2 || tag[0] != 'v') continue;  // skip app releases (app-…) and the catalog
         const auto v = SemVer::parse(std::string_view(tag).substr(1));
         if (!v) continue;
         ReleaseRef ref;
@@ -200,10 +200,10 @@ std::optional<ReleaseRef> pick_update(const std::vector<ReleaseRef>& releases, C
         if (channel == Channel::stable && r.prerelease) continue;
         if (channel == Channel::beta && nightly) continue;
         if (r.assets.count("release-manifest.json") == 0 || r.assets.count("release-manifest.json.minisig") == 0)
-            continue;  // ohne signiertes Manifest kein Update (z. B. alte KlangWerk-Version)
+            continue;  // no update without a signed manifest (e.g. old SoundBar version)
         if (!best || r.version > best->version) best = r;
     }
     return best;
 }
 
-}  // namespace kw
+}  // namespace sb

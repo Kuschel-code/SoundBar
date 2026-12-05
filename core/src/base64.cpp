@@ -1,6 +1,6 @@
-#include "kw/base64.hpp"
+#include "sb/base64.hpp"
 
-namespace kw {
+namespace sb {
 namespace {
 
 const char* const alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
@@ -69,9 +69,9 @@ std::optional<std::vector<std::uint8_t>> base64_decode(std::string_view text) {
             out.push_back(static_cast<std::uint8_t>((acc >> bits) & 0xff));
         }
     }
-    if (bits >= 6) return std::nullopt;                        // überzähliges Zeichen
-    if ((acc & ((1u << bits) - 1u)) != 0) return std::nullopt;  // Füllbits müssen 0 sein
+    if (bits >= 6) return std::nullopt;                        // surplus character
+    if ((acc & ((1u << bits) - 1u)) != 0) return std::nullopt;  // padding bits must be 0
     return out;
 }
 
-}  // namespace kw
+}  // namespace sb

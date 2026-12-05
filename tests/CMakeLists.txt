@@ -1,24 +1,26 @@
-# Unit-Tests des Kerns (doctest). Testdaten: tests/data (erzeugt mit tests/data/make_vectors.py).
+# Unit tests of the core (doctest). Test data: tests/data (created with tests/data/make_vectors.py).
 
-# Beispiel-Audio-Modul für den AppHost-Test
-add_library(kw_example_module MODULE modules/example_module.c)
-target_link_libraries(kw_example_module PRIVATE kw_sdk)
-set_target_properties(kw_example_module PROPERTIES PREFIX "" C_VISIBILITY_PRESET hidden)
+# Example audio module for the AppHost test
+add_library(sb_example_module MODULE modules/example_module.c)
+target_link_libraries(sb_example_module PRIVATE sb_sdk)
+set_target_properties(sb_example_module PROPERTIES PREFIX "" C_VISIBILITY_PRESET hidden)
 
-add_executable(kw_tests
+add_executable(sb_tests
   test_main.cpp
   test_semver.cpp
   test_crypto.cpp
   test_model.cpp
   test_update.cpp
   test_catalog.cpp
-  test_apphost.cpp)
-target_link_libraries(kw_tests PRIVATE kw_core kw_doctest kw_miniz)
-target_compile_definitions(kw_tests PRIVATE
-  KW_TEST_DATA_DIR="${CMAKE_CURRENT_SOURCE_DIR}/data"
-  KW_MODEL_DIR="${KW_MODEL_DIR}"
-  KW_TEST_MODULE="$<TARGET_FILE:kw_example_module>")
-add_dependencies(kw_tests kw_example_module)
-kw_warnings(kw_tests)
+  test_apphost.cpp
+  test_i18n.cpp)
+target_link_libraries(sb_tests PRIVATE sb_core sb_doctest sb_miniz)
+target_compile_definitions(sb_tests PRIVATE
+  SB_TEST_DATA_DIR="${CMAKE_CURRENT_SOURCE_DIR}/data"
+  SB_MODEL_DIR="${SB_MODEL_DIR}"
+  SB_I18N_DIR="${PROJECT_SOURCE_DIR}/i18n"
+  SB_TEST_MODULE="$<TARGET_FILE:sb_example_module>")
+add_dependencies(sb_tests sb_example_module)
+sb_warnings(sb_tests)
 
-add_test(NAME kw_tests COMMAND kw_tests)
+add_test(NAME sb_tests COMMAND sb_tests)

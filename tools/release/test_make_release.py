@@ -1,6 +1,6 @@
-"""Tests für make_release.py (Vollpaket, Delta, Manifest, Prüfsummen).
+"""Tests for make_release.py (full package, delta, manifest, checksums).
 
-Aufruf:  python3 -m unittest discover -s tools/release -p "test_*.py"
+Run:  python3 -m unittest discover -s tools/release -p "test_*.py"
 """
 
 from __future__ import annotations
@@ -32,8 +32,8 @@ class ReleaseTests(unittest.TestCase):
     def setUp(self):
         self._tmp = tempfile.TemporaryDirectory()
         self.root = Path(self._tmp.name)
-        self.v1 = write(self.root / "v1", {"bin/kwtool.exe": b"MZ1", "version.json": b"{}", "sdk/a.h": b"alt"})
-        self.v2 = write(self.root / "v2", {"bin/kwtool.exe": b"MZ2", "version.json": b"{}", "sdk/b.h": b"neu"})
+        self.v1 = write(self.root / "v1", {"bin/sbtool.exe": b"MZ1", "version.json": b"{}", "sdk/a.h": b"old"})
+        self.v2 = write(self.root / "v2", {"bin/sbtool.exe": b"MZ2", "version.json": b"{}", "sdk/b.h": b"new"})
 
     def tearDown(self):
         self._tmp.cleanup()
@@ -44,15 +44,15 @@ class ReleaseTests(unittest.TestCase):
 
     def test_full_release(self):
         m = self.build(self.v1, "2.0.0-alpha.1", "out1")
-        self.assertEqual(m["product"], "KlangWerk")
+        self.assertEqual(m["product"], "SoundBar")
         self.assertEqual(m["channel"], "beta")
         self.assertEqual(m["driver"], {"version": "2.0.0.1"})
-        self.assertEqual([f["path"] for f in m["files"]], ["bin/kwtool.exe", "sdk/a.h", "version.json"])
+        self.assertEqual([f["path"] for f in m["files"]], ["bin/sbtool.exe", "sdk/a.h", "version.json"])
         self.assertEqual(m["files"][0]["sha256"], hashlib.sha256(b"MZ1").hexdigest())
         full = self.root / "out1" / m["packages"]["full"]["name"]
-        self.assertEqual(full.name, "KlangWerk-2.0.0-alpha.1-win-x64.zip")
+        self.assertEqual(full.name, "SoundBar-2.0.0-alpha.1-win-x64.zip")
         with zipfile.ZipFile(full) as z:
-            self.assertEqual(z.read("bin/kwtool.exe"), b"MZ1")
+            self.assertEqual(z.read("bin/sbtool.exe"), b"MZ1")
         self.assertEqual(m["packages"]["delta"], [])
         sums = (self.root / "out1" / rel.SUMS).read_text(encoding="utf-8").splitlines()
         self.assertEqual([ln.split("  ")[1] for ln in sums], sorted([full.name, rel.MANIFEST]))
@@ -63,7 +63,7 @@ class ReleaseTests(unittest.TestCase):
     def test_reproducible(self):
         self.build(self.v1, "2.0.0", "a")
         self.build(self.v1, "2.0.0", "b")
-        for name in ("KlangWerk-2.0.0-win-x64.zip", rel.MANIFEST, rel.SUMS):
+        for name in ("SoundBar-2.0.0-win-x64.zip", rel.MANIFEST, rel.SUMS):
             self.assertEqual((self.root / "a" / name).read_bytes(), (self.root / "b" / name).read_bytes(), name)
 
     def test_delta_contains_changed_and_new_files(self):
@@ -72,10 +72,10 @@ class ReleaseTests(unittest.TestCase):
         self.assertEqual(m["channel"], "stable")
         (delta,) = m["packages"]["delta"]
         self.assertEqual(delta["from"], "2.0.0")
-        self.assertEqual(delta["files"], ["bin/kwtool.exe", "sdk/b.h"])
+        self.assertEqual(delta["files"], ["bin/sbtool.exe", "sdk/b.h"])
         self.assertEqual(delta["removed"], ["sdk/a.h"])
         with zipfile.ZipFile(self.root / "new" / delta["name"]) as z:
-            self.assertEqual(sorted(z.namelist()), ["bin/kwtool.exe", "sdk/b.h"])
+            self.assertEqual(sorted(z.namelist()), ["bin/sbtool.exe", "sdk/b.h"])
 
     def test_no_delta_without_changes(self):
         self.build(self.v1, "2.0.0", "old")
@@ -84,7 +84,7 @@ class ReleaseTests(unittest.TestCase):
 
     def test_previous_must_be_older(self):
         self.build(self.v1, "2.1.0", "old")
-        with self.assertRaisesRegex(rel.ReleaseError, "nicht älter"):
+        with self.assertRaisesRegex(rel.ReleaseError, "not older"):
             self.build(self.v2, "2.0.1", "new", previous=self.root / "old" / rel.MANIFEST)
 
     def test_channels_and_invalid_version(self):

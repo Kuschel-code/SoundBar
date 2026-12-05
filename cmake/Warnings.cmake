@@ -1,13 +1,13 @@
-# Warnstufe für eigene Ziele (nicht für Drittbibliotheken).
-function(kw_warnings target)
+# Warning level for our own targets (not for third-party libraries).
+function(sb_warnings target)
   if(MSVC)
     target_compile_options(${target} PRIVATE /W4)
-    if(KW_WARNINGS_AS_ERRORS)
+    if(SB_WARNINGS_AS_ERRORS)
       target_compile_options(${target} PRIVATE /WX)
     endif()
   else()
     target_compile_options(${target} PRIVATE -Wall -Wextra -Wpedantic -Wshadow)
-    if(KW_WARNINGS_AS_ERRORS)
+    if(SB_WARNINGS_AS_ERRORS)
       target_compile_options(${target} PRIVATE -Werror)
     endif()
   endif()

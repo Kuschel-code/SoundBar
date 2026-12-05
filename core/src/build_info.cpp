@@ -1,11 +1,11 @@
-#include "kw/build_info.hpp"
+#include "sb/build_info.hpp"
 
-namespace kw {
+namespace sb {
 
 const BuildInfo& build_info() {
-    static const BuildInfo info{KW_VERSION, KW_DRIVER_VERSION, KW_CONTROL_PROTOCOL, KW_MODULE_ABI_VERSION,
-                                KW_RELEASE_PUBKEY};
+    static const BuildInfo info{SB_VERSION, SB_DRIVER_VERSION, SB_CONTROL_PROTOCOL, SB_MODULE_ABI_VERSION,
+                                SB_RELEASE_PUBKEY};
     return info;
 }
 
-}  // namespace kw
+}  // namespace sb
