@@ -5,16 +5,16 @@ namespace {
 Cable g_cables[kCableCount];
 }
 
-void* __cdecl operator new(size_t size, POOL_FLAGS flags, ULONG tag) {
+void* __cdecl operator new(size_t size, POOL_FLAGS flags, ULONG tag) noexcept {
     return ExAllocatePool2(flags, size, tag);  // zeroed
 }
-void __cdecl operator delete(void* p) {
+void __cdecl operator delete(void* p) noexcept {
     if (p != nullptr) ExFreePoolWithTag(p, SB_POOLTAG);
 }
-void __cdecl operator delete(void* p, size_t) {
+void __cdecl operator delete(void* p, size_t) noexcept {
     if (p != nullptr) ExFreePoolWithTag(p, SB_POOLTAG);
 }
-void __cdecl operator delete[](void* p) {
+void __cdecl operator delete[](void* p) noexcept {
     if (p != nullptr) ExFreePoolWithTag(p, SB_POOLTAG);
 }
 

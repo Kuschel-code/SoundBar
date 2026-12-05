@@ -48,7 +48,7 @@ NTSTATUS CreateMiniportTopology(PUNKNOWN* unknown, ULONG cable, BOOLEAN capture)
 const GUID* PinNameGuid(ULONG cable, BOOLEAN capture);
 
 // ─── Memory ──────────────────────────────────────────────────────────────────
-void* __cdecl operator new(size_t size, POOL_FLAGS flags, ULONG tag);
-void __cdecl operator delete(void* p);
-void __cdecl operator delete(void* p, size_t);
-void __cdecl operator delete[](void* p);
+void* __cdecl operator new(size_t size, POOL_FLAGS flags, ULONG tag) noexcept;  // noexcept: new-expressions check for null
+void __cdecl operator delete(void* p) noexcept;
+void __cdecl operator delete(void* p, size_t) noexcept;
+void __cdecl operator delete[](void* p) noexcept;

@@ -61,8 +61,13 @@ target_compile_definitions(sbaudio PRIVATE
   NTDDI_VERSION=0x0A000008 _WIN32_WINNT=0x0A00 WINVER=0x0A00
   POOL_NX_OPTIN=1 DEPRECATE_DDK_FUNCTIONS=1)
 target_compile_options(sbaudio PRIVATE
-  /kernel /GR- /EHs-c- /GS /Gy /GF /Zp8 /W4 /WX /wd4201 /wd4214 /wd4100 /Zc:wchar_t /Zc:forScope /Zc:inline
-  "/FI${SHARED_INC}/warning.h")
+  /kernel /GR- /EHs-c- /GS /Gy /GF /Zp8 /W4 /WX /wd4201 /wd4214 /wd4100 /Zc:wchar_t /Zc:forScope /Zc:inline)
+foreach(_w "${SHARED_INC}/warning.h" "${KM_INC}/warning.h")
+  if(EXISTS "${_w}" AND NOT _warning_h)
+    set(_warning_h "${_w}")
+    target_compile_options(sbaudio PRIVATE "/FI${_w}")
+  endif()
+endforeach()
 target_link_options(sbaudio PRIVATE
   /DRIVER /SUBSYSTEM:NATIVE,10.00 /ENTRY:GsDriverEntry /NODEFAULTLIB /MANIFEST:NO /INCREMENTAL:NO
   /OPT:REF /OPT:ICF /RELEASE /DEBUG /MERGE:_TEXT=.text /MERGE:_PAGE=PAGE /SECTION:INIT,d)
