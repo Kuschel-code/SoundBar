@@ -18,7 +18,7 @@
 | **Replay Buffer**<br>`sb.replay` | Recording & playback | Audio module, UI part | 1 | 3 | S |  | 5 |
 | **VBAN Video**<br>`sb.vban-video` | Network | Service, UI part | 1 | 6 | – |  | 5 |
 | **Macro Buttons**<br>`sb.macro-buttons` | Control | Service, UI part | 6 | 8 | PS | yes | 6 |
-| **MQTT / Home Assistant**<br>`sb.mqtt` | Network | Service, UI part | 1 | 7 | – |  | 6 |
+| **MQTT / Home Assistant**<br>`sb.mqtt` | Network | Service, UI part | 1 | 8 | – |  | 6 |
 | **Scenes**<br>`sb.scenes` | Comfort | Service, UI part | 2 | 3 | S |  | 6 |
 | **Soundboard**<br>`sb.soundboard` | Recording & playback | Audio module, UI part | 4 | 33 | S |  | 6 |
 | **Web Remote**<br>`sb.web-remote` | Network | Service, UI part | 1 | 6 | S |  | 6 |

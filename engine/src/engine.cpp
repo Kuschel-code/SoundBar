@@ -183,6 +183,7 @@ bool Engine::start(std::string& error) {
         }
     }
     open_midi();
+    start_mqtt();
     running_.store(true);
     saver_ = std::thread([this] { saver_loop(); });
     return true;
@@ -197,6 +198,7 @@ void Engine::stop() {
     saver_cv_.notify_all();
     if (saver_.joinable()) saver_.join();
     midi_io_.close();
+    if (mqtt_) mqtt_->stop();
     recorder_.stop();
     if (apps_) apps_->stop();
     std::lock_guard<std::recursive_mutex> lock(lock_);
@@ -425,6 +427,8 @@ void Engine::on_param_change(const std::string& key, const nlohmann::json& value
     }
     if (key.rfind("vban.", 0) == 0) reopen_.store(true);
     if (key == "midi.in_device" || key == "midi.out_device") midi_reopen_.store(true);
+    if (key.rfind("remote.mqtt.", 0) == 0) mqtt_restart_.store(true);
+    else if (mqtt_) mqtt_->publish_state(key, value);
     // Controller feedback (LEDs, motor faders).
     if (as_str(store_->get("midi.feedback")) != "off")
         for (const auto& m : midi_map_.feedback(key, value, as_int(store_->get("midi.fb_on"), 127), as_int(store_->get("midi.fb_off"), 0)))
@@ -586,7 +590,8 @@ nlohmann::json Engine::status() {
     return {{"ok", true}, {"running", running_.load()}, {"api", api_ ? api_->name() : ""}, {"sample_rate", engine_rate_},
             {"strips", mixer_.strips()}, {"buses", mixer_.buses()}, {"cycles", cycles_.load()}, {"master", master},
             {"inputs", ins}, {"outputs", outs},
-            {"vban", {{"running", vban_.running()}, {"packets_in", vban_.packets_in()}, {"packets_out", vban_.packets_out()}}}};
+            {"vban", {{"running", vban_.running()}, {"packets_in", vban_.packets_in()}, {"packets_out", vban_.packets_out()}}},
+            {"mqtt", {{"on", mqtt_ != nullptr}, {"connected", mqtt_ && mqtt_->connected()}, {"error", mqtt_ ? mqtt_->last_error() : std::string()}}}};
 }
 
 std::string system_language() {
@@ -632,6 +637,56 @@ nlohmann::json Engine::strings(const std::string& language) {
     } catch (const std::exception& e) {
         return {{"ok", false}, {"error", e.what()}, {"language", "en"}, {"strings", nlohmann::json::object()}, {"languages", langs}};
     }
+}
+
+void Engine::start_mqtt() {
+    if (mqtt_) mqtt_->stop();
+    mqtt_.reset();
+    const auto on = store_->get("remote.mqtt.on");
+    if (!on || !on->is_boolean() || !on->get<bool>()) return;
+    MqttConfig c;
+    c.host = as_str(store_->get("remote.mqtt.host"));
+    c.port = as_int(store_->get("remote.mqtt.port"), 1883);
+    c.user = as_str(store_->get("remote.mqtt.user"));
+    c.password = as_str(store_->get("remote.mqtt.password"));
+    c.prefix = as_str(store_->get("remote.mqtt.topic"));
+    if (c.prefix.empty()) c.prefix = "soundbar";
+    const auto ha = store_->get("remote.mqtt.ha_discovery");
+    c.ha_discovery = !ha || !ha->is_boolean() || ha->get<bool>();
+    c.strips = mixer_.strips();
+    c.buses = mixer_.buses();
+    for (int s = 0; s < c.strips; ++s) c.strip_names.push_back(as_str(store_->get("strip[" + std::to_string(s) + "].label")));
+    for (int b = 0; b < c.buses; ++b) c.bus_names.push_back(as_str(store_->get("bus[" + std::to_string(b) + "].label")));
+    for (auto& n : c.strip_names) if (n.empty()) n = "Input " + std::to_string(&n - c.strip_names.data() + 1);
+    for (auto& n : c.bus_names) if (n.empty()) n = "Bus " + std::to_string(&n - c.bus_names.data() + 1);
+    if (c.host.empty()) return;
+    mqtt_ = std::make_unique<MqttClient>();
+    mqtt_->start(
+        c,
+        [this](const std::string& key, const nlohmann::json& value) {
+            for (int i = 0; i < 50; ++i) {
+                std::unique_lock<std::recursive_mutex> lock(lock_, std::try_to_lock);
+                if (lock.owns_lock()) {
+                    if (control_) control_->set(key, value, "mqtt");
+                    return;
+                }
+                std::this_thread::sleep_for(std::chrono::milliseconds(5));
+            }
+        },
+        [this]() {
+            std::vector<std::pair<std::string, nlohmann::json>> out;
+            for (int i = 0; i < 100; ++i) {
+                std::unique_lock<std::recursive_mutex> lock(lock_, std::try_to_lock);
+                if (!lock.owns_lock()) {
+                    std::this_thread::sleep_for(std::chrono::milliseconds(10));
+                    continue;
+                }
+                for (const auto& pat : {"strip[*].gain", "strip[*].mute", "bus[*].gain", "bus[*].mute"})
+                    for (const auto& k : store_->expand(pat)) out.emplace_back(k, *store_->get(k));
+                break;
+            }
+            return out;
+        });
 }
 
 void Engine::open_midi() {
@@ -747,6 +802,7 @@ void Engine::saver_loop() {
         {
             std::lock_guard<std::recursive_mutex> lock(lock_);
             if (midi_reopen_.exchange(false)) open_midi();
+            if (mqtt_restart_.exchange(false)) start_mqtt();
             if (reopen_.exchange(false) && running_.load()) {
                 close_devices();
                 std::string err;

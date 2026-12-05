@@ -19,6 +19,7 @@
 #include "sb/engine/app_manager.hpp"
 #include "sb/engine/audio_device.hpp"
 #include "sb/engine/midi_io.hpp"
+#include "sb/engine/mqtt_client.hpp"
 #include "sb/engine/ports.hpp"
 #include "sb/engine/vban_io.hpp"
 #include "sb/mixer.hpp"
@@ -110,6 +111,9 @@ private:
     Recorder recorder_;
     VbanIo vban_;
     void open_vban();
+    std::unique_ptr<MqttClient> mqtt_;
+    std::atomic<bool> mqtt_restart_{false};
+    void start_mqtt();
     MidiIo midi_io_;
     MidiMap midi_map_;
     std::atomic<bool> midi_reopen_{false};

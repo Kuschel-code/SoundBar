@@ -24,7 +24,8 @@ add_library(sb_core STATIC
   src/dsp.cpp
   src/recorder.cpp
   src/vban.cpp
-  src/midi.cpp)
+  src/midi.cpp
+  src/mqtt.cpp)
 
 if(WIN32)
   target_sources(sb_core PRIVATE src/platform_win.cpp)

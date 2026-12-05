@@ -788,6 +788,7 @@ host         = { type = "string", def = "", name = "Broker" }
 port         = { type = "int", def = 1883, range = [1, 65535], step = 1, name = "Port" }
 tls          = { type = "bool", def = false, name = "TLS" }
 user         = { type = "string", def = "", name = "User" }
+password     = { type = "string", def = "", name = "Password", note = "stored in the state file of this Windows user" }
 topic        = { type = "string", def = "soundbar", name = "Topic prefix" }
 ha_discovery = { type = "bool", def = true, name = "Home Assistant discovery" }
 

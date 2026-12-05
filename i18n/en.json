@@ -896,6 +896,7 @@
   "param.remote.mqtt.ha_discovery": "Home Assistant discovery",
   "param.remote.mqtt.host": "Broker",
   "param.remote.mqtt.on": "Active",
+  "param.remote.mqtt.password": "Password",
   "param.remote.mqtt.port": "Port",
   "param.remote.mqtt.tls": "TLS",
   "param.remote.mqtt.topic": "Topic prefix",

@@ -4,6 +4,7 @@ add_library(sb_engine STATIC
   src/app_manager.cpp
   src/vban_io.cpp
   src/midi_io.cpp
+  src/mqtt_client.cpp
   src/server.cpp
   src/null_device.cpp
   src/wasapi_device.cpp)
