@@ -13,11 +13,14 @@ Virtueller Audio-Mixer für Windows 10/11 mit eigenen virtuellen Treibern – Fu
 | Funktionskatalog (126 Schalter, 88 eingebaut) | [model/features.toml](model/features.toml) → [docs/funktionen.md](docs/funktionen.md) | fertig |
 | App-Katalog (21 Apps, 4 vorinstalliert) | [model/apps.toml](model/apps.toml) → [docs/apps-katalog.md](docs/apps-katalog.md) | Vorschlag |
 | Generator mit Prüfregeln + Tests | [model/generate.py](model/generate.py), [model/test_generate.py](model/test_generate.py) | fertig, 17 Tests |
-| App-Paket- und Katalog-Werkzeuge + Tests | [tools/release/](tools/release/) | fertig, 13 Tests |
+| Release-Werkzeuge: App-Paket, Katalog, KlangWerk-Release mit Delta, minisign | [tools/release/](tools/release/) | fertig, 27 Tests |
+| Kern C++: Datenmodell, Funktionsschalter, SemVer, SHA-256, minisign, Update-Plan, Rollback | [core/](core/), [tests/](tests/) | geschrieben; Bau und Tests in der CI (Linux + Windows) |
+| AppHost (Audio-Module laden, Dienste starten und überwachen) und Katalog-Client | [core/include/kw/apphost.hpp](core/include/kw/apphost.hpp), [catalog_client.hpp](core/include/kw/catalog_client.hpp) | ebenso; in Phase 2 wird er Teil der Engine |
+| Modul-Schnittstelle für Apps (C-ABI) | [sdk/include/klangwerk/kw_module.h](sdk/include/klangwerk/kw_module.h) | ABI 1 |
+| Entwickler-Werkzeug `kwtool` | [tools/kwtool/](tools/kwtool/) | fertig |
+| CI, Release- und App-Workflow | [.github/workflows/](.github/workflows/) | fertig; Signaturschlüssel als Secret hinterlegt |
 | Erste App: Soundboard (Paketquelle, Beschreibung, Symbol) | [apps/kw.soundboard/](apps/kw.soundboard/) | Gerüst – Code in Phase 6 |
-| CI und App-Release-Workflow | [.github/workflows/](.github/workflows/) | Gerüst |
 | Entwurf App-Manager-Seite | [docs/design/](docs/design/) | Optik freigegeben |
-| Kern-Bibliothek C++ (Datenmodell, SemVer, SHA-256, minisign, Update-Logik) | `core/`, `tests/` | offen |
 | Entwürfe des Hauptpults: A Kanalzüge, B Matrix, C Fokus | [docs/design/](docs/design/) | zur Auswahl – UI wird erst danach gebaut |
 
 ## Prüfen
@@ -34,20 +37,42 @@ python3 -m unittest discover -s model -p "test_*.py"
 python3 -m unittest discover -s tools/release -p "test_*.py"
 ```
 
-Nach Änderungen an `model/*.toml` den Generator ohne `--check` ausführen; er schreibt die Referenzen in `docs/` neu.
-
-## App veröffentlichen
+C++-Kern (braucht CMake ≥ 3.24, einen C++20-Compiler und Python ≥ 3.11):
 
 ```bash
-git tag app-kw.voice-tools-v1.0.0
+cmake -S . -B build -DCMAKE_BUILD_TYPE=Debug && cmake --build build --parallel && ctest --test-dir build --output-on-failure
+```
+
+Nach Änderungen an `model/*.toml` den Generator ohne `--check` ausführen; er schreibt die Referenzen in `docs/` neu. Nach Änderungen an den Testdaten `python3 tests/data/make_vectors.py`.
+
+## Veröffentlichen
+
+KlangWerk selbst (Version muss zu `version.json` passen):
+
+```bash
+git tag v2.0.0-alpha.1
 ```
 
 ```bash
-git push origin app-kw.voice-tools-v1.0.0
+git push origin v2.0.0-alpha.1
 ```
 
-Der Workflow `apps.yml` baut das Paket, legt das Release an und erneuert den signierten Katalog (Secret `MINISIGN_SECRET_KEY` nötig).
+`release.yml` baut unter Windows, schnürt Vollpaket und Delta, signiert Manifest und Prüfsummen mit minisign und legt das Release an. Ohne Tag (manuell gestartet) ist es ein Probelauf.
 
-## Hinweis zur Entwicklungsumgebung
+Eine App:
 
-Auf dem Entwicklungsrechner (Linux) gibt es keinen C/C++-Compiler. Python-Teile laufen lokal; der C++-Kern wird über die CI oder eine lokal installierte Toolchain gebaut.
+```bash
+git tag app-kw.soundboard-v1.0.0
+```
+
+```bash
+git push origin app-kw.soundboard-v1.0.0
+```
+
+`apps.yml` baut das Paket, legt das Release an und erneuert den signierten Katalog.
+
+## Hinweise zur Entwicklungsumgebung
+
+- Auf dem Entwicklungsrechner (Linux) gibt es keinen C/C++-Compiler; den C++-Kern baut und testet die CI.
+- Der Projektordner liegt auf einem Netzlaufwerk, das die Dateirechte nicht unterstützt, die git braucht. Die Git-Daten liegen deshalb lokal unter `~/.local/share/klangwerk/KlangWerk.git`; die Datei `.git` im Projektordner verweist darauf. Auf anderen Rechnern einfach von GitHub klonen.
+- Der geheime Release-Schlüssel liegt nur als GitHub-Secret und unter `~/.config/klangwerk/` – offline sichern. Der öffentliche Teil ist `keys/klangwerk-release.pub`.

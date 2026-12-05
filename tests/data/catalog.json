@@ -1,0 +1,216 @@
+{
+  "format": 1,
+  "sequence": 7,
+  "generated": "2026-12-05T12:00:00Z",
+  "source": "Kuschel-code/KlangWerk",
+  "categories": {
+    "tools": "Werkzeuge"
+  },
+  "apps": [
+    {
+      "id": "kw.macro-buttons",
+      "name": "Macro-Buttons",
+      "summary": "Test-App Macro-Buttons",
+      "category": "tools",
+      "publisher": "KlangWerk",
+      "preinstalled": true,
+      "icon_url": null,
+      "versions": [
+        {
+          "version": "1.2.0",
+          "released": "2026-12-05T12:00:00Z",
+          "prerelease": false,
+          "requires": {
+            "klangwerk": ">=2.0.0 <3.0.0",
+            "module_abi": 0,
+            "control_protocol": 1,
+            "platform": "windows-x64"
+          },
+          "depends": [],
+          "permissions": [],
+          "package": {
+            "url": "https://github.com/Kuschel-code/KlangWerk/releases/download/app-kw.macro-buttons-v1.2.0/kw.macro-buttons-1.2.0.kwapp",
+            "size": 22,
+            "sha256": "41f4c4fe54604d98d086d7dd98bd400d981ebdd369c795c3d825b9a06a47ec69"
+          },
+          "manifest_sha256": "c439983671435bf357b055ead82b2729a2ed7af909d1db125006a3b0e10d79e3",
+          "changelog": "Version 1.2.0"
+        }
+      ]
+    },
+    {
+      "id": "kw.soundboard",
+      "name": "Soundboard",
+      "summary": "Test-App Soundboard",
+      "category": "tools",
+      "publisher": "KlangWerk",
+      "preinstalled": false,
+      "icon_url": null,
+      "versions": [
+        {
+          "version": "1.1.0-beta.1",
+          "released": "2026-12-05T12:00:00Z",
+          "prerelease": true,
+          "requires": {
+            "klangwerk": ">=2.0.0 <3.0.0",
+            "module_abi": 1,
+            "control_protocol": 1,
+            "platform": "windows-x64"
+          },
+          "depends": [
+            "kw.macro-buttons"
+          ],
+          "permissions": [],
+          "package": {
+            "url": "https://github.com/Kuschel-code/KlangWerk/releases/download/app-kw.soundboard-v1.1.0-beta.1/kw.soundboard-1.1.0-beta.1.kwapp",
+            "size": 26,
+            "sha256": "2814f918a3042a0bf4df04c608898ceeaceafe4d97c833ec7c1c698dc3aa6fe5"
+          },
+          "manifest_sha256": "15c042e387b6c8a7a44c41f3feb9fbb94444387f48c1966fc74856352a4db199",
+          "changelog": "Version 1.1.0-beta.1"
+        },
+        {
+          "version": "1.0.0",
+          "released": "2026-12-05T12:00:00Z",
+          "prerelease": false,
+          "requires": {
+            "klangwerk": ">=2.0.0 <3.0.0",
+            "module_abi": 1,
+            "control_protocol": 1,
+            "platform": "windows-x64"
+          },
+          "depends": [
+            "kw.macro-buttons"
+          ],
+          "permissions": [],
+          "package": {
+            "url": "https://github.com/Kuschel-code/KlangWerk/releases/download/app-kw.soundboard-v1.0.0/kw.soundboard-1.0.0.kwapp",
+            "size": 19,
+            "sha256": "732fb43659ef51bac17967d59cb84452aad68dee2d92b259823b967ba8cbcda4"
+          },
+          "manifest_sha256": "53c03318ee80ce332e9fcc3ccf27da695c79f4c4215ea54631d15f791a7488c1",
+          "changelog": "Version 1.0.0"
+        },
+        {
+          "version": "0.9.0",
+          "released": "2026-12-05T12:00:00Z",
+          "prerelease": false,
+          "requires": {
+            "klangwerk": ">=1.0.0 <2.0.0",
+            "module_abi": 1,
+            "control_protocol": 1,
+            "platform": "windows-x64"
+          },
+          "depends": [
+            "kw.macro-buttons"
+          ],
+          "permissions": [],
+          "package": {
+            "url": "https://github.com/Kuschel-code/KlangWerk/releases/download/app-kw.soundboard-v0.9.0/kw.soundboard-0.9.0.kwapp",
+            "size": 19,
+            "sha256": "e1e77b9db32099f6443a88b8ba9b3d6a8619daf3668d3333adfd0b5aa2b6b69a"
+          },
+          "manifest_sha256": "3a59607824de69cf3d2a0140140d99872e63c50dc16248ea16308f2ec2146e81",
+          "changelog": "Version 0.9.0"
+        }
+      ]
+    },
+    {
+      "id": "kw.vst3-host",
+      "name": "VST3-Plugins",
+      "summary": "Test-App VST3-Plugins",
+      "category": "tools",
+      "publisher": "KlangWerk",
+      "preinstalled": false,
+      "icon_url": null,
+      "versions": [
+        {
+          "version": "1.0.0",
+          "released": "2026-12-05T12:00:00Z",
+          "prerelease": false,
+          "requires": {
+            "klangwerk": ">=2.1.0 <3.0.0",
+            "module_abi": 1,
+            "control_protocol": 1,
+            "platform": "windows-x64"
+          },
+          "depends": [],
+          "permissions": [],
+          "package": {
+            "url": "https://github.com/Kuschel-code/KlangWerk/releases/download/app-kw.vst3-host-v1.0.0/kw.vst3-host-1.0.0.kwapp",
+            "size": 18,
+            "sha256": "449528dae5983e35f3ee7132ef9ec90d624b90c0e897eb1a363c58844e2c75a5"
+          },
+          "manifest_sha256": "bfaa5e409907ae32f9dd0630ccc833c672e16c77119d44bab727373472e698e8",
+          "changelog": "Version 1.0.0"
+        }
+      ]
+    },
+    {
+      "id": "kw.kreis-a",
+      "name": "Kreis A",
+      "summary": "Test-App Kreis A",
+      "category": "tools",
+      "publisher": "KlangWerk",
+      "preinstalled": false,
+      "icon_url": null,
+      "versions": [
+        {
+          "version": "1.0.0",
+          "released": "2026-12-05T12:00:00Z",
+          "prerelease": false,
+          "requires": {
+            "klangwerk": ">=2.0.0",
+            "module_abi": 0,
+            "control_protocol": 1,
+            "platform": "windows-x64"
+          },
+          "depends": [
+            "kw.kreis-b"
+          ],
+          "permissions": [],
+          "package": {
+            "url": "https://github.com/Kuschel-code/KlangWerk/releases/download/app-kw.kreis-a-v1.0.0/kw.kreis-a-1.0.0.kwapp",
+            "size": 16,
+            "sha256": "307648b21eff7297582b1c43ef20920aca96e829a7f397bc48dea97b8fb9e5f5"
+          },
+          "manifest_sha256": "a258919e5ee767ca0b2c0dfa9c1e53dd9c4a8a7ea1a3ce33bb35c82abae1b77e",
+          "changelog": "Version 1.0.0"
+        }
+      ]
+    },
+    {
+      "id": "kw.kreis-b",
+      "name": "Kreis B",
+      "summary": "Test-App Kreis B",
+      "category": "tools",
+      "publisher": "KlangWerk",
+      "preinstalled": false,
+      "icon_url": null,
+      "versions": [
+        {
+          "version": "1.0.0",
+          "released": "2026-12-05T12:00:00Z",
+          "prerelease": false,
+          "requires": {
+            "klangwerk": ">=2.0.0",
+            "module_abi": 0,
+            "control_protocol": 1,
+            "platform": "windows-x64"
+          },
+          "depends": [
+            "kw.kreis-a"
+          ],
+          "permissions": [],
+          "package": {
+            "url": "https://github.com/Kuschel-code/KlangWerk/releases/download/app-kw.kreis-b-v1.0.0/kw.kreis-b-1.0.0.kwapp",
+            "size": 16,
+            "sha256": "46939f36f402eadd55dd564ab673bd4cc37cabee73647eeceb797f3da103a9f5"
+          },
+          "manifest_sha256": "4396fe525453ca76a5bc969dac644ed9bd4e78e8020c150bf6f0c00157bedb68",
+          "changelog": "Version 1.0.0"
+        }
+      ]
+    }
+  ]
+}

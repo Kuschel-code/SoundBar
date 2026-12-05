@@ -1,0 +1,42 @@
+{
+  "format": 1,
+  "product": "KlangWerk",
+  "version": "2.0.0",
+  "channel": "stable",
+  "released": "2026-12-05T12:00:00Z",
+  "platform": "windows-x64",
+  "min_updater": "2.0.0-alpha.1",
+  "driver": {
+    "version": "2.0.0.1"
+  },
+  "files": [
+    {
+      "path": "bin/kwtool.exe",
+      "size": 8,
+      "sha256": "581c26d08c74ea10137d7121daa43791ea167fff231640e631826d2517b422c7"
+    },
+    {
+      "path": "docs/alt.txt",
+      "size": 4,
+      "sha256": "427f62fb740d3d6cc1bfc65cf4a1ec7605bf562287fea00eaa7ae607108f7ee3"
+    },
+    {
+      "path": "sdk/include/klangwerk/kw_module.h",
+      "size": 12,
+      "sha256": "aa1a3345b27ffb0744615bb8ec6d86c8bad74bac0925e1b5f81ddac89b21cf0f"
+    },
+    {
+      "path": "version.json",
+      "size": 3,
+      "sha256": "ca3d163bab055381827226140568f3bef7eaac187cebd76878e0b63e9e442356"
+    }
+  ],
+  "packages": {
+    "full": {
+      "name": "KlangWerk-2.0.0-win-x64.zip",
+      "size": 503,
+      "sha256": "99ed3dac1a68c9d999faa66b9fe773240e4abfcefb76ba7aa6f8c9da0294f807"
+    },
+    "delta": []
+  }
+}

@@ -254,6 +254,7 @@ Nur freizügige Lizenzen; nichts davon im Echtzeitpfad außer, wo vermerkt.
 | KI-Rauschfilter | RNNoise (Standard), DeepFilterNet über ONNX Runtime (optional) | BSD-3 / MIT, Apache-2 | Strip-Modul (eigener Worker-Thread mit fester Latenz) |
 | HRTF-Dateien | libmysofa | BSD-3 | Laden außerhalb RT |
 | Update-Pakete | zstd | BSD | Updater |
+| App-Pakete (.kwapp = ZIP) lesen | miniz | MIT | AppHost (nicht Echtzeit) |
 | HTTP/WebSocket-Server | civetweb | MIT | Fernsteuerung |
 | VST3-Hosting | Steinberg VST3 SDK | MIT (ab 3.8) | Plugin-Host (Lizenz bei Einbindung erneut prüfen) |
 | ASIO | Steinberg ASIO SDK | Steinberg-Lizenz oder GPLv3 | nur Header, **nicht im Repo**; CI lädt es aus einem Secret-geschützten Speicher |
@@ -635,12 +636,13 @@ KlangWerk/
 ├─ CMakeLists.txt            Kern, Engine, Werkzeuge, Tests (Windows + Linux)
 ├─ CMakePresets.json
 ├─ cmake/                    Abhängigkeiten (gepinnt), Compiler-Warnungen
+├─ keys/                     öffentlicher Release-Schlüssel (minisign)
 ├─ model/                    parameters.toml, features.toml, apps.toml, generate.py
 ├─ core/                     portabler C++-Kern: Datenmodell, Update-Logik, später DSP/Graph/VBAN/Skript
 ├─ engine/                   klangwerk-engine (Phase 2: Windows-Backends)
 ├─ tools/kwtool/             Entwickler-CLI (Parameter, Signaturen, Manifeste)
 ├─ tools/release/            Release-Skripte (Manifest, Assets, Prüfsummen)
-├─ tests/                    Unit-Tests (doctest)
+├─ tests/                    Unit-Tests (doctest), data/ = signierte Testdaten (make_vectors.py)
 ├─ ui/                       Web-UI (nach Design-Freigabe)
 ├─ shell/                    UI-Host Win32 + WebView2
 ├─ launcher/                 KlangWerk.exe (Starter)
@@ -684,8 +686,8 @@ KlangWerk/
 
 | Phase | Inhalt | Lauffähiger Stand am Ende |
 |---|---|---|
-| **1** | Architektur, Datenmodell + Generator, Funktionskatalog, App-Manager-Spezifikation + App-Katalog, Paket- und Katalog-Werkzeuge, Projektgerüst, Kern mit Update-Logik, CI/Release-Gerüst, Design-Entwürfe | Generator + Kern-Tests grün; `kwtool` zeigt alle Parameter/Schalter; Release-Workflow erzeugt signiertes Manifest; App-Workflow erzeugt Paket + Katalog |
-| **2** | Engine: WASAPI shared/exclusive, MME, DS, KS, ASIO; Takt/Drift/Resampler; Basis-Mixer mit Matrix; freie Rate und Puffer; Steuerprotokoll; Updater-Client (Windows); Starter + Helfer (Updates); AppHost (Audio-Module laden/entladen, Dienste überwachen) + Katalog-Client | Engine mischt echte Geräte, steuerbar per `kwtool`; erste Auslieferung als Update; erste Test-App installierbar |
+| **1** | Architektur, Datenmodell + Generator, Funktionskatalog, App-Manager-Spezifikation + App-Katalog, Paket- und Katalog-Werkzeuge, Projektgerüst, Kern mit Update-Logik, AppHost und Katalog-Client (Kern), CI- und Release-Workflow, Design-Entwürfe | Generator + Kern-Tests grün; `kwtool` zeigt alle Parameter/Schalter; Release-Workflow erzeugt signiertes Manifest; App-Workflow erzeugt Paket + Katalog |
+| **2** | Engine: WASAPI shared/exclusive, MME, DS, KS, ASIO; Takt/Drift/Resampler; Basis-Mixer mit Matrix; freie Rate und Puffer; Steuerprotokoll; Updater-Client (Windows); Starter + Helfer (Updates); AppHost und Katalog-Client aus dem Kern in die Engine einbinden | Engine mischt echte Geräte, steuerbar per `kwtool`; erste Auslieferung als Update; erste Test-App installierbar |
 | **3** | Treiber: 1 Kabel im Testsigning → VAIO-Paare + Extra-Kabel + Hi-Fi-Kabel; virtueller ASIO; Device-Checker; ASIO-Bridge | virtuelle Geräte in Windows sichtbar, Ton fließt, Latenz gemessen |
 | **4** | Strip- und Bus-DSP, Bus-Modi, Master-EQ, Limiter, Intellipan, Voice-Modeler, Karaoke | volles Pult ohne Effekte |
 | **5** | Reverb, MultiTap-Delay, Multiband, FX1/FX2, Recorder/Player, VBAN (Audio, Text, MIDI, Serial, Video) | Aufnahme und Netzwerk mit VBAN-Gegenstellen geprüft |

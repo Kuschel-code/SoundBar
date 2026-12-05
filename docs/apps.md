@@ -292,12 +292,14 @@ Installierte Apps funktionieren ohne Internet. Ein `.kwapp` lässt sich per Drag
 
 ## 8. Schnittstellen für Apps
 
-### 8.1 Audio-Modul (C-ABI, Entwurf – wird in Phase 2 festgelegt)
+### 8.1 Audio-Modul (C-ABI)
+
+Header: [sdk/include/klangwerk/kw_module.h](../sdk/include/klangwerk/kw_module.h) (ABI 1). Geladen, geprüft (ABI, App-ID, Version laut Manifest) und verwaltet vom AppHost in [core/include/kw/apphost.hpp](../core/include/kw/apphost.hpp); ein Beispielmodul liegt in `tests/modules/example_module.c`. Gekürzt:
 
 ```c
 #define KW_MODULE_ABI 1
 
-typedef struct kw_host kw_host;               /* Funktionen der Engine: Log, Parameter, Zeit */
+typedef struct kw_host { uint32_t abi; void* user; void (*log)(void* user, int level, const char* msg); } kw_host;
 
 typedef struct kw_process_ctx {
     const float* const* in;  float* const* out;
