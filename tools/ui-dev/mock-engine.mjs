@@ -1,0 +1,178 @@
+// Mock engine for UI development without the C++ engine (no dependencies, Node ≥ 20).
+//   node tools/ui-dev/mock-engine.mjs [--port 41899]
+// Serves ui/ and speaks the control protocol subset the UI uses (hello, get, set, subscribe, script,
+// status, devices, meters, i18n, apps). Token: "dev". Open http://127.0.0.1:41899/?token=dev
+
+import { createServer } from 'node:http';
+import { createHash } from 'node:crypto';
+import { readFileSync, existsSync } from 'node:fs';
+import { join, extname, normalize } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const ROOT = join(fileURLToPath(new URL('.', import.meta.url)), '..', '..');
+const UI = join(ROOT, 'ui');
+const I18N = join(ROOT, 'i18n');
+const port = Number(process.argv[process.argv.indexOf('--port') + 1]) || 41899;
+const TOKEN = 'dev';
+
+// ─── Parameters ──────────────────────────────────────────────────────────────
+const STRIPS = 8, BUSES = 8;
+const values = new Map();
+const defaults = (key) => {
+  if (/^strip\[\d+\]\.route\[(\d+)\]$/.test(key)) return [true, false, false, false, false, true, false, false][Number(RegExp.$1)] ?? false;
+  if (/^strip\[(\d+)\]\.type$/.test(key)) return Number(RegExp.$1) < 5 ? 'hardware' : 'virtual';
+  if (/^bus\[(\d+)\]\.type$/.test(key)) return Number(RegExp.$1) < 5 ? 'hardware' : 'virtual';
+  if (/\.(mute|solo|mono)$/.test(key) && key.startsWith('strip')) return false;
+  if (/^bus\[\d+\]\.mono$/.test(key)) return 'off';
+  if (/\.mute$/.test(key)) return false;
+  if (/\.(gain|layer\[\d+\])$/.test(key)) return 0;
+  if (/\.label$/.test(key) || /device$/.test(key)) return '';
+  if (/^strip\[\d+\]\.in\.channels$/.test(key)) return 2;
+  return { 'ui.console_design': 'strips', 'ui.theme': 'dark', 'ui.accent': '#7FA7E8', 'ui.scale': 100, 'ui.density': 'compact',
+    'app.language': 'system', 'engine.sr': 48000, 'engine.sr_source': 'a1' }[key];
+};
+const allKeys = () => {
+  const keys = [];
+  for (let s = 0; s < STRIPS; s++) {
+    for (const f of ['type', 'label', 'gain', 'mute', 'solo', 'mono', 'in.device', 'in.channels']) keys.push(`strip[${s}].${f}`);
+    for (let b = 0; b < BUSES; b++) keys.push(`strip[${s}].route[${b}]`, `strip[${s}].layer[${b}]`);
+  }
+  for (let b = 0; b < BUSES; b++) for (const f of ['type', 'label', 'gain', 'mute', 'mono', 'out.device']) keys.push(`bus[${b}].${f}`);
+  keys.push('ui.console_design', 'ui.theme', 'ui.accent', 'ui.scale', 'ui.density', 'app.language', 'engine.sr', 'engine.sr_source');
+  return keys;
+};
+const get = (k) => (values.has(k) ? values.get(k) : defaults(k));
+const match = (pattern, key) => {
+  const re = new RegExp('^' + pattern.replace(/[.]/g, '\\.').replace(/\[\*\]/g, '\\[\\d+\\]').replace(/\[(\d+)\]/g, '\\[$1\\]') + '(\\.|\\[|$)');
+  return re.test(key);
+};
+const canonical = (name) => name.replace(/\((\d+)\)/g, '[$1]').replace(/^Strip/i, 'strip').replace(/^Bus/i, 'bus').replace(/\.(\w+)/g, (m, w) => '.' + w.toLowerCase());
+
+// ─── i18n ────────────────────────────────────────────────────────────────────
+const load = (f) => JSON.parse(readFileSync(join(I18N, f), 'utf8'));
+const langIndex = existsSync(join(I18N, 'languages.json')) ? load('languages.json').languages : [];
+function i18n(requested) {
+  let lang = requested || get('app.language');
+  if (!lang || lang === 'system') lang = (process.env.LANG || 'en').split(/[._]/)[0];
+  const base = load('en.json').strings;
+  const info = langIndex.find((l) => l.code.toLowerCase() === lang.toLowerCase()) || langIndex.find((l) => l.code.split('-')[0] === lang.split('-')[0]);
+  const strings = { ...base };
+  if (info) Object.assign(strings, load(info.code + '.json').strings);
+  return { ok: true, language: info ? info.code : 'en', rtl: info?.direction === 'rtl', plural: info ? info.plural : 'one', strings,
+    languages: [{ code: 'en', name: 'English', native: 'English' }, ...langIndex.map((l) => ({ code: l.code, name: l.name, native: l.native, rtl: l.direction === 'rtl' }))] };
+}
+
+// ─── Apps (from the English catalog) ─────────────────────────────────────────
+const appState = new Map([['sb.macro-buttons', { state: 'installed', enabled: true, installed: '1.2.0' }], ['sb.device-checker', { state: 'installed', enabled: true, installed: '1.0.3' }]]);
+function apps() {
+  const base = load('en.json').strings;
+  const ids = Object.keys(base).filter((k) => /^app\.sb\.[a-z0-9-]+$/.test(k)).map((k) => k.slice(4));
+  return { ok: true, signed: true, apps: ids.map((id) => ({ id, name: base['app.' + id], summary: base['app.' + id + '.summary'], category: 'tools',
+    latest: '1.0.0', size: 1.5e6, permissions: ['control.read'], ...(appState.get(id) || { state: 'available' }) })) };
+}
+
+// ─── WebSocket ───────────────────────────────────────────────────────────────
+const clients = new Set();
+function frame(text) {
+  const p = Buffer.from(text);
+  const head = p.length < 126 ? Buffer.from([0x81, p.length]) : p.length < 65536 ? Buffer.from([0x81, 126, p.length >> 8, p.length & 255])
+    : Buffer.concat([Buffer.from([0x81, 127]), (() => { const b = Buffer.alloc(8); b.writeBigUInt64BE(BigInt(p.length)); return b; })()]);
+  return Buffer.concat([head, p]);
+}
+function broadcast(key, value, source) {
+  for (const c of clients) if (c.subs.some((p) => match(p, key))) c.sock.write(frame(JSON.stringify({ ev: 'changed', path: key, value, source })));
+}
+function set(key, value, source) {
+  values.set(key, value);
+  broadcast(key, value, source);
+  return { ok: true, path: key, value };
+}
+let phase = 0;
+function handle(req, client) {
+  const r = { id: req.id, op: req.op, ok: true };
+  switch (req.op) {
+    case 'hello': return { ...r, protocol: 1, server: { product: 'SoundBar', version: 'mock' } };
+    case 'get': {
+      const out = {};
+      for (const p of req.paths || []) for (const k of allKeys()) if (match(p, k)) out[k] = get(k);
+      return { ...r, values: out };
+    }
+    case 'set': return { ...r, ...set(canonical(req.path), req.value, 'ui') };
+    case 'subscribe': client.subs = req.paths || []; return { ...r, paths: client.subs };
+    case 'script': {
+      let applied = 0;
+      for (const st of String(req.text).split(/[;\n]/).map((s) => s.trim()).filter(Boolean)) {
+        const m = /^(.+?)\s*=\s*(.+)$/.exec(st);
+        if (!m) continue;
+        let v = m[2].trim();
+        v = v === 'true' ? true : v === 'false' ? false : /^-?\d+(\.\d+)?$/.test(v) ? Number(v) : v.replace(/^"|"$/g, '');
+        set(canonical(m[1].trim()), v, 'script');
+        applied++;
+      }
+      return { ...r, applied };
+    }
+    case 'status': return { ...r, running: true, api: 'mock', sample_rate: 48000, strips: STRIPS, buses: BUSES, master: { device: 'Mock speakers', buffer: 480 } };
+    case 'devices': return { ...r, devices: [
+      { id: 'mock:out:0', name: 'Speakers (USB interface)', dir: 'out', default: true }, { id: 'mock:out:1', name: 'Headphones', dir: 'out' },
+      { id: 'mock:in:0', name: 'Microphone (SM7B)', dir: 'in', default: true }, { id: 'mock:in:1', name: 'Line in 3/4', dir: 'in' }] };
+    case 'meters': {
+      phase += 0.15;
+      const lvl = (i) => (get(`strip[${i}].in.device`) || i === 5) && !get(`strip[${i}].mute`) ? -18 + 8 * Math.sin(phase + i) + Number(get(`strip[${i}].gain`)) : -144;
+      const strips = Array.from({ length: STRIPS }, (_, i) => [lvl(i), lvl(i) - 1.5]);
+      const buses = Array.from({ length: BUSES }, (_, b) => {
+        let m = -144;
+        for (let s = 0; s < STRIPS; s++) if (get(`strip[${s}].route[${b}]`)) m = Math.max(m, strips[s][0] + Number(get(`strip[${s}].layer[${b}]`)));
+        m = get(`bus[${b}].mute`) ? -144 : m + Number(get(`bus[${b}].gain`));
+        return [m, m - 1];
+      });
+      return { ...r, strips, buses };
+    }
+    case 'i18n': return { ...r, ...i18n(req.language) };
+    case 'apps': return { ...r, ...apps() };
+    case 'apps_refresh': return r;
+    case 'app_install': appState.set(req.app, { state: 'installed', enabled: true, installed: '1.0.0' }); return r;
+    case 'app_remove': appState.delete(req.app); return r;
+    case 'app_enable': appState.set(req.app, { ...appState.get(req.app), enabled: !!req.enabled }); return r;
+    default: return { ...r, ok: false, error: 'unknown op: ' + req.op };
+  }
+}
+
+const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.svg': 'image/svg+xml', '.json': 'application/json' };
+const server = createServer((req, res) => {
+  const url = new URL(req.url, 'http://x');
+  const rel = normalize(url.pathname === '/' ? '/index.html' : url.pathname).replace(/^([/\\])+/, '');
+  const file = join(UI, rel);
+  if (!file.startsWith(UI) || !existsSync(file)) { res.writeHead(404); res.end('not found'); return; }
+  res.writeHead(200, { 'Content-Type': TYPES[extname(file)] || 'application/octet-stream', 'Cache-Control': 'no-store' });
+  res.end(readFileSync(file));
+});
+server.on('upgrade', (req, sock) => {
+  const url = new URL(req.url, 'http://x');
+  if (url.pathname !== '/ws' || url.searchParams.get('token') !== TOKEN) { sock.end('HTTP/1.1 403 Forbidden\r\n\r\n'); return; }
+  const accept = createHash('sha1').update(req.headers['sec-websocket-key'] + '258EAFA5-E914-47DA-95CA-C5AB0DC85B11').digest('base64');
+  sock.write(`HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Accept: ${accept}\r\n\r\n`);
+  const client = { sock, subs: [] };
+  clients.add(client);
+  let buf = Buffer.alloc(0);
+  sock.on('data', (d) => {
+    buf = Buffer.concat([buf, d]);
+    while (buf.length >= 2) {
+      const op = buf[0] & 15;
+      let len = buf[1] & 127, off = 2;
+      if (len === 126) { if (buf.length < 4) return; len = buf.readUInt16BE(2); off = 4; }
+      else if (len === 127) { if (buf.length < 10) return; len = Number(buf.readBigUInt64BE(2)); off = 10; }
+      if (buf.length < off + 4 + len) return;
+      const mask = buf.subarray(off, off + 4);
+      const payload = Buffer.from(buf.subarray(off + 4, off + 4 + len).map((b, i) => b ^ mask[i % 4]));
+      buf = buf.subarray(off + 4 + len);
+      if (op === 8) { sock.end(); return; }
+      if (op !== 1) continue;
+      let req;
+      try { req = JSON.parse(payload.toString()); } catch { continue; }
+      sock.write(frame(JSON.stringify(handle(req, client))));
+    }
+  });
+  sock.on('close', () => clients.delete(client));
+  sock.on('error', () => clients.delete(client));
+});
+server.listen(port, '127.0.0.1', () => console.log(`mock engine: http://127.0.0.1:${port}/?token=${TOKEN}`));

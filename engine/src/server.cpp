@@ -113,7 +113,7 @@ std::string http_response(int code, const std::string& reason, const std::string
     std::string r = "HTTP/1.1 " + std::to_string(code) + " " + reason + "\r\n";
     r += "Content-Type: " + type + "\r\n";
     r += "Content-Length: " + std::to_string(body.size()) + "\r\n";
-    r += "Cache-Control: no-cache\r\nX-Content-Type-Options: nosniff\r\n";
+    r += "Cache-Control: no-store\r\nX-Content-Type-Options: nosniff\r\n";
     r += "Content-Security-Policy: default-src 'self'; connect-src 'self' ws: wss:; img-src 'self' data:; style-src 'self' 'unsafe-inline'\r\n";
     r += "Connection: close\r\n\r\n";
     return r + body;
