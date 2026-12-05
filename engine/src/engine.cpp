@@ -155,8 +155,9 @@ bool Engine::start(std::string& error) {
     control_->on_op([this](const nlohmann::json& req, nlohmann::json& reply, ControlClient& c) { return extra_op(req, reply, c); });
 
     std::string api = opt_.api;
-    if (api == "auto") api = make_wasapi_api() ? "wasapi" : "null";
-    api_ = api == "wasapi" ? make_wasapi_api() : make_null_api(opt_.null_tone_hz);
+    if (api == "auto") api = make_wasapi_api() ? "windows" : "null";
+    api_ = api == "windows" ? make_windows_api() : api == "wasapi" ? make_wasapi_api() : make_null_api(opt_.null_tone_hz);
+    if (!api_) api_ = make_null_api(opt_.null_tone_hz);
     if (!api_) {
         error = "audio API not available: " + api;
         return false;

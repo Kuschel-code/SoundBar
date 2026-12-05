@@ -10,11 +10,12 @@ add_library(sb_engine STATIC
   src/mp3_writer.cpp
   src/server.cpp
   src/null_device.cpp
-  src/wasapi_device.cpp)
+  src/wasapi_device.cpp
+  src/mme_device.cpp)
 target_include_directories(sb_engine PUBLIC include)
 target_link_libraries(sb_engine PUBLIC sb_core)
 if(WIN32)
-  target_link_libraries(sb_engine PUBLIC ws2_32 ole32 avrt winmm user32 mfplat mfreadwrite mfuuid)
+  target_link_libraries(sb_engine PUBLIC ws2_32 ole32 avrt winmm user32 mfplat mfreadwrite mfuuid dsound dxguid)
 else()
   find_package(Threads REQUIRED)
   target_link_libraries(sb_engine PUBLIC Threads::Threads)
