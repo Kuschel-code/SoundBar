@@ -36,6 +36,25 @@ jobs:
       - name: C++ core test data up to date?
         run: python tests/data/make_vectors.py --check
 
+      - name: Driver INF and names up to date?
+        run: python driver/make_inf.py --check
+
+  ui:
+    name: Web UI (syntax, logic, strings)
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Syntax of all modules
+        run: for f in ui/js/*.js tools/ui-dev/*.mjs; do node --check "$f"; done
+
+      - name: Logic tests
+        run: node --test ui/tests/*.test.mjs
+
   minisign-format:
     name: minisign format against the real minisign
     runs-on: ubuntu-24.04
@@ -116,6 +135,23 @@ jobs:
           $sb catalog tests/data/catalog.json --pubkey tests/data/test.pub --host 2.0.0
           $sb plan-update tests/data/release-manifest-2.0.1.json --installed tests/data/release-manifest-2.0.0.json --updater 2.0.0
 
+      - name: Engine smoke test (null devices)
+        run: |
+          set -euo pipefail
+          sb=build/tools/sbtool/sbtool
+          st="$RUNNER_TEMP/sb-state"
+          build/engine/soundbar-engine --api null --tone 440 --state-dir "$st" &
+          pid=$!
+          for i in $(seq 50); do [ -f "$st/control.json" ] && break; sleep 0.2; done
+          $sb status --state-dir "$st"
+          $sb script "Strip(0).In.Device = \"null:in:0\"; Strip(0).Gain = -6" --state-dir "$st"
+          sleep 1
+          $sb meters --state-dir "$st"
+          SOUNDBAR_STATE_DIR="$st" LD_LIBRARY_PATH=build/remote build/tests/sb_remote_smoke
+          $sb send '{"op":"command","name":"shutdown"}' --state-dir "$st"
+          wait $pid
+          grep -q '"strip\[0\].gain"' "$st/state.json"
+
   cpp-windows:
     name: C++ core (Windows, MSVC)
     runs-on: windows-2025
@@ -143,3 +179,51 @@ jobs:
           $sb version
           $sb resolve "Strip(0).A1"
           $sb verify tests/data/hello.txt tests/data/test.pub
+
+      - name: Engine smoke test (null devices) and WASAPI device list
+        shell: bash
+        run: |
+          set -euo pipefail
+          sb=build/tools/sbtool/Debug/sbtool.exe
+          eng=build/engine/Debug/soundbar-engine.exe
+          $eng --list-devices || true
+          st="$RUNNER_TEMP/sb-state"
+          $eng --api null --tone 440 --state-dir "$st" &
+          pid=$!
+          for i in $(seq 50); do [ -f "$st/control.json" ] && break; sleep 0.2; done
+          $sb status --state-dir "$st"
+          $sb script "Strip(0).Gain = -6" --state-dir "$st"
+          $sb meters --state-dir "$st"
+          cp build/remote/Debug/soundbar_remote64.dll build/tests/Debug/
+          SOUNDBAR_STATE_DIR="$st" build/tests/Debug/sb_remote_smoke.exe
+          $sb send '{"op":"command","name":"shutdown"}' --state-dir "$st"
+          wait $pid
+
+  driver:
+    name: Driver (WDK, test-signed package)
+    runs-on: windows-2025
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Build, catalog and test signature
+        shell: pwsh
+        run: |
+          ./driver/build.ps1 -OutDir "$env:RUNNER_TEMP\sbaudio"
+          Copy-Item build-driver\Release\sbaudio.pdb "$env:RUNNER_TEMP\sbaudio.pdb"
+
+      - name: Helper builds
+        shell: pwsh
+        run: |
+          cmake -S . -B build -A x64 -DSB_BUILD_TESTS=OFF -DSB_BUILD_TOOLS=OFF
+          cmake --build build --config Release --target soundbar-helper
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          build\helper\Release\soundbar-helper.exe driver-status
+          if ($LASTEXITCODE -ne 1) { Write-Error "expected 'not installed' (1), got $LASTEXITCODE"; exit 1 }
+          exit 0
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: sbaudio-test-signed
+          path: |
+            ${{ runner.temp }}/sbaudio
+            ${{ runner.temp }}/sbaudio.pdb

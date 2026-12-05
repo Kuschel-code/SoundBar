@@ -1,0 +1,214 @@
+// Settings page: language, console design, appearance, devices and engine.
+
+import { h } from './dom.js';
+import { t, paramLabel, enumLabel, availableLanguages } from './i18n.js';
+import { deviceSelect, layoutInfo, stripName, busName } from './console.js';
+import { paramRows, paramTable, boolChips, schemaFor } from './forms.js';
+
+function enumSelect(scope, store, key, values) {
+  const sel = h('select', { class: 'sb-sel', 'aria-label': paramLabel(key) }, values.map((v) => h('option', { value: v }, enumLabel(key, v))));
+  sel.addEventListener('change', () => store.set(key, sel.value));
+  scope.add(store.watch(key, (v) => { sel.value = v; }));
+  return sel;
+}
+
+function row(label, control, hint) {
+  return h('div', { class: 'sb-set-row' },
+    h('div', null, h('div', { class: 'sb-set-label' }, label), hint ? h('div', { class: 'sb-hint' }, hint) : null),
+    h('div', { class: 'sb-set-ctl' }, control));
+}
+
+function webRemote(scope, ctx) {
+  const { store, conn } = ctx;
+  const on = h('input', { type: 'checkbox', 'aria-label': paramLabel('remote.web.on') });
+  on.addEventListener('change', () => store.set('remote.web.on', on.checked));
+  scope.add(store.watch('remote.web.on', (v) => { on.checked = !!v; }));
+  const out = h('div', { class: 'sb-hint', role: 'status' });
+  const devices = h('ul', { class: 'sb-perms' });
+  const refresh = async () => {
+    const r = await conn.request('pair_devices');
+    devices.replaceChildren(...(r.devices || []).map((d) => h('li', null, d.name, ' ',
+      h('button', { type: 'button', class: 'sb-btn', onclick: async () => { await conn.request('pair_revoke', { device: d.id }); refresh(); } }, t('ui.action.remove')))));
+    if (!r.ok && r.error) out.textContent = r.error;
+  };
+  const pair = h('button', { type: 'button', class: 'sb-btn', onclick: async () => {
+    const r = await conn.request('pair_start');
+    out.textContent = r.ok ? t('ui.settings.pair_pin', { pin: r.pin, url: `http://<${t('ui.settings.this_pc')}>:${r.port}/pair.html` }) : (r.error || '');
+  } }, t('ui.settings.pair_device'));
+  refresh();
+  return h('section', { class: 'sb-set-group' }, h('h2', null, t('ui.settings.web_remote')),
+    row(paramLabel('remote.web.on'), on, t('ui.settings.restart_hint')),
+    row(paramLabel('remote.web.bind'), enumSelect(scope, store, 'remote.web.bind', ['localhost', 'lan'])),
+    row(t('ui.settings.pair_device'), pair), out, devices);
+}
+
+const group = (title, ...body) => h('section', { class: 'sb-set-group' }, h('h2', null, title), body);
+
+function effects(scope, ctx) {
+  return group(t('ui.settings.effects'),
+    h('h3', null, t('ui.settings.reverb')), paramRows(scope, ctx, ['fx.reverb']),
+    h('h3', null, t('ui.settings.delay')), paramRows(scope, ctx, ['fx.delay'], { exclude: ['fx.delay.tap'] }),
+    h('h3', null, t('ui.settings.delay_taps')), paramTable(scope, ctx, 'fx.delay.tap[*]', { fields: ['on', 'time', 'gain', 'pan'] }));
+}
+
+function recorderGroup(scope, ctx, strips, buses) {
+  const { store } = ctx;
+  return group(t('ui.settings.recorder'),
+    paramRows(scope, ctx, ['recorder'], { exclude: ['recorder.arm', 'recorder.play_route'], hints: { 'recorder.folder': t('ui.settings.recorder_folder_hint') } }),
+    row(t('ui.settings.recorder_arm'), boolChips(scope, store, 'recorder.arm[*]', strips.length, (i) => stripName(store, strips[i] || { index: i }))),
+    row(t('ui.settings.play_to'), boolChips(scope, store, 'recorder.play_route[*]', buses.length, (i) => busName(store, buses[i] || { index: i }))));
+}
+
+function network(scope, ctx) {
+  return group(t('ui.settings.network'),
+    paramRows(scope, ctx, ['vban.enable']),
+    h('h3', null, t('ui.settings.vban_in')),
+    paramTable(scope, ctx, 'vban.in[*]', { fields: ['on', 'name', 'ip', 'port', 'route', 'quality'] }),
+    h('h3', null, t('ui.settings.vban_out')),
+    paramTable(scope, ctx, 'vban.out[*]', { fields: ['on', 'name', 'ip', 'port', 'sr', 'channels', 'bits', 'route'] }),
+    h('h3', null, t('ui.settings.vban_text')),
+    h('p', { class: 'sb-hint' }, t('ui.settings.vban_text_hint')),
+    paramRows(scope, ctx, ['vban.text']));
+}
+
+const MIDI_MODES = ['absolute', 'toggle', 'momentary', 'push_to_talk'];
+
+function midiGroup(scope, ctx, strips, buses) {
+  const { conn, store } = ctx;
+  const devSelect = (key) => {
+    const sel = h('select', { class: 'sb-sel', 'aria-label': paramLabel(key) }, h('option', { value: '' }, t('ui.settings.midi_none')));
+    sel.addEventListener('change', () => store.set(key, sel.value));
+    scope.add(store.watch(key, (v) => { sel.value = v || ''; }));
+    return sel;
+  };
+  const inSel = devSelect('midi.in_device');
+  const outSel = devSelect('midi.out_device');
+  conn.request('midi', { action: 'devices' }).then((r) => {
+    const fill = (sel, list, key) => {
+      for (const name of list || []) sel.append(h('option', { value: name }, name));
+      sel.value = store.get(key, '') || '';
+    };
+    fill(inSel, r.inputs, 'midi.in_device');
+    fill(outSel, r.outputs, 'midi.out_device');
+  });
+
+  // Targets offered for learning: faders and mutes of every strip and bus.
+  const targets = [
+    ...strips.flatMap((s) => [[`strip[${s.index}].gain`, stripName(store, s)], [`strip[${s.index}].mute`, stripName(store, s)]]),
+    ...buses.flatMap((b) => [[`bus[${b.index}].gain`, busName(store, b)], [`bus[${b.index}].mute`, busName(store, b)]]),
+  ];
+  const targetLabel = (key) => {
+    const f = targets.find(([k]) => k === key);
+    return f ? `${f[1]} · ${paramLabel(key)}` : key;
+  };
+  const target = h('select', { class: 'sb-sel', 'aria-label': t('ui.settings.midi_target') }, targets.map(([k]) => h('option', { value: k }, targetLabel(k))));
+  const mode = h('select', { class: 'sb-sel', 'aria-label': t('ui.settings.midi_mode') }, MIDI_MODES.map((m) => h('option', { value: m }, t('ui.midi_mode.' + m))));
+  target.addEventListener('change', () => { mode.value = /\.mute$/.test(target.value) ? 'toggle' : 'absolute'; });
+  const status = h('div', { class: 'sb-hint', role: 'status' });
+  const list = h('ul', { class: 'sb-perms' });
+  let bindings = [];
+  const msgText = (b) => `${b.type === 'cc' ? 'CC' : b.type === 'note' ? 'Note' : 'Pitch'} ${b.type === 'pitch' ? '' : b.number} · Ch ${b.channel + 1}`;
+  const refresh = async () => {
+    const r = await conn.request('midi', { action: 'map' });
+    bindings = r.map?.bindings || [];
+    list.replaceChildren(...(bindings.length ? bindings.map((b, i) => h('li', null,
+      h('span', { class: 'sb-mono' }, msgText(b)), ' → ', targetLabel(b.target), ' (', t('ui.midi_mode.' + b.mode), ') ',
+      h('button', { type: 'button', class: 'sb-btn', onclick: async () => {
+        await conn.request('midi', { action: 'set_map', map: { format: 1, bindings: bindings.filter((_, j) => j !== i) } });
+        refresh();
+      } }, t('ui.action.remove')))) : [h('li', { class: 'sb-hint' }, t('ui.settings.midi_empty'))]));
+    return r;
+  };
+  let timer = null;
+  scope.add(() => clearInterval(timer));
+  const learn = h('button', { type: 'button', class: 'sb-btn', onclick: async () => {
+    const schema = await schemaFor(conn, target.value);
+    const spec = schema[target.value] || {};
+    const bool = spec.type === 'bool';
+    const r = await conn.request('midi', { action: 'learn', target: target.value, mode: mode.value,
+      min: bool ? 0 : (spec.min ?? 0), max: bool ? 1 : (spec.max ?? 1) });
+    if (!r.ok) { status.textContent = r.error || ''; return; }
+    status.textContent = t('ui.settings.midi_learn_wait');
+    const until = Date.now() + 1000 * (Number(store.get('midi.learn_timeout', 10)) || 10);
+    clearInterval(timer);
+    timer = setInterval(async () => {
+      const m = await refresh();
+      if (!m.learning) { clearInterval(timer); status.textContent = t('ui.settings.midi_learn_done'); }
+      else if (Date.now() > until) { clearInterval(timer); await conn.request('midi', { action: 'cancel' }); status.textContent = ''; }
+    }, 400);
+  } }, t('ui.settings.midi_learn'));
+  refresh();
+  return group(t('ui.settings.midi'),
+    row(paramLabel('midi.in_device'), inSel),
+    row(paramLabel('midi.out_device'), outSel),
+    paramRows(scope, ctx, ['midi'], { exclude: ['midi.in_device', 'midi.out_device'] }),
+    h('h3', null, t('ui.settings.midi_bindings')),
+    h('div', { class: 'sb-learn' }, target, mode, learn), status, list);
+}
+
+function mqttGroup(scope, ctx) {
+  const state = h('div', { class: 'sb-hint', role: 'status' });
+  const poll = async () => {
+    const r = await ctx.conn.request('status');
+    const m = r.mqtt || {};
+    state.textContent = !m.on ? '' : m.connected ? t('ui.settings.mqtt_connected') : `${t('ui.settings.mqtt_disconnected')} ${m.error || ''}`;
+  };
+  poll();
+  const id = setInterval(poll, 3000);
+  scope.add(() => clearInterval(id));
+  return group(t('ui.settings.mqtt'), h('p', { class: 'sb-hint' }, t('ui.settings.mqtt_hint')), paramRows(scope, ctx, ['remote.mqtt']), state);
+}
+
+export function renderSettings(scope, ctx) {
+  const { store } = ctx;
+
+  const lang = h('select', { class: 'sb-sel', 'aria-label': t('ui.settings.language') },
+    h('option', { value: 'system' }, t('ui.settings.language_system')),
+    availableLanguages().map((l) => h('option', { value: l.code }, l.native === l.name ? l.native : `${l.native} – ${l.name}`)));
+  lang.addEventListener('change', () => store.set('app.language', lang.value));
+  scope.add(store.watch('app.language', (v) => { lang.value = v; }));
+
+  const accent = h('input', { type: 'color', class: 'sb-color', 'aria-label': t('ui.settings.accent_color') });
+  accent.addEventListener('change', () => store.set('ui.accent', accent.value));
+  scope.add(store.watch('ui.accent', (v) => { accent.value = v || '#7FA7E8'; }));
+
+  const scale = h('select', { class: 'sb-sel', 'aria-label': t('ui.settings.scaling') }, [75, 100, 125, 150, 175, 200].map((v) => h('option', { value: v }, v + ' %')));
+  scale.addEventListener('change', () => store.set('ui.scale', Number(scale.value)));
+  scope.add(store.watch('ui.scale', (v) => { scale.value = String(v); }));
+
+  const { strips, buses } = layoutInfo(store, ctx.counts);
+  const devRows = [
+    ...buses.filter((b) => b.type !== 'virtual').map((b) =>
+      row(`${busName(store, b)}${b.index === 0 ? ' · ' + t('ui.settings.master_clock') : ''}`,
+        deviceSelect(scope, store, `bus[${b.index}].out.device`, ctx.devices, 'out', { allowDefault: b.index === 0 }))),
+    ...strips.filter((s) => !s.virtual).map((s) =>
+      row(stripName(store, s), deviceSelect(scope, store, `strip[${s.index}].in.device`, ctx.devices, 'in'))),
+  ];
+
+  return h('div', { class: 'sb-settings sb-scroll' },
+    h('section', { class: 'sb-set-group' }, h('h2', null, t('ui.settings.general')),
+      row(t('ui.settings.language'), lang, t('ui.settings.language_hint')),
+      row(paramLabel('ui.console_design'), enumSelect(scope, store, 'ui.console_design', ['strips', 'matrix', 'focus']))),
+    h('section', { class: 'sb-set-group' }, h('h2', null, t('ui.settings.appearance')),
+      row(t('ui.settings.theme'), enumSelect(scope, store, 'ui.theme', ['dark', 'light', 'contrast'])),
+      row(t('ui.settings.accent_color'), accent),
+      row(t('ui.settings.scaling'), scale)),
+    h('section', { class: 'sb-set-group' }, h('h2', null, t('ui.settings.devices')),
+      ctx.status.api === 'wasapi' && !(ctx.status.driver?.endpoints > 0) ? h('p', { class: 'sb-hint' }, t('ui.settings.driver_missing')) : null,
+      devRows),
+    effects(scope, ctx),
+    recorderGroup(scope, ctx, strips, buses),
+    network(scope, ctx),
+    midiGroup(scope, ctx, strips, buses),
+    webRemote(scope, ctx),
+    mqttGroup(scope, ctx),
+    h('section', { class: 'sb-set-group' }, h('h2', null, t('ui.settings.engine')),
+      row(paramLabel('engine.sr_source'), enumSelect(scope, store, 'engine.sr_source', ['a1', 'preferred'])),
+      row(paramLabel('engine.sr'), (() => {
+        const sel = h('select', { class: 'sb-sel', 'aria-label': paramLabel('engine.sr') },
+          [32000, 44100, 48000, 88200, 96000, 176400, 192000].map((v) => h('option', { value: v }, v.toLocaleString() + ' Hz')));
+        sel.addEventListener('change', () => store.set('engine.sr', Number(sel.value)));
+        scope.add(store.watch('engine.sr', (v) => { sel.value = String(v); }));
+        return sel;
+      })())));
+}

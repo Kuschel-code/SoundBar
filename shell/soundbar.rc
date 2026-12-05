@@ -1,0 +1,26 @@
+// Resources of soundbar.exe
+#include <winver.h>
+1 ICON "soundbar.ico"
+
+VS_VERSION_INFO VERSIONINFO
+FILEVERSION SB_VERSION_MAJOR,SB_VERSION_MINOR,SB_VERSION_PATCH,0
+PRODUCTVERSION SB_VERSION_MAJOR,SB_VERSION_MINOR,SB_VERSION_PATCH,0
+FILEOS VOS_NT_WINDOWS32
+FILETYPE VFT_APP
+BEGIN
+  BLOCK "StringFileInfo"
+  BEGIN
+    BLOCK "040904b0"
+    BEGIN
+      VALUE "CompanyName", "SoundBar"
+      VALUE "FileDescription", "SoundBar"
+      VALUE "ProductName", "SoundBar"
+      VALUE "ProductVersion", SB_VERSION_STRING
+      VALUE "OriginalFilename", "soundbar.exe"
+    END
+  END
+  BLOCK "VarFileInfo"
+  BEGIN
+    VALUE "Translation", 0x409, 1200
+  END
+END

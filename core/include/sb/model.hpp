@@ -30,6 +30,7 @@ struct ParamInfo {
     std::vector<std::string> values;      // enum keys in order
     std::map<double, std::string> special;  // special values outside the range
     std::vector<double> allowed;          // only these values (empty = all in range)
+    nlohmann::json spec;                  // the full entry from params.json (array, def_more, def_type, …)
 };
 
 struct Resolved {

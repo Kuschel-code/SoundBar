@@ -10,3 +10,4 @@ node_modules/
 # Never commit keys – exception: the deliberately public test key of the tests
 *.key
 !tests/data/test.key
+.claude/

@@ -97,3 +97,19 @@ class ReleaseTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class ExtraFiles(unittest.TestCase):
+    def test_installer_is_listed_in_sums(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            app = write(root / "app", {"bin/soundbar.exe": b"MZ"})
+            setup = root / "SoundBar-Setup-1.0.0.exe"
+            setup.write_bytes(b"MZsetup")
+            rel.build_release("1.0.0", app, root / "out", released="2026-12-05T12:00:00Z", extra=[setup])
+            sums = (root / "out" / "SHA256SUMS").read_text(encoding="utf-8")
+            self.assertIn("SoundBar-Setup-1.0.0.exe", sums)
+            self.assertTrue((root / "out" / "SoundBar-Setup-1.0.0.exe").is_file())
+            with self.assertRaises(rel.ReleaseError):
+                rel.build_release("1.0.1", app, root / "out2", extra=[root / "missing.exe"])
+

@@ -264,4 +264,36 @@ std::string Translations::plural(std::string_view key, std::uint64_t n, std::map
     return format_text(it != e->forms.end() ? it->second : e->forms.at("other"), args);
 }
 
+nlohmann::json Translations::export_strings() const {
+    nlohmann::json out = nlohmann::json::object();
+    const auto base = catalogs_.find("en");
+    if (base == catalogs_.end()) return out;
+    for (const auto& entry : base->second) {
+        const std::string& key = entry.first;
+        const Entry* e = lookup(key, nullptr);
+        if (e == nullptr) continue;
+        if (e->forms.empty()) {
+            out[key] = e->text;
+        } else {
+            nlohmann::json forms = nlohmann::json::object();
+            for (const auto& [form, form_text] : e->forms) forms[form] = form_text;
+            out[key] = forms;
+        }
+    }
+    return out;
+}
+
+const char* Translations::plural_rule_name(PluralRule rule) {
+    switch (rule) {
+        case PluralRule::other: return "other";
+        case PluralRule::one: return "one";
+        case PluralRule::zero_one: return "zero_one";
+        case PluralRule::filipino: return "filipino";
+        case PluralRule::east_slavic: return "east_slavic";
+        case PluralRule::polish: return "polish";
+        case PluralRule::arabic: return "arabic";
+    }
+    return "one";
+}
+
 }  // namespace sb

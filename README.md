@@ -2,27 +2,33 @@
 
 Virtual audio mixer for Windows 10/11 with its own virtual drivers – the feature set of Voicemeeter Potato + VB-Cable A–D + Hi-Fi Cable, but every count, every range and every feature can be set freely and switched off. Extra features come as **apps** from GitHub and are installed, updated and configured with one button in the **App Manager**. The interface is in English; the **language pack** app adds 30 more languages. A complete rewrite with no code from the old version.
 
-## Status: phase 1
+## Status: 1.0.0-alpha.1
 
-| Part | File | Status |
+Download: **SoundBar-Setup-1.0.0-alpha.1.exe** under [Releases](https://github.com/Kuschel-code/SoundBar/releases) (Windows 10 2004+ / 11, x64).
+The installer asks for the console design (A channel strips, B matrix, C focus) and optionally installs the virtual audio driver.
+
+| Phase | Content | State |
 |---|---|---|
-| Architecture and tech stack | [docs/architecture.md](docs/architecture.md) | draft for approval |
-| App Manager (packages, catalog, flow, security) | [docs/apps.md](docs/apps.md) | draft for approval |
-| Translations and the language pack | [docs/i18n.md](docs/i18n.md) → [docs/translations.md](docs/translations.md) | done, 31 languages |
-| Deviations and assumptions | [docs/deviations.md](docs/deviations.md) | current |
-| Parameter data model (478 parameters) | [model/parameters.toml](model/parameters.toml) → [docs/parameters.md](docs/parameters.md) | done |
-| Feature catalog (127 switches, 88 built in) | [model/features.toml](model/features.toml) → [docs/features.md](docs/features.md) | done |
-| App catalog (22 apps, 4 preinstalled) | [model/apps.toml](model/apps.toml) → [docs/app-catalog.md](docs/app-catalog.md) | proposal |
-| Generator with validation rules + tests | [model/generate.py](model/generate.py), [model/test_generate.py](model/test_generate.py) | done, 27 tests |
-| Release tools: app package, catalog, SoundBar release with delta, minisign | [tools/release/](tools/release/) | done, 27 tests |
-| C++ core: data model, feature switches, SemVer, SHA-256, minisign, update plan, rollback, translations | [core/](core/), [tests/](tests/) | written; built and tested in CI (Linux + Windows) |
-| AppHost (loads audio modules, starts and supervises services) and catalog client | [core/include/sb/apphost.hpp](core/include/sb/apphost.hpp), [catalog_client.hpp](core/include/sb/catalog_client.hpp) | same; becomes part of the engine in phase 2 |
-| Module interface for apps (C ABI) | [sdk/include/soundbar/sb_module.h](sdk/include/soundbar/sb_module.h) | ABI 1 |
-| Developer tool `sbtool` | [tools/sbtool/](tools/sbtool/) | done |
-| CI, release and app workflows | [.github/workflows/](.github/workflows/) | done; signing key stored as a secret |
-| Apps: soundboard (scaffold, code in phase 6) and language pack | [apps/sb.soundboard/](apps/sb.soundboard/), [apps/sb.language-pack/](apps/sb.language-pack/) | language pack ready to publish |
-| App Manager page design | [docs/design/](docs/design/) | look approved |
-| Main console designs: A channel strips, B matrix, C focus | [docs/design/](docs/design/) | to choose from – the UI is built afterwards |
+| 1 | Architecture, data model, App Manager, translations, release tooling | done |
+| 2 | Engine (WASAPI shared, clock master A1, resampler + drift control, mixer, control protocol, web UI, window, App Manager in the engine) | done – MME/DirectSound/KS backends and the updater client in the engine are open |
+| 3 | Driver `sbaudio.sys`: 8 WaveRT cables / 16 endpoints, helper for install/remove ([docs/driver.md](docs/driver.md)) | built and test-signed in CI; **Microsoft attestation signing needs the publisher's EV certificate**; virtual ASIO, Hi-Fi cable, Device Checker, ASIO Bridge open (ASIO needs the Steinberg SDK licence) |
+| 4 | Channel DSP: EQ, compressor, gate, limiter, pan, delay | done – Intellipan, voice modeler, karaoke open |
+| 5 | Reverb, multitap delay, FX sends/returns, recorder (WAV), VBAN audio + text | done – multiband, FX1/FX2, MP3/FLAC, VBAN MIDI/serial/video open |
+| 6 | MIDI mapping with learn + feedback, remote DLL (`soundbar_remote64.dll`), web remote with pairing, MQTT + Home Assistant | done – macro buttons and hotkeys come as apps |
+| 7 | Installer with design choice and driver task, release pipeline | done – profiles, simple/expert views and the remaining apps open |
+
+What is "open" is tracked in [docs/deviations.md](docs/deviations.md) and the app catalog ([docs/app-catalog.md](docs/app-catalog.md)).
+
+| Part | Where |
+|---|---|
+| Architecture and decisions | [docs/architecture.md](docs/architecture.md) |
+| App Manager, catalog, packages | [docs/apps.md](docs/apps.md), [docs/app-catalog.md](docs/app-catalog.md) |
+| Parameters (480) and feature switches (127) | [docs/parameters.md](docs/parameters.md), [docs/features.md](docs/features.md) |
+| Translations (31 languages) | [docs/i18n.md](docs/i18n.md), [docs/translations.md](docs/translations.md) |
+| Engine, UI, window | [engine/](engine/), [ui/](ui/), [shell/](shell/) |
+| Driver and helper | [driver/](driver/), [helper/](helper/), [docs/driver.md](docs/driver.md) |
+| Remote API (C) | [sdk/include/soundbar/sb_remote.h](sdk/include/soundbar/sb_remote.h) |
+| Deviations and assumptions | [docs/deviations.md](docs/deviations.md) |
 
 ## Checks
 
@@ -74,6 +80,6 @@ git push origin app-sb.language-pack-v1.0.0
 
 ## Development environment notes
 
-- The development machine (Linux) has no C/C++ compiler; CI builds and tests the C++ core.
+- The development machine (Linux) has no C/C++ compiler; CI builds and tests the C++ code and the driver. UI work: `node tools/ui-dev/mock-engine.mjs` serves the UI against a mock engine.
 - The project folder is on a network drive that does not support the file permissions git needs. The git data therefore lives locally in `~/.local/share/soundbar/SoundBar.git`; the `.git` file in the project folder points to it. On other machines simply clone from GitHub.
 - The secret release key exists only as a GitHub secret and in `~/.config/klangwerk/minisign-release.key` (created before the rename; `tools/release/new_signing_key.py` now uses `~/.config/soundbar/`) – back it up offline. The public part is `keys/soundbar-release.pub`.

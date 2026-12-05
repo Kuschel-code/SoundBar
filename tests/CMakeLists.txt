@@ -13,8 +13,14 @@ add_executable(sb_tests
   test_update.cpp
   test_catalog.cpp
   test_apphost.cpp
-  test_i18n.cpp)
-target_link_libraries(sb_tests PRIVATE sb_core sb_doctest sb_miniz)
+  test_i18n.cpp
+  test_engine_core.cpp
+  test_engine.cpp
+  test_dsp.cpp
+  test_recorder.cpp
+  test_midi.cpp
+  test_mqtt.cpp)
+target_link_libraries(sb_tests PRIVATE sb_core sb_engine sb_doctest sb_miniz)
 target_compile_definitions(sb_tests PRIVATE
   SB_TEST_DATA_DIR="${CMAKE_CURRENT_SOURCE_DIR}/data"
   SB_MODEL_DIR="${SB_MODEL_DIR}"
@@ -24,3 +30,7 @@ add_dependencies(sb_tests sb_example_module)
 sb_warnings(sb_tests)
 
 add_test(NAME sb_tests COMMAND sb_tests)
+
+# C program that exercises the remote API against a running engine (CI smoke test)
+add_executable(sb_remote_smoke remote_smoke.c)
+target_link_libraries(sb_remote_smoke PRIVATE soundbar_remote sb_sdk)

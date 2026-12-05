@@ -1,0 +1,888 @@
+#include "sb/engine/engine.hpp"
+
+#include <algorithm>
+#include <chrono>
+#include <cmath>
+#include <cstdlib>
+#include <cstring>
+#include <fstream>
+#include <iterator>
+
+#ifdef _WIN32
+#include <windows.h>
+#endif
+
+#include "sb/error.hpp"
+#include "sb/mixer_binding.hpp"
+#include "sb/utf8.hpp"
+
+namespace sb::engine {
+namespace {
+
+int as_int(const std::optional<nlohmann::json>& v, int fallback) {
+    return v && v->is_number() ? v->get<int>() : fallback;
+}
+std::string as_str(const std::optional<nlohmann::json>& v) {
+    return v && v->is_string() ? v->get<std::string>() : std::string();
+}
+double round1(double v) { return std::round(v * 10.0) / 10.0; }
+
+void map_channels(const float* src, int src_ch, float* dst, int dst_ch, int frames) {
+    for (int i = 0; i < frames; ++i) {
+        const float* s = src + static_cast<std::ptrdiff_t>(i) * src_ch;
+        float* d = dst + static_cast<std::ptrdiff_t>(i) * dst_ch;
+        for (int c = 0; c < dst_ch; ++c) {
+            if (c < src_ch) d[c] = s[c];
+            else if (src_ch == 1 && c == 1) d[c] = s[0];
+            else d[c] = 0.0f;
+        }
+    }
+}
+
+}  // namespace
+
+// ─── Ports ──────────────────────────────────────────────────────────────────
+
+void InputPort::prepare(int device_rate, int engine_rate, int channels, int max_frames) {
+    channels_ = std::max(1, channels);
+    nominal_ = static_cast<double>(device_rate) / static_cast<double>(engine_rate);
+    const std::size_t max_in = static_cast<std::size_t>(std::ceil(max_frames * nominal_ * 1.01)) + 16;
+    ring_.prepare(channels_, next_pow2(max_in * 4));
+    rs_.prepare(channels_, max_in);
+    drift_.configure(static_cast<double>(ring_.capacity()) / 4.0, 500);
+    in_.assign(max_in * static_cast<std::size_t>(channels_), 0.0f);
+    out_.assign(static_cast<std::size_t>(max_frames) * static_cast<std::size_t>(channels_), 0.0f);
+}
+
+void InputPort::push(const float* data, int frames) { ring_.write(data, static_cast<std::size_t>(frames)); }
+
+void InputPort::pull(float* out, int frames, int out_channels) {
+    if (!ready()) {
+        std::fill(out, out + static_cast<std::ptrdiff_t>(frames) * out_channels, 0.0f);
+        return;
+    }
+    const double ratio = nominal_ * drift_.update(static_cast<double>(ring_.fill()));
+    const std::size_t cap = in_.size() / static_cast<std::size_t>(channels_);
+    const std::size_t need = std::min(rs_.input_needed(static_cast<std::size_t>(frames), ratio), cap);
+    if (ring_.read(in_.data(), need) < need) underruns_.fetch_add(1);
+    const std::size_t got = rs_.process(in_.data(), need, out_.data(), static_cast<std::size_t>(frames), ratio);
+    if (got < static_cast<std::size_t>(frames))
+        std::fill(out_.begin() + static_cast<std::ptrdiff_t>(got * static_cast<std::size_t>(channels_)),
+                  out_.begin() + static_cast<std::ptrdiff_t>(static_cast<std::size_t>(frames) * static_cast<std::size_t>(channels_)), 0.0f);
+    map_channels(out_.data(), channels_, out, out_channels, frames);
+}
+
+void OutputPort::prepare(int engine_rate, int device_rate, int channels, int max_frames) {
+    channels_ = std::max(1, channels);
+    nominal_ = static_cast<double>(engine_rate) / static_cast<double>(device_rate);
+    const std::size_t max_in = static_cast<std::size_t>(std::ceil(max_frames * nominal_ * 1.01)) + 16;
+    ring_.prepare(channels_, next_pow2(std::max<std::size_t>(max_in * 4, 4096)));
+    rs_.prepare(channels_, max_in);
+    drift_.configure(static_cast<double>(ring_.capacity()) / 4.0, 500);
+    in_.assign(max_in * static_cast<std::size_t>(channels_), 0.0f);
+    map_.assign(static_cast<std::size_t>(ring_.capacity()) * static_cast<std::size_t>(channels_), 0.0f);
+}
+
+void OutputPort::push(const float* data, int frames, int src_channels) {
+    const int n = std::min<int>(frames, static_cast<int>(map_.size() / static_cast<std::size_t>(channels_)));
+    map_channels(data, src_channels, map_.data(), channels_, n);
+    ring_.write(map_.data(), static_cast<std::size_t>(n));
+}
+
+void OutputPort::pull(float* out, int frames) {
+    const double ratio = nominal_ * drift_.update(static_cast<double>(ring_.fill()));
+    const std::size_t cap = in_.size() / static_cast<std::size_t>(channels_);
+    const std::size_t need = std::min(rs_.input_needed(static_cast<std::size_t>(frames), ratio), cap);
+    if (ring_.read(in_.data(), need) < need) underruns_.fetch_add(1);
+    const std::size_t got = rs_.process(in_.data(), need, out, static_cast<std::size_t>(frames), ratio);
+    if (got < static_cast<std::size_t>(frames))
+        std::fill(out + got * static_cast<std::size_t>(channels_), out + static_cast<std::size_t>(frames) * static_cast<std::size_t>(channels_), 0.0f);
+}
+
+// ─── Engine ─────────────────────────────────────────────────────────────────
+
+std::filesystem::path default_state_dir() {
+    if (const char* s = std::getenv("SOUNDBAR_STATE_DIR"); s != nullptr && *s != 0) return path_from_utf8(s);
+#ifdef _WIN32
+    if (const char* p = std::getenv("LOCALAPPDATA")) return path_from_utf8(p) / "SoundBar" / "state";
+    return std::filesystem::temp_directory_path() / "SoundBar" / "state";
+#else
+    if (const char* p = std::getenv("XDG_STATE_HOME")) return std::filesystem::path(p) / "soundbar";
+    if (const char* h = std::getenv("HOME")) return std::filesystem::path(h) / ".local" / "state" / "soundbar";
+    return std::filesystem::temp_directory_path() / "soundbar";
+#endif
+}
+
+Engine::Engine(EngineOptions opt) : opt_(std::move(opt)) {}
+
+Engine::~Engine() { stop(); }
+
+bool Engine::start(std::string& error) {
+    std::lock_guard<std::recursive_mutex> lock(lock_);
+    if (running_.load()) return true;
+    try {
+        registry_ = std::make_unique<Registry>(Registry::from_file(opt_.model_dir / "params.json"));
+    } catch (const std::exception& e) {
+        error = e.what();
+        return false;
+    }
+    store_ = std::make_unique<ParamStore>(*registry_, ParamCounts{256, 256});
+    load_state();
+    ParamCounts counts;
+    counts.strips = opt_.strips > 0 ? opt_.strips
+                                    : as_int(store_->get("layout.hw_inputs"), 5) + as_int(store_->get("layout.virtual_inputs"), 3);
+    counts.buses = opt_.buses > 0 ? opt_.buses : as_int(store_->get("layout.a_buses"), 5) + as_int(store_->get("layout.b_buses"), 3);
+    counts.strips = std::clamp(counts.strips, 1, 256);
+    counts.buses = std::clamp(counts.buses, 1, 256);
+    store_->set_counts(counts);
+    // Strip types follow the layout: hardware inputs first, then virtual inputs (unless set explicitly).
+    const int hw = as_int(store_->get("layout.hw_inputs"), 5);
+    for (int s = hw; s < counts.strips; ++s) {
+        const std::string key = "strip[" + std::to_string(s) + "].type";
+        if (store_->values().count(key) == 0) store_->set(key, "virtual");
+    }
+    const int a_buses = as_int(store_->get("layout.a_buses"), 5);
+    for (int b = a_buses; b < counts.buses; ++b) {
+        const std::string key = "bus[" + std::to_string(b) + "].type";
+        if (store_->values().count(key) == 0) store_->set(key, "virtual");
+    }
+
+    control_ = std::make_unique<Control>(*store_);
+    control_->set_server_info({{"product", "SoundBar"}, {"version", opt_.version}, {"protocol", kControlProtocol}});
+    control_->on_change([this](const std::string& key, const nlohmann::json& v, const std::string&) { on_param_change(key, v); });
+    control_->on_command([this](const std::string& name, const nlohmann::json& args) { return command(name, args); });
+    control_->on_op([this](const nlohmann::json& req, nlohmann::json& reply, ControlClient& c) { return extra_op(req, reply, c); });
+
+    std::string api = opt_.api;
+    if (api == "auto") api = make_wasapi_api() ? "wasapi" : "null";
+    api_ = api == "wasapi" ? make_wasapi_api() : make_null_api(opt_.null_tone_hz);
+    if (!api_) {
+        error = "audio API not available: " + api;
+        return false;
+    }
+    if (!open_devices(error)) return false;
+    if (!opt_.apps_root.empty()) {
+        AppManagerOptions ao;
+        ao.root = opt_.apps_root;
+        ao.bundled_dir = opt_.bundled_apps;
+        ao.host_version = opt_.version;
+        ao.release_pubkey = opt_.release_pubkey;
+        const std::string repo = as_str(store_->get("update.repo"));
+        if (!repo.empty()) ao.repo = repo;
+        apps_ = std::make_unique<AppManager>(ao);
+        apps_->start();
+    }
+    // MIDI map from <state>/midi.json, then the ports.
+    if (!midi_file().empty()) {
+        std::ifstream in(midi_file(), std::ios::binary);
+        if (in) {
+            try {
+                midi_map_ = MidiMap::from_json(nlohmann::json::parse(std::string(std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>())));
+            } catch (const std::exception&) {
+            }
+        }
+    }
+    open_midi();
+    start_mqtt();
+    running_.store(true);
+    saver_ = std::thread([this] { saver_loop(); });
+    return true;
+}
+
+void Engine::stop() {
+    {
+        std::lock_guard<std::recursive_mutex> lock(lock_);
+        if (!running_.exchange(false)) return;
+        close_devices();
+    }
+    saver_cv_.notify_all();
+    if (saver_.joinable()) saver_.join();
+    midi_io_.close();
+    if (mqtt_) mqtt_->stop();
+    recorder_.stop();
+    if (apps_) apps_->stop();
+    std::lock_guard<std::recursive_mutex> lock(lock_);
+    if (dirty_.load()) save_state();
+}
+
+bool Engine::open_devices(std::string& error) {
+    // Master clock: the device on A1 (bus 0). Falls back to the default device, then to a null clock.
+    DeviceConfig mc;
+    mc.id = as_str(store_->get("bus[0].out.device"));
+    mc.buffer_frames = as_int(store_->get("bus[0].out.buffer"), 0);
+    if (as_str(store_->get("engine.sr_source")) == "preferred") mc.sample_rate = as_int(store_->get("engine.sr"), 48000);
+    if (api_->name() == "null") {
+        mc.sample_rate = mc.sample_rate > 0 ? mc.sample_rate : opt_.null_sample_rate;
+        mc.buffer_frames = mc.buffer_frames > 0 ? mc.buffer_frames : opt_.null_block;
+    }
+    std::string err;
+    master_ = api_->open(Direction::output, mc, err);
+    if (!master_ && !mc.id.empty()) {
+        mc.id.clear();
+        master_ = api_->open(Direction::output, mc, err);
+    }
+    if (!master_) {
+        auto null_api = make_null_api();
+        DeviceConfig nc;
+        nc.sample_rate = mc.sample_rate > 0 ? mc.sample_rate : 48000;
+        nc.buffer_frames = 480;
+        master_ = null_api->open(Direction::output, nc, err);
+    }
+    if (!master_) {
+        error = "no master device: " + err;
+        return false;
+    }
+    engine_rate_ = master_->sample_rate();
+    max_block_ = std::max(4096, master_->buffer_frames());
+
+    MixerLayout layout = layout_from_store(*store_, engine_rate_, max_block_);
+    layout.smooth_ms = registry_->find("engine.smoothing") ? as_int(store_->get("engine.smoothing"), 10) : 10;
+    mixer_.configure(layout);
+    mixer_.collect_garbage();
+    sync_mixer(mixer_, *store_);
+
+    const int ns = mixer_.strips(), nb = mixer_.buses();
+    strip_buf_.assign(static_cast<std::size_t>(ns), {});
+    bus_buf_.assign(static_cast<std::size_t>(nb), {});
+    strip_ptr_.assign(static_cast<std::size_t>(ns), nullptr);
+    bus_ptr_.assign(static_cast<std::size_t>(nb), nullptr);
+    strip_port_.assign(static_cast<std::size_t>(ns), nullptr);
+    bus_port_.assign(static_cast<std::size_t>(nb), nullptr);
+    for (int s = 0; s < ns; ++s)
+        strip_buf_[static_cast<std::size_t>(s)].assign(static_cast<std::size_t>(max_block_ * layout.strip_channels[static_cast<std::size_t>(s)]), 0.0f);
+    for (int b = 0; b < nb; ++b) {
+        bus_buf_[static_cast<std::size_t>(b)].assign(static_cast<std::size_t>(max_block_ * layout.bus_channels[static_cast<std::size_t>(b)]), 0.0f);
+        bus_ptr_[static_cast<std::size_t>(b)] = bus_buf_[static_cast<std::size_t>(b)].data();
+    }
+
+    // Virtual channels without an explicit device use the endpoints of the SoundBar driver
+    // (docs/driver.md): the n-th virtual input reads cable n, the n-th virtual bus plays into cable 3 + n.
+    std::vector<DeviceInfo> listed;
+    bool listed_done = false;
+    auto vaio_id = [&](Direction d, int k) -> std::string {
+        static const char* const kIn[] = {"SoundBar Input (engine)", "SoundBar AUX Input (engine)", "SoundBar VAIO3 Input (engine)"};
+        static const char* const kOut[] = {"SoundBar Output (engine)", "SoundBar AUX Output (engine)", "SoundBar VAIO3 Output (engine)"};
+        if (k < 0 || k > 2) return {};
+        if (!listed_done) {
+            std::string e;
+            listed = api_->list(e);
+            listed_done = true;
+        }
+        const std::string want = d == Direction::input ? kIn[k] : kOut[k];
+        for (const auto& i : listed)
+            if (i.dir == d && (i.name == want || i.name.rfind(want + " (", 0) == 0)) return i.id;
+        return {};
+    };
+    int virtual_in = 0, virtual_out = 0;
+    {
+        std::string e;
+        listed = api_->list(e);
+        listed_done = true;
+        int n = 0;
+        for (const auto& i : listed)
+            if (i.name.rfind("SoundBar ", 0) == 0) ++n;
+        driver_endpoints_.store(n);
+    }
+
+    // Inputs: every strip with a device.
+    for (int s = 0; s < ns; ++s) {
+        const std::string base = "strip[" + std::to_string(s) + "].in.";
+        DeviceConfig ic;
+        ic.id = as_str(store_->get(base + "device"));
+        if (as_str(store_->get("strip[" + std::to_string(s) + "].type")) == "virtual") {
+            const int k = virtual_in++;
+            if (ic.id.empty()) ic.id = vaio_id(Direction::input, k);
+        }
+        if (ic.id.empty()) continue;
+        ic.sample_rate = as_int(store_->get(base + "sr"), 0);
+        ic.buffer_frames = as_int(store_->get(base + "buffer"), 0);
+        auto dev = api_->open(Direction::input, ic, err);
+        if (!dev) continue;  // reported in status
+        InputDev in;
+        in.strip = s;
+        in.port = std::make_unique<InputPort>();
+        in.port->prepare(dev->sample_rate(), engine_rate_, dev->channels(), max_block_);
+        InputPort* port = in.port.get();
+        if (!dev->start([port](float* data, int frames, int) { port->push(data, frames); }, err)) continue;
+        in.dev = std::move(dev);
+        strip_port_[static_cast<std::size_t>(s)] = port;
+        strip_ptr_[static_cast<std::size_t>(s)] = strip_buf_[static_cast<std::size_t>(s)].data();
+        inputs_.push_back(std::move(in));
+    }
+    // Further outputs: buses 1 … n with a device.
+    for (int b = 1; b < nb; ++b) {
+        const std::string base = "bus[" + std::to_string(b) + "].out.";
+        DeviceConfig oc;
+        oc.id = as_str(store_->get(base + "device"));
+        if (as_str(store_->get("bus[" + std::to_string(b) + "].type")) == "virtual") {
+            const int k = virtual_out++;
+            if (oc.id.empty()) oc.id = vaio_id(Direction::output, k);
+        }
+        if (oc.id.empty()) continue;
+        oc.sample_rate = as_int(store_->get(base + "sr"), 0);
+        oc.buffer_frames = as_int(store_->get(base + "buffer"), 0);
+        auto dev = api_->open(Direction::output, oc, err);
+        if (!dev) continue;
+        OutputDev out;
+        out.bus = b;
+        out.port = std::make_unique<OutputPort>();
+        out.port->prepare(engine_rate_, dev->sample_rate(), dev->channels(), std::max(dev->buffer_frames(), 1024));
+        OutputPort* port = out.port.get();
+        if (!dev->start([port](float* data, int frames, int) { port->pull(data, frames); }, err)) continue;
+        out.dev = std::move(dev);
+        bus_port_[static_cast<std::size_t>(b)] = port;
+        outputs_.push_back(std::move(out));
+    }
+
+    open_vban();
+    devices_ready_.store(true);
+    if (!master_->start([this](float* data, int frames, int channels) { mix_cycle(data, frames, channels); }, err)) {
+        error = "master device: " + err;
+        close_devices();
+        return false;
+    }
+    return true;
+}
+
+void Engine::open_vban() {
+    const auto flag = [&](const std::string& k) { const auto v = store_->get(k); return v && v->is_boolean() && v->get<bool>(); };
+    if (!flag("vban.enable")) return;
+    auto stream_name = [](std::string n, int i) {
+        const auto p = n.find("{n}");
+        if (p != std::string::npos) n.replace(p, 3, std::to_string(i + 1));
+        return n;
+    };
+    std::vector<VbanOutConfig> outs;
+    for (const auto& key : store_->expand("vban.out[*].on")) {
+        if (!flag(key)) continue;
+        const std::string base = key.substr(0, key.size() - 2);  // "vban.out[i]."
+        const int i = std::atoi(base.substr(9).c_str());
+        VbanOutConfig c;
+        c.name = stream_name(as_str(store_->get(base + "name")), i);
+        c.host = as_str(store_->get(base + "ip"));
+        c.port = as_int(store_->get(base + "port"), 6980);
+        c.sample_rate = as_int(store_->get(base + "sr"), engine_rate_);
+        c.channels = as_int(store_->get(base + "channels"), 2);
+        c.format = sample_format_from(as_str(store_->get(base + "bits")));
+        c.bus = as_int(store_->get(base + "route"), i);
+        if (c.bus < mixer_.buses() && !c.host.empty()) outs.push_back(c);
+    }
+    std::vector<VbanInConfig> ins;
+    for (const auto& key : store_->expand("vban.in[*].on")) {
+        if (!flag(key)) continue;
+        const std::string base = key.substr(0, key.size() - 2);
+        const int i = std::atoi(base.substr(8).c_str());
+        VbanInConfig c;
+        c.name = stream_name(as_str(store_->get(base + "name")), i);
+        c.ip = as_str(store_->get(base + "ip"));
+        c.port = as_int(store_->get(base + "port"), 6980);
+        c.strip = as_int(store_->get(base + "route"), i);
+        if (c.strip >= mixer_.strips()) continue;
+        c.channels = mixer_.layout().strip_channels[static_cast<std::size_t>(c.strip)];
+        ins.push_back(c);
+    }
+    VbanTextConfig tc;
+    tc.on = flag("vban.text.on");
+    tc.stream = as_str(store_->get("vban.text.stream"));
+    std::string ips = as_str(store_->get("vban.text.allow_ips"));
+    for (std::size_t p = 0; p <= ips.size();) {
+        const std::size_t q = ips.find_first_of(", ;", p);
+        const std::string ip = ips.substr(p, q == std::string::npos ? std::string::npos : q - p);
+        if (!ip.empty()) tc.allowed_ips.push_back(ip);
+        if (q == std::string::npos) break;
+        p = q + 1;
+    }
+    std::string err;
+    vban_.start(engine_rate_, max_block_, outs, ins, tc,
+                [this](const std::string& text, const std::string& from) {
+                    // try_lock: the engine may be stopping VBAN while holding its lock (join would deadlock).
+                    for (int i = 0; i < 20; ++i) {
+                        std::unique_lock<std::recursive_mutex> lock(lock_, std::try_to_lock);
+                        if (lock.owns_lock()) {
+                            if (control_) control_->run_script(text, "vban:" + from);
+                            return;
+                        }
+                        if (!vban_.running()) return;
+                        std::this_thread::sleep_for(std::chrono::milliseconds(5));
+                    }
+                },
+                err);
+    for (std::size_t i = 0; i < vban_.in_count(); ++i) {
+        const auto s = static_cast<std::size_t>(vban_.in_strip(i));
+        if (s < strip_port_.size() && strip_port_[s] == nullptr) {
+            strip_port_[s] = vban_.in_port(i);
+            strip_ptr_[s] = strip_buf_[s].data();
+        }
+    }
+}
+
+void Engine::close_devices() {
+    devices_ready_.store(false);
+    if (master_) master_->stop();
+    vban_.stop();
+    for (auto& in : inputs_)
+        if (in.dev) in.dev->stop();
+    for (auto& out : outputs_)
+        if (out.dev) out.dev->stop();
+    master_.reset();
+    inputs_.clear();
+    outputs_.clear();
+    std::fill(strip_port_.begin(), strip_port_.end(), nullptr);
+    std::fill(bus_port_.begin(), bus_port_.end(), nullptr);
+}
+
+void Engine::mix_cycle(float* master_out, int frames, int channels) {
+    if (!devices_ready_.load(std::memory_order_acquire)) {
+        std::memset(master_out, 0, static_cast<std::size_t>(frames) * static_cast<std::size_t>(channels) * sizeof(float));
+        return;
+    }
+    const MixerLayout& layout = mixer_.layout();
+    int done = 0;
+    while (done < frames) {
+        const int n = std::min(frames - done, max_block_);
+        for (std::size_t s = 0; s < strip_port_.size(); ++s)
+            if (strip_port_[s] != nullptr) strip_port_[s]->pull(strip_buf_[s].data(), n, layout.strip_channels[s]);
+        mixer_.process(strip_ptr_.data(), bus_ptr_.data(), n);
+        map_channels(bus_buf_[0].data(), layout.bus_channels[0], master_out + static_cast<std::ptrdiff_t>(done) * channels, channels, n);
+        for (std::size_t b = 1; b < bus_port_.size(); ++b)
+            if (bus_port_[b] != nullptr) bus_port_[b]->push(bus_buf_[b].data(), n, layout.bus_channels[b]);
+        if (vban_.running())
+            for (std::size_t b = 0; b < bus_buf_.size(); ++b) vban_.push_bus(static_cast<int>(b), bus_buf_[b].data(), n, layout.bus_channels[b]);
+        const auto rb = static_cast<std::size_t>(rec_bus_.load(std::memory_order_relaxed));
+        if (rb < bus_buf_.size()) recorder_.push(bus_buf_[rb].data(), n, layout.bus_channels[rb]);
+        done += n;
+    }
+    cycles_.fetch_add(1, std::memory_order_relaxed);
+}
+
+void Engine::on_param_change(const std::string& key, const nlohmann::json& value) {
+    apply_to_mixer(mixer_, key, value);
+    dirty_.store(true);
+    if (const auto r = registry_->resolve(key)) {
+        const std::string restart = r->param->spec.value("restart", std::string());
+        if (restart == "device" || restart == "engine") reopen_.store(true);
+    }
+    if (key.rfind("vban.", 0) == 0) reopen_.store(true);
+    if (key == "midi.in_device" || key == "midi.out_device") midi_reopen_.store(true);
+    if (key.rfind("remote.mqtt.", 0) == 0) mqtt_restart_.store(true);
+    else if (mqtt_) mqtt_->publish_state(key, value);
+    // Controller feedback (LEDs, motor faders).
+    if (as_str(store_->get("midi.feedback")) != "off")
+        for (const auto& m : midi_map_.feedback(key, value, as_int(store_->get("midi.fb_on"), 127), as_int(store_->get("midi.fb_off"), 0)))
+            midi_io_.send(m);
+    saver_cv_.notify_all();
+}
+
+std::string Engine::command(const std::string& name, const nlohmann::json&) {
+    if (name == "shutdown") {
+        shutdown_.store(true);
+        shutdown_cv_.notify_all();
+        return {};
+    }
+    if (name == "save") {
+        save_state();
+        return {};
+    }
+    if (name == "restart") {
+        reopen_.store(true);
+        saver_cv_.notify_all();
+        return {};
+    }
+    if (name == "record" || name == "stop") {
+        const auto r = recorder(name == "record" ? "start" : "stop");
+        return r.value("ok", false) ? std::string() : r.value("error", std::string("recorder error"));
+    }
+    if (name == "reset") {
+        store_->clear();
+        sync_mixer(mixer_, *store_);
+        dirty_.store(true);
+        return {};
+    }
+    return "unknown command: " + name;
+}
+
+bool Engine::extra_op(const nlohmann::json& req, nlohmann::json& reply, ControlClient&) {
+    const std::string op = req.value("op", std::string());
+    nlohmann::json r;
+    if (op == "meters") r = meters();
+    else if (op == "devices") r = devices();
+    else if (op == "status") r = status();
+    else if (op == "i18n") r = strings(req.value("language", std::string()));
+    else if (op == "recorder") r = recorder(req.value("action", std::string("status")));
+    else if (op == "midi") r = midi(req);
+    else if (op == "schema") r = schema(req.value("paths", nlohmann::json::array()));
+    else if (op.rfind("app", 0) == 0) {
+        if (!apps_) {
+            r = {{"ok", false}, {"error", "the App Manager is not enabled"}, {"apps", nlohmann::json::array()}};
+        } else if (op == "apps") {
+            r = apps_->list();
+        } else if (op == "apps_refresh") {
+            const std::string err = apps_->refresh();
+            r = {{"ok", err.empty()}};
+            if (!err.empty()) r["error"] = err;
+        } else if (op == "app_install" || op == "app_remove" || op == "app_enable") {
+            const std::string id = req.value("app", std::string());
+            const std::string err = op == "app_install" ? apps_->install(id)
+                                    : op == "app_remove" ? apps_->remove(id, req.value("keep_settings", true))
+                                                         : apps_->enable(id, req.value("enabled", true));
+            r = {{"ok", err.empty()}};
+            if (!err.empty()) r["error"] = err;
+        } else {
+            return false;
+        }
+    } else return false;
+    for (auto it = r.begin(); it != r.end(); ++it) reply[it.key()] = it.value();
+    return true;
+}
+
+nlohmann::json Engine::handle(const nlohmann::json& request, ControlClient& client) {
+    std::lock_guard<std::recursive_mutex> lock(lock_);
+    if (!control_) return {{"ok", false}, {"error", "engine not started"}};
+    return control_->handle(request, client);
+}
+
+void Engine::on_change(Control::ChangeListener l) {
+    std::lock_guard<std::recursive_mutex> lock(lock_);
+    if (control_) control_->on_change(std::move(l));
+}
+
+void Engine::wait_for_shutdown() {
+    std::unique_lock<std::mutex> lk(shutdown_mutex_);
+    shutdown_cv_.wait(lk, [this] { return shutdown_.load(); });
+}
+
+nlohmann::json Engine::meters() {
+    nlohmann::json strips = nlohmann::json::array(), buses = nlohmann::json::array();
+    const MixerLayout& l = mixer_.layout();
+    for (int s = 0; s < mixer_.strips(); ++s) {
+        nlohmann::json ch = nlohmann::json::array();
+        for (int c = 0; c < l.strip_channels[static_cast<std::size_t>(s)]; ++c) ch.push_back(round1(gain_to_db(mixer_.take_strip_peak(s, c))));
+        strips.push_back(ch);
+    }
+    for (int b = 0; b < mixer_.buses(); ++b) {
+        nlohmann::json ch = nlohmann::json::array();
+        for (int c = 0; c < l.bus_channels[static_cast<std::size_t>(b)]; ++c) ch.push_back(round1(gain_to_db(mixer_.take_bus_peak(b, c))));
+        buses.push_back(ch);
+    }
+    nlohmann::json comp = nlohmann::json::array();
+    for (int s = 0; s < mixer_.strips(); ++s) comp.push_back(round1(mixer_.strip_gain_reduction_db(s)));
+    return {{"ok", true}, {"strips", strips}, {"buses", buses}, {"gain_reduction", comp},
+            {"recorder", {{"recording", recorder_.recording()}, {"seconds", round1(recorder_.seconds())}}}};
+}
+
+std::filesystem::path default_recordings_dir() {
+#ifdef _WIN32
+    if (const char* p = std::getenv("USERPROFILE")) return path_from_utf8(p) / "Documents" / "SoundBar" / "Recordings";
+#else
+    if (const char* h = std::getenv("HOME")) return std::filesystem::path(h) / "Documents" / "SoundBar" / "Recordings";
+#endif
+    return std::filesystem::temp_directory_path() / "SoundBar" / "Recordings";
+}
+
+nlohmann::json Engine::recorder(const std::string& action) {
+    if (action == "start") {
+        if (recorder_.recording()) return {{"ok", true}, {"recording", true}, {"file", path_to_utf8(recorder_.file())}};
+        std::string folder = as_str(store_->get("recorder.folder"));
+        const std::filesystem::path dir = folder.empty() ? default_recordings_dir() : path_from_utf8(folder);
+        const std::string name = expand_file_pattern(as_str(store_->get("recorder.pattern"))) + ".wav";
+        const int channels = as_int(store_->get("recorder.channels"), 2);
+        const std::string bits = as_str(store_->get("recorder.bits"));
+        rec_bus_.store(std::clamp(as_int(store_->get("recorder.bus"), 0), 0, std::max(0, mixer_.buses() - 1)));
+        std::string err;
+        if (!recorder_.start(dir / path_from_utf8(name), engine_rate_, channels, sample_format_from(bits.empty() ? "24" : bits), err))
+            return {{"ok", false}, {"error", err}};
+    } else if (action == "stop") {
+        recorder_.stop();
+    } else if (action != "status") {
+        return {{"ok", false}, {"error", "unknown recorder action: " + action}};
+    }
+    return {{"ok", true}, {"recording", recorder_.recording()}, {"seconds", round1(recorder_.seconds())},
+            {"file", path_to_utf8(recorder_.file())}, {"overruns", recorder_.overruns()}};
+}
+
+nlohmann::json Engine::devices() {
+    std::string err;
+    nlohmann::json list = nlohmann::json::array();
+    if (api_) {
+        for (const auto& d : api_->list(err))
+            list.push_back({{"id", d.id}, {"name", d.name}, {"api", d.api}, {"dir", d.dir == Direction::input ? "in" : "out"},
+                            {"channels", d.channels}, {"sample_rate", d.sample_rate}, {"default", d.is_default}});
+    }
+    nlohmann::json r = {{"ok", err.empty()}, {"devices", list}};
+    if (!err.empty()) r["error"] = err;
+    return r;
+}
+
+nlohmann::json Engine::status() {
+    nlohmann::json ins = nlohmann::json::array(), outs = nlohmann::json::array();
+    for (const auto& in : inputs_)
+        ins.push_back({{"strip", in.strip}, {"device", in.dev->info().name}, {"sample_rate", in.dev->sample_rate()},
+                       {"underruns", in.port->underruns()}, {"drift_ppm", round1(in.port->drift_ppm())}});
+    for (const auto& out : outputs_)
+        outs.push_back({{"bus", out.bus}, {"device", out.dev->info().name}, {"sample_rate", out.dev->sample_rate()},
+                        {"underruns", out.port->underruns()}});
+    nlohmann::json master = nullptr;
+    if (master_)
+        master = {{"device", master_->info().name}, {"api", master_->info().api}, {"sample_rate", master_->sample_rate()},
+                  {"buffer", master_->buffer_frames()}, {"channels", master_->channels()}};
+    return {{"ok", true}, {"running", running_.load()}, {"api", api_ ? api_->name() : ""}, {"sample_rate", engine_rate_},
+            {"strips", mixer_.strips()}, {"buses", mixer_.buses()}, {"cycles", cycles_.load()}, {"master", master},
+            {"inputs", ins}, {"outputs", outs},
+            {"vban", {{"running", vban_.running()}, {"packets_in", vban_.packets_in()}, {"packets_out", vban_.packets_out()}}},
+            {"driver", {{"endpoints", driver_endpoints_.load()}}},
+            {"mqtt", {{"on", mqtt_ != nullptr}, {"connected", mqtt_ && mqtt_->connected()}, {"error", mqtt_ ? mqtt_->last_error() : std::string()}}}};
+}
+
+std::string system_language() {
+#ifdef _WIN32
+    wchar_t name[LOCALE_NAME_MAX_LENGTH];
+    if (GetUserDefaultLocaleName(name, LOCALE_NAME_MAX_LENGTH) > 0) {
+        std::string s;
+        for (const wchar_t* p = name; *p != 0; ++p) s += static_cast<char>(*p < 128 ? *p : '?');
+        return s;
+    }
+    return "en";
+#else
+    for (const char* var : {"LC_ALL", "LC_MESSAGES", "LANG"}) {
+        if (const char* v = std::getenv(var); v != nullptr && *v != 0 && std::string(v) != "C" && std::string(v) != "POSIX") {
+            std::string s(v);
+            s = s.substr(0, s.find_first_of(".@"));
+            std::replace(s.begin(), s.end(), '_', '-');
+            return s;
+        }
+    }
+    return "en";
+#endif
+}
+
+nlohmann::json Engine::strings(const std::string& language) {
+    std::string lang = language;
+    if (lang.empty()) lang = as_str(store_->get("app.language"));
+    if (lang.empty() || lang == "system") lang = system_language();
+    nlohmann::json langs = nlohmann::json::array();
+    try {
+        auto t = Translations::from_base_file(opt_.lang_base);
+        nlohmann::json problems = nlohmann::json::array();
+        std::vector<std::filesystem::path> dirs = opt_.lang_dirs;
+        if (apps_)
+            for (const auto& d : apps_->language_dirs()) dirs.push_back(d);
+        for (const auto& dir : dirs)
+            for (const auto& p : t.load_language_dir(dir)) problems.push_back(p);
+        const std::string code = t.select(lang);
+        for (const auto& l : t.languages()) langs.push_back({{"code", l.code}, {"name", l.name}, {"native", l.native}, {"rtl", l.rtl}});
+        return {{"ok", true}, {"language", code}, {"requested", lang}, {"rtl", t.current().rtl},
+                {"plural", Translations::plural_rule_name(t.current().plural)}, {"languages", langs},
+                {"strings", t.export_strings()}, {"problems", problems}};
+    } catch (const std::exception& e) {
+        return {{"ok", false}, {"error", e.what()}, {"language", "en"}, {"strings", nlohmann::json::object()}, {"languages", langs}};
+    }
+}
+
+void Engine::start_mqtt() {
+    if (mqtt_) mqtt_->stop();
+    mqtt_.reset();
+    const auto on = store_->get("remote.mqtt.on");
+    if (!on || !on->is_boolean() || !on->get<bool>()) return;
+    MqttConfig c;
+    c.host = as_str(store_->get("remote.mqtt.host"));
+    c.port = as_int(store_->get("remote.mqtt.port"), 1883);
+    c.user = as_str(store_->get("remote.mqtt.user"));
+    c.password = as_str(store_->get("remote.mqtt.password"));
+    c.prefix = as_str(store_->get("remote.mqtt.topic"));
+    if (c.prefix.empty()) c.prefix = "soundbar";
+    const auto ha = store_->get("remote.mqtt.ha_discovery");
+    c.ha_discovery = !ha || !ha->is_boolean() || ha->get<bool>();
+    c.strips = mixer_.strips();
+    c.buses = mixer_.buses();
+    for (int s = 0; s < c.strips; ++s) c.strip_names.push_back(as_str(store_->get("strip[" + std::to_string(s) + "].label")));
+    for (int b = 0; b < c.buses; ++b) c.bus_names.push_back(as_str(store_->get("bus[" + std::to_string(b) + "].label")));
+    for (auto& n : c.strip_names) if (n.empty()) n = "Input " + std::to_string(&n - c.strip_names.data() + 1);
+    for (auto& n : c.bus_names) if (n.empty()) n = "Bus " + std::to_string(&n - c.bus_names.data() + 1);
+    if (c.host.empty()) return;
+    mqtt_ = std::make_unique<MqttClient>();
+    mqtt_->start(
+        c,
+        [this](const std::string& key, const nlohmann::json& value) {
+            for (int i = 0; i < 50; ++i) {
+                std::unique_lock<std::recursive_mutex> lock(lock_, std::try_to_lock);
+                if (lock.owns_lock()) {
+                    if (control_) control_->set(key, value, "mqtt");
+                    return;
+                }
+                std::this_thread::sleep_for(std::chrono::milliseconds(5));
+            }
+        },
+        [this]() {
+            std::vector<std::pair<std::string, nlohmann::json>> out;
+            for (int i = 0; i < 100; ++i) {
+                std::unique_lock<std::recursive_mutex> lock(lock_, std::try_to_lock);
+                if (!lock.owns_lock()) {
+                    std::this_thread::sleep_for(std::chrono::milliseconds(10));
+                    continue;
+                }
+                for (const auto& pat : {"strip[*].gain", "strip[*].mute", "bus[*].gain", "bus[*].mute"})
+                    for (const auto& k : store_->expand(pat)) out.emplace_back(k, *store_->get(k));
+                break;
+            }
+            return out;
+        });
+}
+
+void Engine::open_midi() {
+    midi_error_ = midi_io_.open(as_str(store_->get("midi.in_device")), as_str(store_->get("midi.out_device")),
+                                [this](const MidiMessage& m) { on_midi(m); });
+}
+
+void Engine::on_midi(const MidiMessage& m) {
+    // MIDI thread: same try-lock pattern as VBAN text (the engine may be closing ports while locked).
+    for (int i = 0; i < 20; ++i) {
+        std::unique_lock<std::recursive_mutex> lock(lock_, std::try_to_lock);
+        if (lock.owns_lock()) {
+            if (!control_) return;
+            const bool was_learning = midi_map_.learning();
+            const auto actions = midi_map_.handle(m, [this](const std::string& key) { return store_->get(key).value_or(nlohmann::json()); });
+            for (const auto& a : actions) control_->set(a.key, a.value, "midi");
+            if (was_learning && !midi_map_.learning()) {
+                std::ofstream out(midi_file(), std::ios::binary | std::ios::trunc);
+                out << midi_map_.to_json().dump(1) << "\n";
+            }
+            return;
+        }
+        std::this_thread::sleep_for(std::chrono::milliseconds(2));
+    }
+}
+
+nlohmann::json Engine::schema(const nlohmann::json& paths) const {
+    // Describes parameters for generic settings forms: type, unit, range, step, enum keys, special values.
+    nlohmann::json params = nlohmann::json::object();
+    if (!paths.is_array()) return {{"ok", false}, {"error", "paths must be an array"}};
+    for (const auto& pat : paths) {
+        if (!pat.is_string()) continue;
+        for (const auto& key : store_->expand(pat.get<std::string>())) {
+            const auto r = registry_->resolve(key);
+            if (!r || r->param == nullptr) continue;
+            const ParamInfo& p = *r->param;
+            nlohmann::json d = {{"type", p.type}, {"name", p.name}, {"step", p.step}};
+            if (!p.unit.empty()) d["unit"] = p.unit;
+            if (p.range) d["min"] = p.range->first, d["max"] = p.range->second;
+            if (p.hard) d["hard_min"] = p.hard->first, d["hard_max"] = p.hard->second;
+            if (!p.values.empty()) d["values"] = p.values;
+            if (!p.allowed.empty()) d["allowed"] = p.allowed;
+            if (p.spec.contains("presets")) d["presets"] = p.spec["presets"];
+            if (p.spec.contains("note")) d["note"] = p.spec["note"];
+            if (!p.special.empty()) {
+                nlohmann::json s = nlohmann::json::array();
+                for (const auto& [v, label] : p.special) s.push_back({{"value", v}, {"label", label}});
+                d["special"] = s;
+            }
+            params[key] = std::move(d);
+        }
+    }
+    return {{"ok", true}, {"params", params}};
+}
+
+nlohmann::json Engine::midi(const nlohmann::json& req) {
+    const std::string action = req.value("action", std::string("map"));
+    auto save = [&] {
+        if (midi_file().empty()) return;
+        std::ofstream out(midi_file(), std::ios::binary | std::ios::trunc);
+        out << midi_map_.to_json().dump(1) << "\n";
+    };
+    if (action == "devices") return {{"ok", true}, {"inputs", MidiIo::inputs()}, {"outputs", MidiIo::outputs()}, {"error", midi_error_}};
+    if (action == "map") return {{"ok", true}, {"map", midi_map_.to_json()}, {"learning", midi_map_.learning()}};
+    if (action == "set_map") {
+        midi_map_ = MidiMap::from_json(req.value("map", nlohmann::json::object()));
+        save();
+        return {{"ok", true}, {"bindings", midi_map_.bindings().size()}};
+    }
+    if (action == "learn") {
+        const std::string target = req.value("target", std::string());
+        if (!registry_->resolve(target)) return {{"ok", false}, {"error", "unknown parameter: " + target}};
+        const auto mode = midi_mode_from(req.value("mode", std::string("absolute"))).value_or(MidiMode::absolute);
+        midi_map_.learn(target, mode, req.value("min", 0.0), req.value("max", 1.0));
+        return {{"ok", true}, {"learning", true}};
+    }
+    if (action == "cancel") {
+        midi_map_.cancel_learn();
+        return {{"ok", true}};
+    }
+    if (action == "inject") {  // for tests and virtual controllers: process a message as if it arrived
+        MidiMessage m{static_cast<std::uint8_t>(req.value("status", 0)), static_cast<std::uint8_t>(req.value("data1", 0)),
+                      static_cast<std::uint8_t>(req.value("data2", 0))};
+        const auto actions = midi_map_.handle(m, [this](const std::string& key) { return store_->get(key).value_or(nlohmann::json()); });
+        for (const auto& a : actions) control_->set(a.key, a.value, "midi");
+        if (!midi_map_.learning()) save();
+        return {{"ok", true}, {"applied", actions.size()}};
+    }
+    return {{"ok", false}, {"error", "unknown midi action: " + action}};
+}
+
+void Engine::load_state() {
+    if (opt_.state_file.empty()) return;
+    std::error_code ec;
+    std::filesystem::path file = opt_.state_file;
+    if (!std::filesystem::exists(file, ec)) {
+        if (opt_.defaults_file.empty() || !std::filesystem::exists(opt_.defaults_file, ec)) return;
+        file = opt_.defaults_file;  // first start: installer choices become the first saved state
+        dirty_.store(true);
+    }
+    std::ifstream in(file, std::ios::binary);
+    if (!in) return;
+    try {
+        const auto doc = nlohmann::json::parse(std::string(std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>()));
+        if (doc.value("format", 0) != 1 || !doc.contains("values") || !doc["values"].is_object()) return;
+        for (auto it = doc["values"].begin(); it != doc["values"].end(); ++it) store_->set(it.key(), it.value(), true);
+    } catch (const std::exception&) {
+        // A broken state file is ignored; the next save replaces it.
+    }
+}
+
+void Engine::save_state() {
+    if (opt_.state_file.empty() || !store_) return;
+    nlohmann::json values = nlohmann::json::object();
+    for (const auto& [k, v] : store_->values()) values[k] = v;
+    const nlohmann::json doc = {{"format", 1}, {"product", "SoundBar"}, {"values", values}};
+    std::error_code ec;
+    std::filesystem::create_directories(opt_.state_file.parent_path(), ec);
+    const auto tmp = opt_.state_file.parent_path() / (opt_.state_file.filename().string() + ".tmp");
+    {
+        std::ofstream out(tmp, std::ios::binary | std::ios::trunc);
+        if (!out) return;
+        out << doc.dump(1) << '\n';
+    }
+    std::filesystem::rename(tmp, opt_.state_file, ec);
+    if (!ec) dirty_.store(false);
+}
+
+void Engine::saver_loop() {
+    std::unique_lock<std::mutex> lk(saver_mutex_);
+    while (running_.load()) {
+        saver_cv_.wait_for(lk, std::chrono::seconds(2));
+        if (!running_.load()) break;
+        lk.unlock();
+        if (apps_) {
+            if (!catalog_fetched_ && opt_.fetch_catalog) {
+                catalog_fetched_ = true;
+                apps_->refresh();  // network: outside the engine lock
+            }
+            apps_->supervise();
+        }
+        {
+            std::lock_guard<std::recursive_mutex> lock(lock_);
+            if (midi_reopen_.exchange(false)) open_midi();
+            if (mqtt_restart_.exchange(false)) start_mqtt();
+            if (reopen_.exchange(false) && running_.load()) {
+                close_devices();
+                std::string err;
+                open_devices(err);
+            }
+            if (dirty_.load()) save_state();
+            mixer_.collect_garbage();
+            const int stop_after = as_int(store_->get("recorder.stop_after_s"), 0);
+            if (stop_after > 0 && recorder_.recording() && recorder_.seconds() >= stop_after) recorder_.stop();
+        }
+        lk.lock();
+    }
+}
+
+}  // namespace sb::engine

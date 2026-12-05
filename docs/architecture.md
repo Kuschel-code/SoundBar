@@ -1,7 +1,7 @@
 # SoundBar – Architecture
 
-Status: 2026-12-05 · target version 1.0.0-alpha.1 · phase 1 (architecture, data model, scaffold)
-Status: **draft for approval** – decisions are justified but can still change until phase 2 starts.
+Status: 2026-12-05 · version 1.0.0-alpha.1 · phases 1–7 implemented as an alpha (README.md lists what is open)
+Status: **approved and implemented**; deviations from this document are recorded in [deviations.md](deviations.md).
 
 Related documents:
 - [parameters.md](parameters.md) – all parameters with default/min/max (generated)
@@ -188,7 +188,9 @@ Evaluated against the requirements from 0c, 10 and 12:
 | License | ✔ free | ~ LGPL (dynamic linking) | ✘ AGPLv3 or paid | ✔ | ✔ |
 | Memory with the UI open | ✘ about 100–200 MB | ~ 60–100 MB | ✔ 30–50 MB | ~ | ✔ |
 
-**Decision:** WebView2 + TypeScript + Svelte 5 + Vite. Meters, EQ curves, spectrum and the cable view as canvas/WebGL outside framework rendering. Own controls, no UI component library. Fonts: IBM Plex Sans + IBM Plex Mono (OFL, bundled, no online dependency); for scripts Plex does not cover (e.g. Devanagari, Bengali, Tamil, Thai, Arabic), the matching Noto fonts are bundled with the language pack. Icons: Lucide (ISC).
+**Decision (revised 2026-12-05):** WebView2 + plain JavaScript ES modules, no framework and no build step (`ui/`). The original plan named Svelte 5 + Vite; without a dependency chain there is nothing to download or update, the attack surface is smaller, and WebView2 and every phone browser load the modules directly. The architecture is unchanged: the UI is a pure client of the control protocol. `tools/ui-dev/mock-engine.mjs` serves the UI with a simulated engine for development; `node --test ui/tests/*.test.mjs` checks the logic.
+
+Original evaluation: Meters, EQ curves, spectrum and the cable view as canvas/WebGL outside framework rendering. Own controls, no UI component library. Fonts: IBM Plex Sans + IBM Plex Mono (OFL, bundled, no online dependency); for scripts Plex does not cover (e.g. Devanagari, Bengali, Tamil, Thai, Arabic), the matching Noto fonts are bundled with the language pack. Icons: Lucide (ISC).
 
 **Reason:** The strongest argument is the phone remote on Wi-Fi: it is the same UI with a different layout, served by the engine's HTTP server. Second, JSON themes map directly to CSS variables. Third, the UI is a pure client of the documented control protocol (section 7) – it stays replaceable if WebView2 turns out to be the wrong choice.
 
@@ -235,7 +237,7 @@ The installer copies files, sets up the helper service and then calls `soundbar-
 ### E7 – Build and tools
 
 - CMake ≥ 3.24 for everything except the driver; the driver through MSBuild with the WDK (in CI as the NuGet package `Microsoft.Windows.WDK.x64`).
-- UI: Node 22 LTS, Vite, Svelte 5, TypeScript 5.
+- UI: plain ES modules and CSS (no build step); Node 22 only for the tests and the mock engine.
 - Generators: Python ≥ 3.11 (standard library only: `tomllib`).
 - CI/release: GitHub Actions (Windows and Linux runners), changelog with git-cliff from Conventional Commits.
 - Versioning: SemVer. App version from the git tag, the driver with its own version (`version.json`).
@@ -569,6 +571,7 @@ The App Manager is the one place where all features are managed. Full specificat
 
 ## 10. Interface (structure, not design)
 
+- **Console design** chosen in the installer and changeable in the settings (`ui.console_design`): A channel strips (default), B matrix, C focus/streamer – all three are built on the same components ([design/](design/)).
 - Views: **Console** (hardware on the left, virtual in the middle, buses on the right – freely reorderable), **Simple**, **Expert** (every parameter, generated from the data model), **Compact/Streamer**, **Matrix**, **Cable view** (connect nodes). Matrix and cable view show the same model.
 - Control rules for all controls: double-click = default, right-click = exact input, mouse wheel = step, Shift + mouse wheel = fine step, tooltip with range and unit, keyboard: arrows/Page/Home/End.
 - Undo/redo through gesture groups (one fader move = one step), A/B comparison per module.

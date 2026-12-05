@@ -6,7 +6,8 @@
 #            SHA256SUMS(.minisig) – format: tools/release/make_release.py, verification: core/include/sb/update.hpp
 # Secrets:   MINISIGN_SECRET_KEY (required; tools/release/new_signing_key.py)
 #            WINDOWS_CERT_PFX_BASE64 + WINDOWS_CERT_PASSWORD (optional, Authenticode; otherwise unsigned)
-# Driver:    attestation signing through the Partner Center comes with the driver (phase 3).
+# Driver:    driver/build.ps1 – a Microsoft-signed package from driver/signed/<version>/ if present
+#            (attestation signing, docs/driver.md), otherwise test-signed and unchecked in the installer.
 
 name: Release
 
@@ -56,6 +57,13 @@ jobs:
           cmake --build build --config Release --parallel
           cmake --install build --config Release --prefix dist/app
 
+      - name: Driver package (Microsoft-signed if present in driver/signed, else test-signed)
+        shell: pwsh
+        run: |
+          ./driver/build.ps1 -OutDir dist\app\driver
+          $kind = (Get-Content dist\app\driver\signed.txt).Split(' ')[0]
+          "driver_signed=$kind" >> $env:GITHUB_ENV
+
       - name: Authenticode signing
         shell: pwsh
         env:
@@ -78,10 +86,42 @@ jobs:
           Remove-Item $pfx
           if ($failed) { exit 1 }
 
+      - name: Installer (Inno Setup)
+        shell: pwsh
+        run: |
+          $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
+          if (-not (Test-Path $iscc)) {
+            choco install innosetup --no-progress -y
+            if ($LASTEXITCODE -ne 0) { exit 1 }
+          }
+          & $iscc /Qp "/DAppVersion=${{ steps.version.outputs.version }}" "/DDriverSigning=$env:driver_signed" "/DSourceDir=$PWD\dist\app" "/DOutputDir=$PWD\dist\setup" installer\soundbar.iss
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+
+      - name: Sign the installer (Authenticode)
+        shell: pwsh
+        env:
+          CERT: ${{ secrets.WINDOWS_CERT_PFX_BASE64 }}
+          CERT_PASSWORD: ${{ secrets.WINDOWS_CERT_PASSWORD }}
+        run: |
+          if (-not $env:CERT) { exit 0 }
+          $pfx = Join-Path $env:RUNNER_TEMP "sb.pfx"
+          [IO.File]::WriteAllBytes($pfx, [Convert]::FromBase64String($env:CERT))
+          $signtool = Get-ChildItem "C:\Program Files (x86)\Windows Kits\10\bin\*\x64\signtool.exe" | Sort-Object FullName -Descending | Select-Object -First 1
+          Get-ChildItem dist/setup -Filter *.exe | ForEach-Object {
+            & $signtool.FullName sign /fd SHA256 /td SHA256 /tr http://timestamp.digicert.com /f $pfx /p $env:CERT_PASSWORD $_.FullName
+          }
+          Remove-Item $pfx
+
       - uses: actions/upload-artifact@v4
         with:
           name: app
           path: dist/app
+          if-no-files-found: error
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: setup
+          path: dist/setup
           if-no-files-found: error
 
   publish:
@@ -106,6 +146,11 @@ jobs:
           name: app
           path: dist/app
 
+      - uses: actions/download-artifact@v4
+        with:
+          name: setup
+          path: dist/setup
+
       - name: Fetch the previous version for the delta
         run: |
           mkdir -p previous
@@ -121,6 +166,7 @@ jobs:
       - name: Build the release files
         run: |
           args=(--version "$VERSION" --app-dir dist/app --out dist/release --driver-version "$DRIVER")
+          for f in dist/setup/*.exe; do args+=(--extra "$f"); done
           if [[ -n "${PREVIOUS:-}" ]]; then args+=(--previous "$PREVIOUS"); fi
           python tools/release/make_release.py "${args[@]}"
 

@@ -26,8 +26,14 @@ Parameters with `assume = true` in `model/parameters.toml` belong to section B.
 | Soundboard | none (workaround: macro buttons load files into the player) | app `sb.soundboard`: pads on their own channel, cue, recording straight onto a pad, hotkey per pad | client request (2026-12-05) |
 | Built in despite being an extra | – | follow sample rate, compact view, device recognition, undo/redo, diagnostics | too closely tied to the engine or the controls for an app |
 | Product name | – | **SoundBar** (working title before: KlangWerk); app IDs `sb.*`, packages `.sbapp`, manifest `soundbar-app.json` | client decision (2026-12-05) |
+| UI technology | – | plain ES modules instead of Svelte/Vite (architecture.md E2) | no dependencies to download or update, smaller attack surface |
+| Console design | one fixed layout | three designs (channel strips, matrix, focus), chosen in the installer and switchable in the settings | client decision (2026-12-05) |
 | Language | – | English base; 30 more languages from the language pack app `sb.language-pack` (docs/i18n.md) | client decision (2026-12-05) |
 | Version number | – | the rewrite starts at 1.0.0-alpha.1 (driver 1.0.0.1) | new product name and repository, so no collision with older tags; releases without a manifest are ignored by the updater |
+| Virtual endpoints (alpha) | VAIO devices switched on and off at runtime | fixed set of 8 cables (16 endpoints) in `sbaudio.sys`; dynamic endpoints follow (architecture.md E3) | a fixed table is far simpler to verify; the engine opens the VAIO sides through WASAPI like any device |
+| Cable sample rate | internal rate setting | each side runs at the rate Windows chose for it; different rates on the two sides change the pitch | the alpha has no resampler in the kernel; set both sides to the same rate (default 48 kHz) |
+| Helper | Windows service (architecture.md 3.3) | command-line `soundbar-helper.exe` run by the elevated installer | enough for install/remove; the service comes with in-app driver updates |
+| MQTT | – | QoS 0, no TLS (local broker) | a local broker in the same network; TLS needs a TLS library in the engine (E8) |
 
 ## B. Assumptions (behavior of the original is not publicly documented)
 
@@ -38,7 +44,7 @@ Parameters with `assume = true` in `model/parameters.toml` belong to section B.
 | M.C button | available on all channels; as far as we know the original shows it on virtual channels (the brief names hardware channels) | looking at the original |
 | Bus modes Left Only / Right Only | remote names `Mode.LeftOnly` / `Mode.RightOnly` assumed | check original 3.x |
 | Bus mode coefficients | Mix Down A/B as in the brief, the others per common downmix practice; editable in expert mode | measuring the original |
-| Compressor/gate details (ratio, threshold, attack, release, knee, hold) | start values set, the simple knob drives a macro | reading the original defaults |
+| Compressor/gate details (ratio, threshold, attack, release, knee, hold) | start values set; the single knob drives a macro: compressor ratio 1 + 0.5 × knob, threshold −10 − 2 × knob dB, 6 dB knee, auto makeup; gate threshold −60 + 5 × knob dB | reading the original defaults |
 | EQ cells | start frequencies 80/250/800/2500/6000/12000 Hz, Q 1.41 (shelves 1.0); Voicemeeter type codes unknown | a Voicemeeter XML sample file |
 | Limiter type | default "yellow" | original |
 | Bit depth of the default formats (VAIO, cables, Hi-Fi, recorder) | 24 bit | original |

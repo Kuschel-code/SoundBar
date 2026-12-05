@@ -11,6 +11,8 @@
 #include <string_view>
 #include <vector>
 
+#include <nlohmann/json.hpp>
+
 namespace sb {
 
 // CLDR plural rule families for integer counts (same names as i18n/languages.toml).
@@ -57,6 +59,10 @@ public:
     std::string text(std::string_view key, const std::map<std::string, std::string>& args) const;
     // Plural text; {n} is filled with n. Uses the plural rule of the language that provides the text.
     std::string plural(std::string_view key, std::uint64_t n, std::map<std::string, std::string> args = {}) const;
+
+    // All strings of the base catalog resolved along the fallback chain (text or plural forms), for the UI.
+    nlohmann::json export_strings() const;
+    static const char* plural_rule_name(PluralRule rule);
 
 private:
     struct Entry {

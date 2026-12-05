@@ -64,6 +64,7 @@ tooltips           = { type = "bool", def = true, feat = "ui.tooltips", name = "
 [ui]
 _name = "Interface"
 view          = { type = "enum", values = { console = "Console", simple = "Simple", expert = "Expert", compact = "Compact", matrix = "Matrix", cables = "Patch view" }, def = "console", name = "View" }
+console_design = { type = "enum", values = { strips = "A – channel strips", matrix = "B – matrix", focus = "C – focus" }, def = "strips", name = "Console design", note = "Chosen in the installer; can be changed any time in the settings" }
 theme         = { type = "enum", values = { dark = "Dark", light = "Light", contrast = "High contrast", custom = "Custom theme" }, def = "dark", name = "Theme" }
 theme_file    = { type = "path", def = "", name = "Custom theme (JSON)" }
 accent        = { type = "color", def = "#7FA7E8", name = "Accent color", note = "Value depends on the approved design" }
@@ -787,6 +788,7 @@ host         = { type = "string", def = "", name = "Broker" }
 port         = { type = "int", def = 1883, range = [1, 65535], step = 1, name = "Port" }
 tls          = { type = "bool", def = false, name = "TLS" }
 user         = { type = "string", def = "", name = "User" }
+password     = { type = "string", def = "", name = "Password", note = "stored in the state file of this Windows user" }
 topic        = { type = "string", def = "soundbar", name = "Topic prefix" }
 ha_discovery = { type = "bool", def = true, name = "Home Assistant discovery" }
 

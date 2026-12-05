@@ -4,3 +4,4 @@
 *.wav binary
 *.sbapp binary
 *.zip binary
+*.inf -text
