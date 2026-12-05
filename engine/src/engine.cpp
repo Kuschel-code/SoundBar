@@ -57,6 +57,10 @@ void InputPort::prepare(int device_rate, int engine_rate, int channels, int max_
 void InputPort::push(const float* data, int frames) { ring_.write(data, static_cast<std::size_t>(frames)); }
 
 void InputPort::pull(float* out, int frames, int out_channels) {
+    if (!ready()) {
+        std::fill(out, out + static_cast<std::ptrdiff_t>(frames) * out_channels, 0.0f);
+        return;
+    }
     const double ratio = nominal_ * drift_.update(static_cast<double>(ring_.fill()));
     const std::size_t cap = in_.size() / static_cast<std::size_t>(channels_);
     const std::size_t need = std::min(rs_.input_needed(static_cast<std::size_t>(frames), ratio), cap);
@@ -278,6 +282,7 @@ bool Engine::open_devices(std::string& error) {
         outputs_.push_back(std::move(out));
     }
 
+    open_vban();
     devices_ready_.store(true);
     if (!master_->start([this](float* data, int frames, int channels) { mix_cycle(data, frames, channels); }, err)) {
         error = "master device: " + err;
@@ -287,9 +292,82 @@ bool Engine::open_devices(std::string& error) {
     return true;
 }
 
+void Engine::open_vban() {
+    const auto flag = [&](const std::string& k) { const auto v = store_->get(k); return v && v->is_boolean() && v->get<bool>(); };
+    if (!flag("vban.enable")) return;
+    auto stream_name = [](std::string n, int i) {
+        const auto p = n.find("{n}");
+        if (p != std::string::npos) n.replace(p, 3, std::to_string(i + 1));
+        return n;
+    };
+    std::vector<VbanOutConfig> outs;
+    for (const auto& key : store_->expand("vban.out[*].on")) {
+        if (!flag(key)) continue;
+        const std::string base = key.substr(0, key.size() - 2);  // "vban.out[i]."
+        const int i = std::atoi(base.substr(9).c_str());
+        VbanOutConfig c;
+        c.name = stream_name(as_str(store_->get(base + "name")), i);
+        c.host = as_str(store_->get(base + "ip"));
+        c.port = as_int(store_->get(base + "port"), 6980);
+        c.sample_rate = as_int(store_->get(base + "sr"), engine_rate_);
+        c.channels = as_int(store_->get(base + "channels"), 2);
+        c.format = sample_format_from(as_str(store_->get(base + "bits")));
+        c.bus = as_int(store_->get(base + "route"), i);
+        if (c.bus < mixer_.buses() && !c.host.empty()) outs.push_back(c);
+    }
+    std::vector<VbanInConfig> ins;
+    for (const auto& key : store_->expand("vban.in[*].on")) {
+        if (!flag(key)) continue;
+        const std::string base = key.substr(0, key.size() - 2);
+        const int i = std::atoi(base.substr(8).c_str());
+        VbanInConfig c;
+        c.name = stream_name(as_str(store_->get(base + "name")), i);
+        c.ip = as_str(store_->get(base + "ip"));
+        c.port = as_int(store_->get(base + "port"), 6980);
+        c.strip = as_int(store_->get(base + "route"), i);
+        if (c.strip >= mixer_.strips()) continue;
+        c.channels = mixer_.layout().strip_channels[static_cast<std::size_t>(c.strip)];
+        ins.push_back(c);
+    }
+    VbanTextConfig tc;
+    tc.on = flag("vban.text.on");
+    tc.stream = as_str(store_->get("vban.text.stream"));
+    std::string ips = as_str(store_->get("vban.text.allow_ips"));
+    for (std::size_t p = 0; p <= ips.size();) {
+        const std::size_t q = ips.find_first_of(", ;", p);
+        const std::string ip = ips.substr(p, q == std::string::npos ? std::string::npos : q - p);
+        if (!ip.empty()) tc.allowed_ips.push_back(ip);
+        if (q == std::string::npos) break;
+        p = q + 1;
+    }
+    std::string err;
+    vban_.start(engine_rate_, max_block_, outs, ins, tc,
+                [this](const std::string& text, const std::string& from) {
+                    // try_lock: the engine may be stopping VBAN while holding its lock (join would deadlock).
+                    for (int i = 0; i < 20; ++i) {
+                        std::unique_lock<std::recursive_mutex> lock(lock_, std::try_to_lock);
+                        if (lock.owns_lock()) {
+                            if (control_) control_->run_script(text, "vban:" + from);
+                            return;
+                        }
+                        if (!vban_.running()) return;
+                        std::this_thread::sleep_for(std::chrono::milliseconds(5));
+                    }
+                },
+                err);
+    for (std::size_t i = 0; i < vban_.in_count(); ++i) {
+        const auto s = static_cast<std::size_t>(vban_.in_strip(i));
+        if (s < strip_port_.size() && strip_port_[s] == nullptr) {
+            strip_port_[s] = vban_.in_port(i);
+            strip_ptr_[s] = strip_buf_[s].data();
+        }
+    }
+}
+
 void Engine::close_devices() {
     devices_ready_.store(false);
     if (master_) master_->stop();
+    vban_.stop();
     for (auto& in : inputs_)
         if (in.dev) in.dev->stop();
     for (auto& out : outputs_)
@@ -316,6 +394,8 @@ void Engine::mix_cycle(float* master_out, int frames, int channels) {
         map_channels(bus_buf_[0].data(), layout.bus_channels[0], master_out + static_cast<std::ptrdiff_t>(done) * channels, channels, n);
         for (std::size_t b = 1; b < bus_port_.size(); ++b)
             if (bus_port_[b] != nullptr) bus_port_[b]->push(bus_buf_[b].data(), n, layout.bus_channels[b]);
+        if (vban_.running())
+            for (std::size_t b = 0; b < bus_buf_.size(); ++b) vban_.push_bus(static_cast<int>(b), bus_buf_[b].data(), n, layout.bus_channels[b]);
         const auto rb = static_cast<std::size_t>(rec_bus_.load(std::memory_order_relaxed));
         if (rb < bus_buf_.size()) recorder_.push(bus_buf_[rb].data(), n, layout.bus_channels[rb]);
         done += n;
@@ -330,6 +410,7 @@ void Engine::on_param_change(const std::string& key, const nlohmann::json& value
         const std::string restart = r->param->spec.value("restart", std::string());
         if (restart == "device" || restart == "engine") reopen_.store(true);
     }
+    if (key.rfind("vban.", 0) == 0) reopen_.store(true);
     saver_cv_.notify_all();
 }
 
@@ -485,7 +566,8 @@ nlohmann::json Engine::status() {
                   {"buffer", master_->buffer_frames()}, {"channels", master_->channels()}};
     return {{"ok", true}, {"running", running_.load()}, {"api", api_ ? api_->name() : ""}, {"sample_rate", engine_rate_},
             {"strips", mixer_.strips()}, {"buses", mixer_.buses()}, {"cycles", cycles_.load()}, {"master", master},
-            {"inputs", ins}, {"outputs", outs}};
+            {"inputs", ins}, {"outputs", outs},
+            {"vban", {{"running", vban_.running()}, {"packets_in", vban_.packets_in()}, {"packets_out", vban_.packets_out()}}}};
 }
 
 std::string system_language() {

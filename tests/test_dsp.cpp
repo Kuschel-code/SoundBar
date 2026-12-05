@@ -196,3 +196,37 @@ TEST_CASE("Mixer applies strip and bus DSP") {
     CHECK(m.bus_dsp(0)->limit.load() == -12.0f);
     CHECK(m.strip_dsp(5) == nullptr);
 }
+
+#include "sb/vban.hpp"
+
+TEST_CASE("VBAN packets round-trip") {
+    CHECK(sb::vban::rate_index(48000) == 3);
+    CHECK(sb::vban::rate_index(44100) == 16);
+    CHECK(sb::vban::rate_index(47000) == -1);
+    CHECK(sb::vban::max_frames_per_packet(2, sb::SampleFormat::pcm16) == 256);
+    CHECK(sb::vban::max_frames_per_packet(8, sb::SampleFormat::pcm24) == 59);
+    std::vector<float> x = {0.5f, -0.25f, 0.125f, -1.0f};
+    for (auto fmt : {sb::SampleFormat::pcm16, sb::SampleFormat::pcm24, sb::SampleFormat::float32}) {
+        const std::string p = sb::vban::audio_packet("Stream1", 44100, 2, fmt, 77, x.data(), 2);
+        std::vector<float> out;
+        const auto h = sb::vban::parse(p.data(), p.size(), &out, nullptr);
+        REQUIRE(h.has_value());
+        CHECK(h->stream == "Stream1");
+        CHECK(h->sample_rate == 44100);
+        CHECK(h->channels == 2);
+        CHECK(h->samples == 2);
+        CHECK(h->frame == 77);
+        REQUIRE(out.size() == 4);
+        for (std::size_t i = 0; i < 4; ++i) CHECK(out[i] == doctest::Approx(x[i]).epsilon(1e-3));
+    }
+    std::string text;
+    const std::string tp = sb::vban::text_packet("Command1", 1, "Strip(0).Mute = 1");
+    const auto th = sb::vban::parse(tp.data(), tp.size(), nullptr, &text);
+    REQUIRE(th.has_value());
+    CHECK(th->protocol == sb::vban::Protocol::text);
+    CHECK(text == "Strip(0).Mute = 1");
+    CHECK_FALSE(sb::vban::parse("NOPE", 4, nullptr, nullptr).has_value());
+    std::string bad = sb::vban::audio_packet("S", 48000, 2, sb::SampleFormat::pcm16, 0, x.data(), 2);
+    bad.pop_back();  // payload size no longer matches
+    CHECK_FALSE(sb::vban::parse(bad.data(), bad.size(), nullptr, nullptr).has_value());
+}

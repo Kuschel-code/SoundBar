@@ -220,6 +220,22 @@ TEST_CASE("Engine with null devices: control server end to end") {
             CHECK(resp.find("200 OK") != std::string::npos);
             CHECK(resp.find("<title>SoundBar</title>") != std::string::npos);
         }
+        // VBAN loopback: A1 → stream "Loop" → 127.0.0.1 → strip 1 (which has no device).
+        c.request({{"op", "set"}, {"path", "strip[0].mute"}, {"value", false}});
+        r = c.request({{"op", "script"}, {"text",
+            "vban.out[0].ip = \"127.0.0.1\"; vban.out[0].port = 46981; vban.out[0].name = \"Loop\"; vban.out[0].route = 0; vban.out[0].on = 1;"
+            "vban.in[0].port = 46981; vban.in[0].name = \"Loop\"; vban.in[0].route = 1; vban.in[0].on = 1; Strip(1).A1 = 0; vban.enable = 1"}});
+        CHECK(r["applied"] == 11);
+        for (int i = 0; i < 60 && !engine.status()["vban"]["running"].get<bool>(); ++i) std::this_thread::sleep_for(std::chrono::milliseconds(50));
+        std::this_thread::sleep_for(std::chrono::milliseconds(800));
+        c.request({{"op", "meters"}});
+        std::this_thread::sleep_for(std::chrono::milliseconds(300));
+        r = c.request({{"op", "meters"}});
+        CHECK(r["strips"][1][0].get<double>() > -30.0);  // the tone arrives over the network
+        const auto st = c.request({{"op", "status"}});
+        CHECK(st["vban"]["packets_in"].get<std::uint64_t>() > 10);
+        c.request({{"op", "set"}, {"path", "vban.enable"}, {"value", false}});
+
         // Recorder: the test tone on A1 (strip 0 is muted above, so unmute first).
         c.request({{"op", "set"}, {"path", "strip[0].mute"}, {"value", false}});
         c.request({{"op", "set"}, {"path", "recorder.folder"}, {"value", sb::path_to_utf8(state / "rec")}});

@@ -18,6 +18,8 @@
 #include "sb/i18n.hpp"
 #include "sb/engine/app_manager.hpp"
 #include "sb/engine/audio_device.hpp"
+#include "sb/engine/ports.hpp"
+#include "sb/engine/vban_io.hpp"
 #include "sb/mixer.hpp"
 #include "sb/model.hpp"
 #include "sb/param_store.hpp"
@@ -44,43 +46,6 @@ struct EngineOptions {
     std::filesystem::path bundled_apps;            // packages shipped with the installer
     std::string release_pubkey;                    // minisign key for the app catalog
     bool fetch_catalog = true;                     // download the catalog at start
-};
-
-// Audio from an input device (device thread) to the mix thread, resampled to the engine rate.
-class InputPort {
-public:
-    void prepare(int device_rate, int engine_rate, int channels, int max_frames);
-    void push(const float* data, int frames);               // device thread
-    void pull(float* out, int frames, int out_channels);     // mix thread; maps channels, pads silence
-    std::uint64_t underruns() const { return underruns_.load(); }
-    double drift_ppm() const { return (drift_.factor() - 1.0) * 1e6; }
-
-private:
-    AudioRing ring_;
-    Resampler rs_;
-    DriftController drift_;
-    std::vector<float> in_, out_;
-    double nominal_ = 1.0;
-    int channels_ = 2;
-    std::atomic<std::uint64_t> underruns_{0};
-};
-
-// Audio from the mix thread to an output device (device thread), resampled to the device rate.
-class OutputPort {
-public:
-    void prepare(int engine_rate, int device_rate, int channels, int max_frames);
-    void push(const float* data, int frames, int src_channels);  // mix thread; maps channels
-    void pull(float* out, int frames);                            // device thread
-    std::uint64_t underruns() const { return underruns_.load(); }
-
-private:
-    AudioRing ring_;
-    Resampler rs_;
-    DriftController drift_;
-    std::vector<float> in_, map_;
-    double nominal_ = 1.0;
-    int channels_ = 2;
-    std::atomic<std::uint64_t> underruns_{0};
 };
 
 class Engine {
@@ -141,6 +106,8 @@ private:
     std::unique_ptr<AudioApi> api_;
     std::unique_ptr<AppManager> apps_;
     Recorder recorder_;
+    VbanIo vban_;
+    void open_vban();
     std::atomic<int> rec_bus_{0};
     bool catalog_fetched_ = false;
 

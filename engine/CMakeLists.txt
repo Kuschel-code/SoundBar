@@ -2,6 +2,7 @@
 add_library(sb_engine STATIC
   src/engine.cpp
   src/app_manager.cpp
+  src/vban_io.cpp
   src/server.cpp
   src/null_device.cpp
   src/wasapi_device.cpp)
