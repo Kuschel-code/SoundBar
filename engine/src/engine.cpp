@@ -184,6 +184,23 @@ bool Engine::start(std::string& error) {
     }
     open_midi();
     start_mqtt();
+    load_macros();
+    {
+        const auto vk = store_->get("volkeys.on");
+        hotkeys_.set_volume_keys(vk && vk->is_boolean() && vk->get<bool>());
+    }
+    hotkeys_.start(
+        [this](int index, bool down) {
+            for (int i = 0; i < 50; ++i) {
+                std::unique_lock<std::recursive_mutex> lock(lock_, std::try_to_lock);
+                if (lock.owns_lock()) {
+                    if (control_) macro_trigger(index, down);
+                    return;
+                }
+                std::this_thread::sleep_for(std::chrono::milliseconds(5));
+            }
+        },
+        [this](int key) { on_volume_key(key); });
     running_.store(true);
     saver_ = std::thread([this] { saver_loop(); });
     return true;
@@ -197,6 +214,7 @@ void Engine::stop() {
     }
     saver_cv_.notify_all();
     if (saver_.joinable()) saver_.join();
+    hotkeys_.stop();
     midi_io_.close();
     if (mqtt_) mqtt_->stop();
     recorder_.stop();
@@ -464,6 +482,7 @@ void Engine::on_param_change(const std::string& key, const nlohmann::json& value
     }
     if (key.rfind("vban.", 0) == 0) reopen_.store(true);
     if (key == "midi.in_device" || key == "midi.out_device") midi_reopen_.store(true);
+    if (key == "volkeys.on") hotkeys_.set_volume_keys(value.is_boolean() && value.get<bool>());
     if (key.rfind("remote.mqtt.", 0) == 0) mqtt_restart_.store(true);
     else if (mqtt_) mqtt_->publish_state(key, value);
     // Controller feedback (LEDs, motor faders).
@@ -511,6 +530,8 @@ bool Engine::extra_op(const nlohmann::json& req, nlohmann::json& reply, ControlC
     else if (op == "recorder") r = recorder(req.value("action", std::string("status")));
     else if (op == "midi") r = midi(req);
     else if (op == "schema") r = schema(req.value("paths", nlohmann::json::array()));
+    else if (op == "profiles") r = profiles(req);
+    else if (op == "macro") r = macro(req);
     else if (op.rfind("app", 0) == 0) {
         if (!apps_) {
             r = {{"ok", false}, {"error", "the App Manager is not enabled"}, {"apps", nlohmann::json::array()}};
@@ -675,6 +696,30 @@ nlohmann::json Engine::strings(const std::string& language) {
                 {"strings", t.export_strings()}, {"problems", problems}};
     } catch (const std::exception& e) {
         return {{"ok", false}, {"error", e.what()}, {"language", "en"}, {"strings", nlohmann::json::object()}, {"languages", langs}};
+    }
+}
+
+void Engine::on_volume_key(int key) {
+    // Hook dispatcher thread: same try-lock pattern as MIDI.
+    for (int i = 0; i < 50; ++i) {
+        std::unique_lock<std::recursive_mutex> lock(lock_, std::try_to_lock);
+        if (!lock.owns_lock()) {
+            std::this_thread::sleep_for(std::chrono::milliseconds(5));
+            continue;
+        }
+        if (!control_) return;
+        const std::string bus = "bus[" + std::to_string(as_int(store_->get("volkeys.bus"), 0)) + "].";
+        if (key == 0) {
+            const auto m = store_->get(bus + "mute");
+            control_->set(bus + "mute", !(m && m->is_boolean() && m->get<bool>()), "volume-keys");
+        } else {
+            const auto st = store_->get("volkeys.step");
+            const double step = st && st->is_number() ? st->get<double>() : 2.0;
+            const auto g = store_->get(bus + "gain");
+            const double gain = g && g->is_number() ? g->get<double>() : 0.0;
+            control_->set(bus + "gain", gain + key * step, "volume-keys");
+        }
+        return;
     }
 }
 

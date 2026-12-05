@@ -18,6 +18,7 @@
 #include "sb/i18n.hpp"
 #include "sb/engine/app_manager.hpp"
 #include "sb/engine/audio_device.hpp"
+#include "sb/engine/hotkeys.hpp"
 #include "sb/engine/midi_io.hpp"
 #include "sb/engine/mqtt_client.hpp"
 #include "sb/engine/ports.hpp"
@@ -78,6 +79,8 @@ public:
     nlohmann::json recorder(const std::string& action);
     nlohmann::json schema(const nlohmann::json& paths) const;
     nlohmann::json midi(const nlohmann::json& req);
+    nlohmann::json profiles(const nlohmann::json& req);
+    nlohmann::json macro(const nlohmann::json& req);
     std::uint64_t cycles() const { return cycles_.load(); }
 
 private:
@@ -112,7 +115,14 @@ private:
     Recorder recorder_;
     VbanIo vban_;
     void open_vban();
-    std::atomic<int> driver_endpoints_{0};  // endpoints of sbaudio.sys seen at the last device open
+    std::atomic<int> driver_endpoints_{0};
+    std::filesystem::path profile_dir() const;
+    std::filesystem::path macro_file() const;
+    void load_macros();
+    nlohmann::json macro_trigger(int index, bool press);
+    void on_volume_key(int key);
+    nlohmann::json macros_ = nlohmann::json::array();
+    Hotkeys hotkeys_;  // endpoints of sbaudio.sys seen at the last device open
     std::unique_ptr<MqttClient> mqtt_;
     std::atomic<bool> mqtt_restart_{false};
     void start_mqtt();

@@ -1,0 +1,125 @@
+// Profiles, macro buttons and hotkey parsing in the engine (null devices, no server).
+#include <doctest/doctest.h>
+
+#include <filesystem>
+
+#include "sb/engine/engine.hpp"
+#include "sb/engine/hotkeys.hpp"
+
+namespace fs = std::filesystem;
+
+TEST_CASE("Hotkey parsing") {
+    using sb::engine::Hotkeys;
+    const auto a = Hotkeys::parse("Ctrl+Alt+F1");
+    REQUIRE(a);
+    CHECK(a->mods == 3u);
+    CHECK(a->vk == 0x70u);
+    const auto b = Hotkeys::parse("shift + num5");
+    REQUIRE(b);
+    CHECK(b->mods == 4u);
+    CHECK(b->vk == 0x65u);
+    CHECK(Hotkeys::parse("Win+M")->vk == static_cast<unsigned>('M'));
+    CHECK(Hotkeys::parse("MediaPlay")->mods == 0u);
+    CHECK_FALSE(Hotkeys::parse("Hyper+F1"));
+    CHECK_FALSE(Hotkeys::parse("Ctrl+"));
+    CHECK_FALSE(Hotkeys::parse("Ctrl+Banana"));
+}
+
+TEST_CASE("Hotkeys: push and toggle events, volume keys") {
+    sb::engine::Hotkeys hk;
+    std::vector<std::pair<int, bool>> got;
+    std::vector<int> vol;
+    std::mutex m;
+    hk.start(
+        [&](int i, bool down) {
+            std::lock_guard<std::mutex> lk(m);
+            got.emplace_back(i, down);
+        },
+        [&](int k) {
+            std::lock_guard<std::mutex> lk(m);
+            vol.push_back(k);
+        });
+    hk.set({"Ctrl+F1", "", "F2"});
+    CHECK_FALSE(hk.on_key(0x70, true, 0));   // F1 without Ctrl: nothing
+    CHECK_FALSE(hk.on_key(0x70, true, 1));   // Ctrl+F1 down
+    CHECK_FALSE(hk.on_key(0x70, true, 1));   // auto-repeat: ignored
+    CHECK_FALSE(hk.on_key(0x70, false, 1));  // up
+    CHECK_FALSE(hk.on_key(0xAF, true, 0));   // volume keys off: not swallowed
+    hk.set_volume_keys(true);
+    CHECK(hk.on_key(0xAF, true, 0));
+    CHECK(hk.on_key(0xAD, true, 0));
+    for (int i = 0; i < 100; ++i) {
+        {
+            std::lock_guard<std::mutex> lk(m);
+            if (got.size() >= 2 && vol.size() >= 2) break;
+        }
+        std::this_thread::sleep_for(std::chrono::milliseconds(10));
+    }
+    hk.stop();
+    REQUIRE(got.size() == 2);
+    CHECK(got[0] == std::make_pair(0, true));
+    CHECK(got[1] == std::make_pair(0, false));
+    REQUIRE(vol.size() == 2);
+    CHECK(vol[0] == 1);
+    CHECK(vol[1] == 0);
+}
+
+TEST_CASE("Engine: profiles and macro buttons") {
+    const fs::path model_dir = SB_MODEL_DIR;
+    if (!fs::exists(model_dir / "params.json")) return;
+    const fs::path state = fs::temp_directory_path() / "sb-profile-test";
+    fs::remove_all(state);
+    fs::create_directories(state);
+    sb::engine::EngineOptions eo;
+    eo.model_dir = model_dir;
+    eo.state_file = state / "state.json";
+    eo.api = "null";
+    eo.strips = 2;
+    eo.buses = 2;
+    sb::engine::Engine engine(eo);
+    std::string err;
+    REQUIRE_MESSAGE(engine.start(err), err);
+    sb::ControlClient c;
+    c.name = "test";
+    auto req = [&](const nlohmann::json& j) { return engine.handle(j, c); };
+
+    req({{"op", "set"}, {"path", "strip[0].gain"}, {"value", -6.0}});
+    req({{"op", "set"}, {"path", "strip[1].mute"}, {"value", true}});
+    req({{"op", "set"}, {"path", "ui.theme"}, {"value", "light"}});
+    auto r = req({{"op", "profiles"}, {"action", "save"}, {"name", "Talk/../x"}});
+    REQUIRE(r["ok"] == true);
+    CHECK(r["name"] == "Talk..x");
+    r = req({{"op", "profiles"}, {"action", "list"}});
+    REQUIRE(r["profiles"].size() == 1);
+
+    req({{"op", "set"}, {"path", "strip[0].gain"}, {"value", 3.0}});
+    req({{"op", "set"}, {"path", "strip[1].mute"}, {"value", false}});
+    req({{"op", "set"}, {"path", "bus[0].gain"}, {"value", -10.0}});  // not in the profile → default
+    req({{"op", "set"}, {"path", "ui.theme"}, {"value", "dark"}});    // interface: untouched
+    r = req({{"op", "profiles"}, {"action", "load"}, {"name", "Talk..x"}});
+    REQUIRE(r["ok"] == true);
+    auto get = [&](const std::string& k) { return req({{"op", "get"}, {"paths", {k}}})["values"][k]; };
+    CHECK(get("strip[0].gain").get<double>() == doctest::Approx(-6.0));
+    CHECK(get("strip[1].mute") == true);
+    CHECK(get("bus[0].gain").get<double>() == doctest::Approx(0.0));
+    CHECK(get("ui.theme") == "dark");
+    CHECK(req({{"op", "profiles"}, {"action", "load"}, {"name", "nope"}})["ok"] == false);
+    CHECK(req({{"op", "profiles"}, {"action", "delete"}, {"name", "Talk..x"}})["ok"] == true);
+
+    // Macro buttons: push runs "on" on press and "off" on release; toggle alternates.
+    r = req({{"op", "macro"}, {"action", "set"}, {"buttons", {
+        {{"label", "Talk"}, {"mode", "push"}, {"hotkey", "Ctrl+F1"}, {"on", "Strip(0).Mute = 0"}, {"off", "Strip(0).Mute = 1"}},
+        {{"label", "Music"}, {"mode", "toggle"}, {"on", "Bus(1).Gain = -20"}, {"off", "Bus(1).Gain = 0"}}}}});
+    REQUIRE(r["ok"] == true);
+    req({{"op", "macro"}, {"action", "press"}, {"index", 0}});
+    CHECK(get("strip[0].mute") == false);
+    req({{"op", "macro"}, {"action", "release"}, {"index", 0}});
+    CHECK(get("strip[0].mute") == true);
+    req({{"op", "macro"}, {"action", "press"}, {"index", 1}});
+    CHECK(get("bus[1].gain").get<double>() == doctest::Approx(-20.0));
+    req({{"op", "macro"}, {"action", "press"}, {"index", 1}});
+    CHECK(get("bus[1].gain").get<double>() == doctest::Approx(0.0));
+    CHECK(req({{"op", "macro"}, {"action", "set"}, {"buttons", {{{"hotkey", "Bogus+1"}}}}})["ok"] == false);
+    CHECK(fs::exists(state / "macros.json"));
+    engine.stop();
+}
