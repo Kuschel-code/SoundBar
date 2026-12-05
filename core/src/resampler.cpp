@@ -65,6 +65,14 @@ std::size_t Resampler::process(const float* in, std::size_t in_frames, float* ou
     return produced;
 }
 
+std::size_t Resampler::input_needed(std::size_t out_frames, double ratio) const {
+    if (out_frames == 0) return 0;
+    if (ratio <= 0) ratio = 1.0;
+    const double last = pos_ + static_cast<double>(out_frames - 1) * ratio;
+    const auto need = static_cast<std::size_t>(std::floor(last)) + 3;
+    return need > have_ ? need - have_ : 0;
+}
+
 void DriftController::configure(double target_fill, double max_ppm, double kp, double ki) {
     target_ = target_fill > 0 ? target_fill : 1;
     max_ = max_ppm * 1e-6;

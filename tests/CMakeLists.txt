@@ -14,8 +14,9 @@ add_executable(sb_tests
   test_catalog.cpp
   test_apphost.cpp
   test_i18n.cpp
-  test_engine_core.cpp)
-target_link_libraries(sb_tests PRIVATE sb_core sb_doctest sb_miniz)
+  test_engine_core.cpp
+  test_engine.cpp)
+target_link_libraries(sb_tests PRIVATE sb_core sb_engine sb_doctest sb_miniz)
 target_compile_definitions(sb_tests PRIVATE
   SB_TEST_DATA_DIR="${CMAKE_CURRENT_SOURCE_DIR}/data"
   SB_MODEL_DIR="${SB_MODEL_DIR}"

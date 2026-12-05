@@ -24,6 +24,9 @@
 
 namespace fs = std::filesystem;
 
+int engine_command(const std::string& cmd, const std::vector<std::string>& pos, const std::optional<std::string>& port,
+                   const std::optional<std::string>& token, const std::optional<std::string>& state_dir);
+
 namespace {
 
 const char* const usage = R"(sbtool – SoundBar tool
@@ -38,6 +41,12 @@ const char* const usage = R"(sbtool – SoundBar tool
   sbtool satisfies VERSION RANGE
   sbtool catalog catalog.json [--sig FILE] [--pubkey FILE] [--host VERSION] [--beta]
   sbtool plan-update NEW.json [--installed OLD.json] [--updater VERSION]
+
+Running engine (connection from <state dir>/control.json, or --port/--token/--state-dir):
+  sbtool status | meters | devices
+  sbtool script "Strip(0).Gain = -6; Bus(0).Mute = 0"
+  sbtool send '{"op":"get","paths":["strip[*].gain"]}'
+  sbtool watch [PATTERN …]                         print change events
 
 Data model: --model, else $SOUNDBAR_MODEL_DIR, else the folder generated at build time, else ../model next to sbtool.
 )";
@@ -232,6 +241,8 @@ int run(int argc, char** argv) {
     }
     if (cmd == "catalog") return cmd_catalog(a);
     if (cmd == "plan-update") return cmd_plan_update(a);
+    if (cmd == "status" || cmd == "meters" || cmd == "devices" || cmd == "script" || cmd == "send" || cmd == "watch")
+        return engine_command(cmd, a.pos, a.get("--port"), a.get("--token"), a.get("--state-dir"));
     std::cerr << "unknown command: " << cmd << "\n\n" << usage;
     return 2;
 }

@@ -268,6 +268,8 @@ nlohmann::json Control::handle(const nlohmann::json& req, ControlClient& client)
             if (!err.empty()) reply["error"] = err;
             return reply;
         }
+        for (const auto& h : ops_)
+            if (h(req, reply, client)) return reply;
         reply["error"] = op.empty() ? "op is missing" : "unknown op: " + op;
     } catch (const nlohmann::json::exception& e) {
         reply["ok"] = false;

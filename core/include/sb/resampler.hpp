@@ -22,6 +22,8 @@ public:
 
     // Input frames held back internally (part of the latency).
     std::size_t buffered() const { return have_; }
+    // Input frames still needed so that the next process() call can produce `out_frames` frames.
+    std::size_t input_needed(std::size_t out_frames, double ratio) const;
 
 private:
     int channels_ = 1;

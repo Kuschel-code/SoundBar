@@ -19,7 +19,8 @@ add_library(sb_core STATIC
   src/mixer.cpp
   src/param_store.cpp
   src/control.cpp
-  src/mixer_binding.cpp)
+  src/mixer_binding.cpp
+  src/websocket.cpp)
 
 if(WIN32)
   target_sources(sb_core PRIVATE src/platform_win.cpp)

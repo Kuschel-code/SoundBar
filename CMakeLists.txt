@@ -65,6 +65,7 @@ endif()
 
 add_subdirectory(sdk)
 add_subdirectory(core)
+add_subdirectory(engine)
 if(SB_BUILD_TOOLS)
   add_subdirectory(tools/sbtool)
 endif()

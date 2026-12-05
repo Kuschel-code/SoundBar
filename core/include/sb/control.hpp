@@ -47,11 +47,14 @@ public:
     using ChangeListener = std::function<void(const std::string& key, const nlohmann::json& value, const std::string& source)>;
     // Commands ("restart", "save", "load" …) are handled by the engine; returns an error text or "".
     using CommandHandler = std::function<std::string(const std::string& command, const nlohmann::json& args)>;
+    // Extra ops ("meters", "devices", "status" …): returns true if it handled the request and filled the reply.
+    using OpHandler = std::function<bool(const nlohmann::json& request, nlohmann::json& reply, ControlClient& client)>;
 
     explicit Control(ParamStore& store) : store_(store) {}
 
     void on_change(ChangeListener l) { listeners_.push_back(std::move(l)); }
     void on_command(CommandHandler h) { command_ = std::move(h); }
+    void on_op(OpHandler h) { ops_.push_back(std::move(h)); }
     void set_server_info(nlohmann::json info) { server_info_ = std::move(info); }
 
     // Handles one request and returns the reply (always an object with "ok"; "id" is echoed).
@@ -72,6 +75,7 @@ private:
     ParamStore& store_;
     std::vector<ChangeListener> listeners_;
     CommandHandler command_;
+    std::vector<OpHandler> ops_;
     nlohmann::json server_info_ = nlohmann::json::object();
 };
 
