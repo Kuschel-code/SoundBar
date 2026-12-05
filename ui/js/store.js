@@ -27,10 +27,13 @@ export class ParamStore {
   }
 
   apply(key, value) {
+    const known = this.values.has(key);
+    const same = known && this.values.get(key) === value;
     this.values.set(key, value);
     const set = this.watchers.get(key);
     if (set) for (const fn of set) fn(value, key);
-    for (const fn of this.any) fn(value, key);
+    // "any" watchers see real changes only (not values loaded for the first time or repeated).
+    if (known && !same) for (const fn of this.any) fn(value, key);
   }
 
   // Optimistic: the control shows the new value at once; the engine's reply carries the validated value.

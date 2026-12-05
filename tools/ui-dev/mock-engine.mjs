@@ -48,7 +48,56 @@ const allKeys = () => {
   keys.push('recorder.bus', 'ui.console_design', 'ui.theme', 'ui.accent', 'ui.scale', 'ui.density', 'app.language', 'engine.sr', 'engine.sr_source');
   return keys;
 };
-const get = (k) => (values.has(k) ? values.get(k) : defaults(k));
+// Parameter model (build/generated/params.json from model/generate.py) for defaults and the schema op.
+const PARAMS_FILE = join(ROOT, 'build', 'generated', 'params.json');
+const PARAMS = existsSync(PARAMS_FILE) ? JSON.parse(readFileSync(PARAMS_FILE, 'utf8')).params : [];
+const specOf = (key) => PARAMS.find((p) => p.path === key.replace(/\[\d+\]/g, '[]'));
+const countOf = (b) => (typeof b.count === 'number' ? b.count : b.count === 'strip' ? STRIPS : b.count === 'bus' ? BUSES : 2);
+function specDefault(key) {
+  const p = specOf(key);
+  if (!p) return undefined;
+  const idx = [...key.matchAll(/\[(\d+)\]/g)].map((m) => Number(m[1]));
+  let d = p.def;
+  if (Array.isArray(d) && p.dims > 0 && p.type !== 'string') {
+    const i = idx[idx.length - 1];
+    if (i < d.length) d = d[i];
+    else try { d = JSON.parse(p.def_more); } catch { d = p.def_more; }
+  }
+  if (typeof d === 'string' && idx.length) d = d.replace('{n}', String(idx[idx.length - 1] + 1));
+  return d;
+}
+function expand(pattern) {
+  const idx = [...pattern.matchAll(/\[(\*|\d+)\]/g)].map((m) => (m[1] === '*' ? null : Number(m[1])));
+  const tmpl = pattern.replace(/\[(\*|\d+)\]/g, '[]');
+  const out = [];
+  for (const p of PARAMS) {
+    if (p.path !== tmpl && !p.path.startsWith(tmpl + '.')) continue;
+    if (idx.length > p.dims) continue;
+    const rec = (d, cur) => {
+      if (d === p.dims) { let i = 0; out.push(p.path.replace(/\[\]/g, () => `[${cur[i++]}]`)); return; }
+      if (d < idx.length && idx[d] !== null) { rec(d + 1, [...cur, idx[d]]); return; }
+      for (let v = 0; v < countOf(p.bounds[d] || { count: 1 }); v++) rec(d + 1, [...cur, v]);
+    };
+    rec(0, []);
+  }
+  return out;
+}
+function schema(paths) {
+  const params = {};
+  for (const pat of paths || []) for (const key of expand(pat)) {
+    const p = specOf(key);
+    const d = { type: p.type, name: p.name, step: p.step ?? 0 };
+    if (p.unit) d.unit = p.unit;
+    if (p.range) [d.min, d.max] = p.range;
+    if (p.hard) [d.hard_min, d.hard_max] = p.hard;
+    if (p.values) d.values = Array.isArray(p.values) ? p.values.map((v) => (typeof v === 'object' ? v.key : v)) : Object.keys(p.values);
+    for (const f of ['allowed', 'presets', 'note']) if (p[f] !== undefined) d[f] = p[f];
+    if (p.special) d.special = Object.entries(p.special).map(([value, label]) => ({ value: Number(value), label }));
+    params[key] = d;
+  }
+  return { ok: true, params };
+}
+const get = (k) => (values.has(k) ? values.get(k) : defaults(k) ?? specDefault(k));
 const match = (pattern, key) => {
   const re = new RegExp('^' + pattern.replace(/[.]/g, '\\.').replace(/\[\*\]/g, '\\[\\d+\\]').replace(/\[(\d+)\]/g, '\\[$1\\]') + '(\\.|\\[|$)');
   return re.test(key);
@@ -102,7 +151,10 @@ function handle(req, client) {
     case 'hello': return { ...r, protocol: 1, server: { product: 'SoundBar', version: 'mock' } };
     case 'get': {
       const out = {};
-      for (const p of req.paths || []) for (const k of allKeys()) if (match(p, k)) out[k] = get(k);
+      for (const p of req.paths || []) {
+        for (const k of allKeys()) if (match(p, k)) out[k] = get(k);
+        for (const k of expand(p)) if (!(k in out)) out[k] = get(k);
+      }
       return { ...r, values: out };
     }
     case 'set': return { ...r, ...set(canonical(req.path), req.value, 'ui') };
@@ -136,6 +188,10 @@ function handle(req, client) {
       return { ...r, strips, buses, recorder: { recording: rec.on, seconds: rec.on ? (Date.now() - rec.t0) / 1000 : 0 } };
     }
     case 'i18n': return { ...r, ...i18n(req.language) };
+    case 'schema': return { ...r, ...schema(req.paths) };
+    case 'pair_devices': return { ...r, devices: [] };
+    case 'pair_start': return { ...r, pin: '482913', port };
+    case 'midi': return { ...r, ...(req.action === 'devices' ? { inputs: ['Mock MIDI controller'], outputs: ['Mock MIDI controller'] } : { map: { bindings: [] }, learning: req.action === 'learn' }) };
     case 'recorder': {
       if (req.action === 'start' && !rec.on) { rec.on = true; rec.t0 = Date.now(); }
       if (req.action === 'stop') rec.on = false;

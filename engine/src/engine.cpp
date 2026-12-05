@@ -473,6 +473,7 @@ bool Engine::extra_op(const nlohmann::json& req, nlohmann::json& reply, ControlC
     else if (op == "i18n") r = strings(req.value("language", std::string()));
     else if (op == "recorder") r = recorder(req.value("action", std::string("status")));
     else if (op == "midi") r = midi(req);
+    else if (op == "schema") r = schema(req.value("paths", nlohmann::json::array()));
     else if (op.rfind("app", 0) == 0) {
         if (!apps_) {
             r = {{"ok", false}, {"error", "the App Manager is not enabled"}, {"apps", nlohmann::json::array()}};
@@ -711,6 +712,35 @@ void Engine::on_midi(const MidiMessage& m) {
         }
         std::this_thread::sleep_for(std::chrono::milliseconds(2));
     }
+}
+
+nlohmann::json Engine::schema(const nlohmann::json& paths) const {
+    // Describes parameters for generic settings forms: type, unit, range, step, enum keys, special values.
+    nlohmann::json params = nlohmann::json::object();
+    if (!paths.is_array()) return {{"ok", false}, {"error", "paths must be an array"}};
+    for (const auto& pat : paths) {
+        if (!pat.is_string()) continue;
+        for (const auto& key : store_->expand(pat.get<std::string>())) {
+            const auto r = registry_->resolve(key);
+            if (!r || r->param == nullptr) continue;
+            const ParamInfo& p = *r->param;
+            nlohmann::json d = {{"type", p.type}, {"name", p.name}, {"step", p.step}};
+            if (!p.unit.empty()) d["unit"] = p.unit;
+            if (p.range) d["min"] = p.range->first, d["max"] = p.range->second;
+            if (p.hard) d["hard_min"] = p.hard->first, d["hard_max"] = p.hard->second;
+            if (!p.values.empty()) d["values"] = p.values;
+            if (!p.allowed.empty()) d["allowed"] = p.allowed;
+            if (p.spec.contains("presets")) d["presets"] = p.spec["presets"];
+            if (p.spec.contains("note")) d["note"] = p.spec["note"];
+            if (!p.special.empty()) {
+                nlohmann::json s = nlohmann::json::array();
+                for (const auto& [v, label] : p.special) s.push_back({{"value", v}, {"label", label}});
+                d["special"] = s;
+            }
+            params[key] = std::move(d);
+        }
+    }
+    return {{"ok", true}, {"params", params}};
 }
 
 nlohmann::json Engine::midi(const nlohmann::json& req) {

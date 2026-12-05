@@ -43,3 +43,17 @@ test('every ui.* key the interface uses exists in the English catalog', () => {
   assert.deepEqual(missing, []);
   assert.ok(used.size > 30);
 });
+
+test('store: global watchers see real changes only', async () => {
+  const { ParamStore } = await import('../js/store.js');
+  const conn = { onEvent() {}, request: async (op, a) => (op === 'set' ? { ok: true, path: a.path, value: a.value } : { ok: true }) };
+  const store = new ParamStore(conn);
+  const seen = [];
+  store.watchAll((v, k) => seen.push(`${k}=${v}`));
+  store.apply('strip[0].gain', 0);          // first load
+  store.apply('strip[0].gain', 0);          // repeated value
+  await store.set('strip[0].gain', -6);     // optimistic + confirmed reply
+  store.apply('strip[0].mute', true);       // first load of another key
+  store.apply('strip[0].mute', false);      // event from another client
+  assert.deepEqual(seen, ['strip[0].gain=-6', 'strip[0].mute=false']);
+});

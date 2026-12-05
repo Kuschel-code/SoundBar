@@ -76,6 +76,7 @@ public:
     // UI strings in the requested language ("" = setting app.language, "system" = OS language).
     nlohmann::json strings(const std::string& language);
     nlohmann::json recorder(const std::string& action);
+    nlohmann::json schema(const nlohmann::json& paths) const;
     nlohmann::json midi(const nlohmann::json& req);
     std::uint64_t cycles() const { return cycles_.load(); }
 
