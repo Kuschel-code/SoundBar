@@ -6,6 +6,7 @@
 // Every request goes through Engine::handle; change events are pushed to subscribed clients.
 
 #include <atomic>
+#include <chrono>
 #include <filesystem>
 #include <memory>
 #include <mutex>
@@ -22,6 +23,8 @@ struct ServerOptions {
     bool lan = false;                   // bind 0.0.0.0 instead of 127.0.0.1
     std::string token;                  // required for /ws and SBCP
     std::filesystem::path ui_dir;       // static files; empty = no UI
+    std::filesystem::path devices_file; // paired phones/tablets (web remote); empty = pairing off
+    int token_days = 90;
 };
 
 class Server {
@@ -41,6 +44,17 @@ private:
     void accept_loop();
     void serve(std::shared_ptr<Connection> c);
     void broadcast(const std::string& key, const nlohmann::json& value, const std::string& source);
+    bool token_valid(const std::string& token, bool& master);
+    nlohmann::json pairing(const nlohmann::json& req);   // pair_start, pair_devices, pair_revoke (master only)
+    std::string pair_with_pin(const std::string& pin, const std::string& name);
+    void load_devices();
+    void save_devices();
+
+    std::mutex pair_mutex_;
+    std::string pin_;
+    std::chrono::steady_clock::time_point pin_until_{};
+    int pin_attempts_ = 0;
+    nlohmann::json devices_ = nlohmann::json::array();  // [{id, name, token_sha256, expires}]
 
     Engine& engine_;
     ServerOptions opt_;

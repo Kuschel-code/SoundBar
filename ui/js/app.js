@@ -14,8 +14,9 @@ const params = new URLSearchParams(location.search);
 let token = params.get('token');
 try {
   if (token) sessionStorage.setItem('sb-token', token);
-  else token = sessionStorage.getItem('sb-token');
+  else token = sessionStorage.getItem('sb-token') || localStorage.getItem('sb-device-token');
 } catch { /* storage unavailable */ }
+if (!token && location.pathname === '/') location.replace('/pair.html');
 
 const conn = new Connection(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/ws?token=${encodeURIComponent(token || '')}`);
 const store = new ParamStore(conn);
@@ -69,7 +70,7 @@ async function loadAll() {
   ctx.status = status.ok ? status : {};
   ctx.devices = devices.devices || [];
   ctx.counts = { strips: status.strips || 0, buses: status.buses || 0 };
-  const patterns = ['strip[*]', 'bus[*]', 'ui', 'app.language', 'engine.sr', 'engine.sr_source', 'recorder'];
+  const patterns = ['strip[*]', 'bus[*]', 'ui', 'app.language', 'engine.sr', 'engine.sr_source', 'recorder', 'remote'];
   const eqKeys = [];
   for (let s = 0; s < ctx.counts.strips; s++) eqKeys.push(`strip[${s}].eq.ch[0].cell[*]`);
   await store.load([...patterns, ...eqKeys]);

@@ -25,12 +25,15 @@ constexpr sock_t kBadSock = -1;
 #include <iterator>
 
 #include "sb/platform.hpp"
+#include "sb/sha256.hpp"
+#include "sb/utf8.hpp"
 #include "sb/websocket.hpp"
 
 namespace sb::engine {
 
 struct Server::Connection {
     sock_t s = kBadSock;
+    bool master = false;  // desktop UI/sbtool (control.json token) – may pair devices
     enum class Kind { pending, ws, line } kind = Kind::pending;
     std::mutex write_mutex;
     ControlClient client;
@@ -169,6 +172,7 @@ bool Server::start(std::string& error) {
     getsockname(s, reinterpret_cast<sockaddr*>(&addr), &len);
     port_ = ntohs(addr.sin_port);
     listen_ = static_cast<std::intptr_t>(s);
+    load_devices();
     running_.store(true);
     engine_.on_change([this](const std::string& key, const nlohmann::json& v, const std::string& src) { broadcast(key, v, src); });
     accept_ = std::thread([this] { accept_loop(); });
@@ -272,10 +276,12 @@ void Server::serve(std::shared_ptr<Connection> c) {
         std::string token = buf.substr(7, nl - 7);
         if (!token.empty() && token.back() == '\r') token.pop_back();
         buf.erase(0, nl + 1);
-        if (!equal_ct(token, opt_.token)) {
+        bool master = false;
+        if (!token_valid(token, master)) {
             send_line({{"ok", false}, {"error", "invalid token"}});
             return;
         }
+        c->master = master;
         c->client.name = "sbcp";
         c->kind = Connection::Kind::line;
         send_line({{"ok", true}, {"op", "welcome"}, {"protocol", kControlProtocol}});
@@ -294,6 +300,13 @@ void Server::serve(std::shared_ptr<Connection> c) {
                     continue;
                 }
                 c->client.hello = true;  // line clients may skip hello
+                const std::string lop = req.is_object() ? req.value("op", std::string()) : std::string();
+                if (lop.rfind("pair_", 0) == 0) {
+                    nlohmann::json pr = c->master ? pairing(req) : nlohmann::json{{"ok", false}, {"error", "only the SoundBar window can pair devices"}};
+                    if (req.contains("id")) pr["id"] = req["id"];
+                    if (!send_line(pr)) return;
+                    continue;
+                }
                 if (!send_line(engine_.handle(req, c->client))) return;
             }
             if (!c->open.load()) return;
@@ -318,7 +331,8 @@ void Server::serve(std::shared_ptr<Connection> c) {
         const bool origin_ok = origin.empty() || (origin.size() > port_suffix.size() &&
                                                   origin.compare(origin.size() - port_suffix.size(), port_suffix.size(), port_suffix) == 0);
         const std::string key = req->header("sec-websocket-key");
-        if (!equal_ct(req->query_param("token"), opt_.token) || !origin_ok || key.empty()) {
+        bool master = false;
+        if (!token_valid(req->query_param("token"), master) || !origin_ok || key.empty()) {
             std::lock_guard<std::mutex> lk(c->write_mutex);
             send_all(c->s, http_response(403, "Forbidden", "text/plain", "forbidden\n"));
             return;
@@ -329,7 +343,8 @@ void Server::serve(std::shared_ptr<Connection> c) {
                                     websocket_accept(key) + "\r\n\r\n"))
                 return;
         }
-        c->client.name = "ws";
+        c->client.name = master ? "ui" : "remote";
+        c->master = master;
         c->kind = Connection::Kind::ws;
         WsDecoder dec;
         auto send_ws = [&](WsOpcode op, const std::string& text) {
@@ -350,7 +365,18 @@ void Server::serve(std::shared_ptr<Connection> c) {
                 if (m.op != WsOpcode::text) continue;
                 nlohmann::json reply;
                 try {
-                    reply = engine_.handle(nlohmann::json::parse(m.payload), c->client);
+                    const auto wreq = nlohmann::json::parse(m.payload);
+                    const std::string wop = wreq.is_object() ? wreq.value("op", std::string()) : std::string();
+                    if (wop.rfind("pair_", 0) == 0) {
+                        reply = c->master ? pairing(wreq) : nlohmann::json{{"ok", false}, {"error", "only the SoundBar window can pair devices"}};
+                        if (wreq.contains("id")) reply["id"] = wreq["id"];
+                    } else if (!c->master && (wop.rfind("app", 0) == 0 || wop == "command")) {
+                        // Paired devices may not install apps or run engine commands (docs/apps.md 6).
+                        reply = {{"ok", false}, {"error", "not allowed from a remote device"}};
+                        if (wreq.contains("id")) reply["id"] = wreq["id"];
+                    } else {
+                        reply = engine_.handle(wreq, c->client);
+                    }
                 } catch (const nlohmann::json::exception&) {
                     reply = {{"ok", false}, {"error", "invalid JSON"}};
                 }
@@ -361,6 +387,17 @@ void Server::serve(std::shared_ptr<Connection> c) {
             if (n <= 0) return;
             pending.assign(chunk, static_cast<std::size_t>(n));
         }
+    }
+
+    // Pairing a phone: GET /pair?pin=123456&name=Phone → {"token": "…"} (PIN from the SoundBar window).
+    if (req->path == "/pair") {
+        const std::string tok = pair_with_pin(req->query_param("pin"), req->query_param("name"));
+        std::lock_guard<std::mutex> lk(c->write_mutex);
+        if (tok.empty())
+            send_all(c->s, http_response(403, "Forbidden", "application/json", R"({"ok":false,"error":"wrong or expired PIN"})"));
+        else
+            send_all(c->s, http_response(200, "OK", "application/json", nlohmann::json({{"ok", true}, {"token", tok}}).dump()));
+        return;
     }
 
     // Static files of the web UI.
@@ -382,6 +419,85 @@ void Server::serve(std::shared_ptr<Connection> c) {
     if (code == 404) body = "not found\n";
     std::lock_guard<std::mutex> lk(c->write_mutex);
     send_all(c->s, http_response(code, reason, type, body));
+}
+
+bool Server::token_valid(const std::string& token, bool& master) {
+    master = false;
+    if (equal_ct(token, opt_.token)) {
+        master = true;
+        return true;
+    }
+    if (token.size() != 64) return false;
+    const std::string h = sha256_hex(token);
+    const auto now = std::chrono::duration_cast<std::chrono::seconds>(std::chrono::system_clock::now().time_since_epoch()).count();
+    std::lock_guard<std::mutex> lk(pair_mutex_);
+    for (const auto& d : devices_)
+        if (equal_ct(d.value("token_sha256", std::string()), h) && d.value("expires", 0LL) > now) return true;
+    return false;
+}
+
+std::string Server::pair_with_pin(const std::string& pin, const std::string& name) {
+    std::lock_guard<std::mutex> lk(pair_mutex_);
+    if (opt_.devices_file.empty() || pin_.empty() || std::chrono::steady_clock::now() > pin_until_) return {};
+    if (++pin_attempts_ > 5) {
+        pin_.clear();  // too many attempts: the PIN is burned
+        return {};
+    }
+    if (!equal_ct(pin, pin_)) return {};
+    pin_.clear();
+    const std::string token = make_token();
+    const auto now = std::chrono::duration_cast<std::chrono::seconds>(std::chrono::system_clock::now().time_since_epoch()).count();
+    devices_.push_back({{"id", token.substr(0, 8)}, {"name", name.empty() ? std::string("Device") : name.substr(0, 40)},
+                        {"token_sha256", sha256_hex(token)}, {"paired", now}, {"expires", now + 86400LL * opt_.token_days}});
+    save_devices();
+    return token;
+}
+
+nlohmann::json Server::pairing(const nlohmann::json& req) {
+    const std::string op = req.value("op", std::string());
+    std::lock_guard<std::mutex> lk(pair_mutex_);
+    if (opt_.devices_file.empty()) return {{"ok", false}, {"error", "the web remote is off"}};
+    if (op == "pair_start") {
+        unsigned char b[4];
+        secure_random(b, sizeof b);
+        const unsigned v = (unsigned(b[0]) << 24 | unsigned(b[1]) << 16 | unsigned(b[2]) << 8 | b[3]) % 1000000u;
+        char pin[8];
+        std::snprintf(pin, sizeof pin, "%06u", v);
+        pin_ = pin;
+        pin_attempts_ = 0;
+        pin_until_ = std::chrono::steady_clock::now() + std::chrono::minutes(2);
+        return {{"ok", true}, {"pin", pin_}, {"valid_s", 120}, {"port", port_}, {"lan", opt_.lan}};
+    }
+    if (op == "pair_devices") {
+        nlohmann::json list = nlohmann::json::array();
+        for (const auto& d : devices_) list.push_back({{"id", d["id"]}, {"name", d["name"]}, {"expires", d["expires"]}});
+        return {{"ok", true}, {"devices", list}};
+    }
+    if (op == "pair_revoke") {
+        const std::string id = req.value("device", std::string());
+        devices_.erase(std::remove_if(devices_.begin(), devices_.end(), [&](const nlohmann::json& d) { return d.value("id", std::string()) == id; }),
+                       devices_.end());
+        save_devices();
+        return {{"ok", true}};
+    }
+    return {{"ok", false}, {"error", "unknown op: " + op}};
+}
+
+void Server::load_devices() {
+    if (opt_.devices_file.empty()) return;
+    std::ifstream in(opt_.devices_file, std::ios::binary);
+    if (!in) return;
+    try {
+        const auto j = nlohmann::json::parse(std::string(std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>()));
+        if (j.is_object() && j.contains("devices") && j["devices"].is_array()) devices_ = j["devices"];
+    } catch (...) {
+    }
+}
+
+void Server::save_devices() {
+    if (opt_.devices_file.empty()) return;
+    std::ofstream out(opt_.devices_file, std::ios::binary | std::ios::trunc);
+    out << nlohmann::json({{"format", 1}, {"devices", devices_}}).dump(1) << "\n";
 }
 
 }  // namespace sb::engine

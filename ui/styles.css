@@ -174,3 +174,5 @@ h3 { margin: 12px 0 4px; }
   .sb-design-a { flex-wrap: nowrap; }
 }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+
+.sb-pair { max-width: 420px; margin: 40px auto; padding: 16px; }

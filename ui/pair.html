@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SoundBar – pair this device</title>
+<link rel="icon" href="icon.png">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<main class="sb-pair">
+  <h1>SoundBar</h1>
+  <p>Enter the PIN shown in the SoundBar window under Settings → Web remote.</p>
+  <form id="f">
+    <label class="sb-field"><span class="sb-label">PIN</span>
+      <input id="pin" class="sb-search" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{4,10}" required></label>
+    <label class="sb-field"><span class="sb-label">Device name</span>
+      <input id="name" class="sb-search" value="Phone" maxlength="40"></label>
+    <button class="sb-btn" type="submit">Pair</button>
+  </form>
+  <p id="msg" class="sb-hint" role="status"></p>
+</main>
+<script type="module">
+  const f = document.getElementById('f');
+  f.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const pin = document.getElementById('pin').value.trim();
+    const name = document.getElementById('name').value.trim();
+    const r = await fetch(`/pair?pin=${encodeURIComponent(pin)}&name=${encodeURIComponent(name)}`).then((x) => x.json()).catch(() => ({ ok: false }));
+    if (!r.ok) { document.getElementById('msg').textContent = 'Wrong or expired PIN.'; return; }
+    try { localStorage.setItem('sb-device-token', r.token); } catch { /* private mode */ }
+    location.href = '/?token=' + encodeURIComponent(r.token);
+  });
+</script>
+</body>
+</html>

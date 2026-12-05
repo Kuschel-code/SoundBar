@@ -17,6 +17,30 @@ function row(label, control, hint) {
     h('div', { class: 'sb-set-ctl' }, control));
 }
 
+function webRemote(scope, ctx) {
+  const { store, conn } = ctx;
+  const on = h('input', { type: 'checkbox', 'aria-label': paramLabel('remote.web.on') });
+  on.addEventListener('change', () => store.set('remote.web.on', on.checked));
+  scope.add(store.watch('remote.web.on', (v) => { on.checked = !!v; }));
+  const out = h('div', { class: 'sb-hint', role: 'status' });
+  const devices = h('ul', { class: 'sb-perms' });
+  const refresh = async () => {
+    const r = await conn.request('pair_devices');
+    devices.replaceChildren(...(r.devices || []).map((d) => h('li', null, d.name, ' ',
+      h('button', { type: 'button', class: 'sb-btn', onclick: async () => { await conn.request('pair_revoke', { device: d.id }); refresh(); } }, t('ui.action.remove')))));
+    if (!r.ok && r.error) out.textContent = r.error;
+  };
+  const pair = h('button', { type: 'button', class: 'sb-btn', onclick: async () => {
+    const r = await conn.request('pair_start');
+    out.textContent = r.ok ? t('ui.settings.pair_pin', { pin: r.pin, url: `http://<${t('ui.settings.this_pc')}>:${r.port}/pair.html` }) : (r.error || '');
+  } }, t('ui.settings.pair_device'));
+  refresh();
+  return h('section', { class: 'sb-set-group' }, h('h2', null, t('ui.settings.web_remote')),
+    row(paramLabel('remote.web.on'), on, t('ui.settings.restart_hint')),
+    row(paramLabel('remote.web.bind'), enumSelect(scope, store, 'remote.web.bind', ['localhost', 'lan'])),
+    row(t('ui.settings.pair_device'), pair), out, devices);
+}
+
 export function renderSettings(scope, ctx) {
   const { store } = ctx;
 
@@ -52,6 +76,7 @@ export function renderSettings(scope, ctx) {
       row(t('ui.settings.accent_color'), accent),
       row(t('ui.settings.scaling'), scale)),
     h('section', { class: 'sb-set-group' }, h('h2', null, t('ui.settings.devices')), devRows),
+    webRemote(scope, ctx),
     h('section', { class: 'sb-set-group' }, h('h2', null, t('ui.settings.engine')),
       row(paramLabel('engine.sr_source'), enumSelect(scope, store, 'engine.sr_source', ['a1', 'preferred'])),
       row(paramLabel('engine.sr'), (() => {

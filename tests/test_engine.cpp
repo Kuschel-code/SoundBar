@@ -134,6 +134,7 @@ TEST_CASE("Engine with null devices: control server end to end") {
         so.port = 0;  // any free port
         so.token = "test-token";
         so.ui_dir = state;
+        so.devices_file = state / "devices.json";
         {
             std::ofstream(state / "index.html") << "<!doctype html><title>SoundBar</title>";
         }
@@ -256,6 +257,40 @@ TEST_CASE("Engine with null devices: control server end to end") {
         CHECK(r["applied"] == 1);
         CHECK(c.request({{"op", "get"}, {"paths", {"bus[1].gain"}}})["values"]["bus[1].gain"] == 12.0);
         CHECK(fs::exists(state / "midi.json"));
+
+        // Pairing a phone: PIN from the window (master token), /pair over HTTP, then a device token.
+        r = c.request({{"op", "pair_start"}});
+        REQUIRE(r["ok"] == true);
+        const std::string pin = r["pin"].get<std::string>();
+        CHECK(pin.size() == 6);
+        std::string device_token;
+        {
+            Client http(server.port());
+            http.send("GET /pair?pin=" + pin + "&name=Phone HTTP/1.1\r\nHost: x\r\n\r\n");
+            const std::string resp = http.read_until("}");
+            CHECK(resp.find("200 OK") != std::string::npos);
+            device_token = nlohmann::json::parse(resp.substr(resp.find("\r\n\r\n") + 4))["token"].get<std::string>();
+        }
+        {
+            Client again(server.port());  // the PIN works only once
+            again.send("GET /pair?pin=" + pin + " HTTP/1.1\r\nHost: x\r\n\r\n");
+            CHECK(again.read_until("}").find("403") != std::string::npos);
+        }
+        {
+            Client phone(server.port());
+            phone.send("SBCP/1 " + device_token + "\n");
+            CHECK(phone.line()["op"] == "welcome");
+            CHECK(phone.request({{"op", "get"}, {"paths", {"bus[0].gain"}}})["ok"] == true);
+            CHECK(phone.request({{"op", "pair_start"}})["ok"] == false);  // devices cannot pair others
+        }
+        CHECK(c.request({{"op", "pair_devices"}})["devices"].size() == 1);
+        const std::string dev_id = c.request({{"op", "pair_devices"}})["devices"][0]["id"].get<std::string>();
+        c.request({{"op", "pair_revoke"}, {"device", dev_id}});
+        {
+            Client phone(server.port());
+            phone.send("SBCP/1 " + device_token + "\n");
+            CHECK(phone.line()["ok"] == false);  // revoked
+        }
 
         CHECK(c.request({{"op", "command"}, {"name", "shutdown"}})["ok"] == true);
         CHECK(engine.shutdown_requested());

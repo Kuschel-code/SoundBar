@@ -182,6 +182,18 @@ int main(int argc, char** argv) {
     }
     so.token = make_token();
     so.ui_dir = ui_dir;
+    {
+        // Web remote (phones on the LAN) only when switched on in the settings.
+        sb::ControlClient cc;
+        const auto r = engine.handle({{"op", "get"}, {"paths", {"remote.web.on", "remote.web.bind", "remote.web.token_days"}}}, cc);
+        const auto& v = r["values"];
+        const bool web = v.value("remote.web.on", false);
+        if (web) {
+            so.devices_file = state_dir / "devices.json";
+            so.lan = so.lan || v.value("remote.web.bind", std::string()) == "lan";
+            so.token_days = v.value("remote.web.token_days", 90);
+        }
+    }
     Server server(engine, so);
     if (!server.start(err)) {
         std::cerr << "ERROR: " << err << "\n";

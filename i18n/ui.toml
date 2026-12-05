@@ -144,6 +144,11 @@ title = "Scenes"
 crossfade = "Crossfade"
 
 [ui.settings]
+web_remote = "Web remote"
+pair_device = "Pair a phone or tablet"
+pair_pin = "PIN {pin} – open {url} on the device (valid for 2 minutes)."
+this_pc = "IP address of this PC"
+restart_hint = "Takes effect after SoundBar restarts."
 general = "General"
 appearance = "Appearance"
 devices = "Devices"
