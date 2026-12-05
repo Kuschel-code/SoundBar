@@ -61,6 +61,8 @@ struct DynParams {
 };
 
 struct StripDspParams {
+    std::atomic<float> send_reverb{0}, send_delay{0};       // 0 … 10
+    std::atomic<bool> post_reverb{false}, post_delay{false};
     std::atomic<float> trim{0};
     std::atomic<bool> phase{false};
     std::atomic<float> pan_x{0};
@@ -71,6 +73,7 @@ struct StripDspParams {
 };
 
 struct BusDspParams {
+    std::atomic<float> ret_reverb{0}, ret_delay{0};         // 0 … 10
     std::atomic<float> limit{0};    // dB below full scale; ≥ 0 = off
     std::atomic<float> delay_ms{0};
     EqParams eq;
@@ -134,6 +137,58 @@ private:
     int channels_ = 2;
     std::size_t len_ = 0, pos_ = 0;
     std::vector<float> line_;
+};
+
+// ─── Effect buses (reverb, multitap delay) ──────────────────────────────────
+
+constexpr int kMaxTaps = 16;
+
+struct FxParams {
+    // Reverb
+    std::atomic<bool> rev_on{true};
+    std::atomic<float> rev_predelay{20}, rev_decay{100}, rev_drywet{100}, rev_low{0}, rev_high{0};
+    // Delay
+    std::atomic<bool> dly_on{true};
+    std::atomic<float> dly_feedback{30}, dly_lpf{20000}, dly_hpf{20};
+    struct Tap {
+        std::atomic<bool> on{false};
+        std::atomic<float> time{500}, gain{-24}, pan{0};
+    };
+    std::array<Tap, kMaxTaps> taps;
+    void copy_from(const FxParams& o);
+};
+
+// Stereo reverb in the style of Freeverb: 8 parallel damped combs + 4 allpasses per side.
+class Reverb {
+public:
+    void prepare(double fs);
+    // in/out: interleaved stereo; output is wet only (the return level mixes it into the buses).
+    void process(const FxParams& p, const float* in, float* out, int frames);
+private:
+    struct Comb { std::vector<float> buf; std::size_t pos = 0; float store = 0; };
+    struct Allpass { std::vector<float> buf; std::size_t pos = 0; };
+    double fs_ = 48000;
+    std::array<std::array<Comb, 8>, 2> comb_;
+    std::array<std::array<Allpass, 4>, 2> ap_;
+    std::vector<float> pre_;
+    std::size_t pre_pos_ = 0;
+    BiquadState low_[2], high_[2];
+    float cached_low_ = 0, cached_high_ = 0;
+    BiquadCoef low_c_, high_c_;
+};
+
+// Stereo multitap delay with feedback and band limiting.
+class MultiTap {
+public:
+    void prepare(double fs, double max_ms = 8000);
+    void process(const FxParams& p, const float* in, float* out, int frames);
+private:
+    double fs_ = 48000;
+    std::vector<float> line_;  // interleaved stereo
+    std::size_t len_ = 0, pos_ = 0;
+    BiquadState lp_[2], hp_[2];
+    float lpf_ = -1, hpf_ = -1;
+    BiquadCoef lp_c_, hp_c_;
 };
 
 // Strip chain before the fader: trim/phase → gate → compressor → EQ → pan. Limiter after the fader.

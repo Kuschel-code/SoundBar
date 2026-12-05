@@ -230,3 +230,59 @@ TEST_CASE("VBAN packets round-trip") {
     bad.pop_back();  // payload size no longer matches
     CHECK_FALSE(sb::vban::parse(bad.data(), bad.size(), nullptr, nullptr).has_value());
 }
+
+TEST_CASE("Reverb tail and multitap delay") {
+    FxParams p;
+    Reverb rv;
+    rv.prepare(fs);
+    std::vector<float> in(2 * 48000, 0.0f), out(2 * 48000, 0.0f);
+    in[0] = in[1] = 1.0f;
+    rv.process(p, in.data(), out.data(), 48000);
+    double tail = 0;
+    for (std::size_t i = 2 * 4800; i < 2 * 24000; ++i) tail = std::max(tail, static_cast<double>(std::fabs(out[i])));
+    CHECK(tail > 1e-4);       // still ringing between 0.1 s and 0.5 s
+    CHECK(tail < 1.0);
+    p.rev_on.store(false);
+    rv.process(p, in.data(), out.data(), 100);
+    CHECK(out[0] == 0.0f);
+
+    FxParams d;
+    d.dly_feedback.store(0);
+    d.taps[0].on.store(true);
+    d.taps[0].time.store(250);
+    d.taps[0].gain.store(-6.0206f);
+    d.taps[0].pan.store(-1.0f);  // hard left
+    MultiTap mt;
+    mt.prepare(fs, 1000);
+    std::vector<float> o2(2 * 24000, 0.0f);
+    mt.process(d, in.data(), o2.data(), 24000);
+    CHECK(o2[2 * 12000] == doctest::Approx(0.5f).epsilon(1e-3));  // 250 ms, −6 dB, left
+    CHECK(std::fabs(o2[2 * 12000 + 1]) < 1e-6f);
+    CHECK(o2[2 * 11999] == 0.0f);
+}
+
+TEST_CASE("Mixer: FX sends and returns") {
+    sb::Mixer m;
+    sb::MixerLayout l;
+    l.sample_rate = fs;
+    l.max_block = 512;
+    l.smooth_ms = 0;
+    l.strip_channels = {2};
+    l.bus_channels = {2};
+    m.configure(l);
+    m.set_strip_mute(0, false);
+    m.strip_dsp(0)->send_delay.store(10);
+    m.bus_dsp(0)->ret_delay.store(10);
+    m.fx()->taps[0].on.store(true);
+    m.fx()->taps[0].time.store(5);  // 240 samples
+    m.fx()->taps[0].gain.store(0);
+    m.fx()->taps[0].pan.store(0);
+    m.fx()->dly_feedback.store(0);
+    std::vector<float> in(1024, 0.0f), out(1024, 0.0f);
+    in[0] = in[1] = 1.0f;
+    const float* ip[] = {in.data()};
+    float* op[] = {out.data()};
+    m.process(ip, op, 512);  // strip 0 is not routed to bus 0: only the delay return arrives
+    CHECK(out[0] == 0.0f);
+    CHECK(out[2 * 240] == doctest::Approx(std::cos(3.14159265358979 / 4)).epsilon(1e-3));
+}

@@ -56,6 +56,7 @@ public:
     dsp::StripDspParams* strip_dsp(int s);
     dsp::BusDspParams* bus_dsp(int b);
     float strip_gain_reduction_db(int s);
+    dsp::FxParams* fx();
 
     // Peak (linear) since the last call, per channel.
     float take_strip_peak(int s, int ch);

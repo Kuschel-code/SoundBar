@@ -76,6 +76,10 @@ double magnitude_db(const BiquadCoef& c, double fs, double f) {
 }
 
 void StripDspParams::copy_from(const StripDspParams& o) {
+    send_reverb.store(o.send_reverb.load());
+    send_delay.store(o.send_delay.load());
+    post_reverb.store(o.post_reverb.load());
+    post_delay.store(o.post_delay.load());
     trim.store(o.trim.load());
     phase.store(o.phase.load());
     pan_x.store(o.pan_x.load());
@@ -96,6 +100,8 @@ void StripDspParams::copy_from(const StripDspParams& o) {
 }
 
 void BusDspParams::copy_from(const BusDspParams& o) {
+    ret_reverb.store(o.ret_reverb.load());
+    ret_delay.store(o.ret_delay.load());
     limit.store(o.limit.load());
     delay_ms.store(o.delay_ms.load());
     eq.on.store(o.eq.on.load());
@@ -324,6 +330,145 @@ void BusChain::process(const BusDspParams& p, float* buf, int frames, int channe
     const float lim = p.limit.load(std::memory_order_relaxed);
     if (lim < 0.0f) lim_.process(lim, buf, frames, channels);
     delay_.process(p.delay_ms.load(std::memory_order_relaxed), buf, frames, channels);
+}
+
+// ─── Effects ────────────────────────────────────────────────────────────────
+
+void FxParams::copy_from(const FxParams& o) {
+    rev_on.store(o.rev_on.load()); rev_predelay.store(o.rev_predelay.load()); rev_decay.store(o.rev_decay.load());
+    rev_drywet.store(o.rev_drywet.load()); rev_low.store(o.rev_low.load()); rev_high.store(o.rev_high.load());
+    dly_on.store(o.dly_on.load()); dly_feedback.store(o.dly_feedback.load()); dly_lpf.store(o.dly_lpf.load()); dly_hpf.store(o.dly_hpf.load());
+    for (int i = 0; i < kMaxTaps; ++i) {
+        auto& d = taps[static_cast<std::size_t>(i)];
+        const auto& s = o.taps[static_cast<std::size_t>(i)];
+        d.on.store(s.on.load()); d.time.store(s.time.load()); d.gain.store(s.gain.load()); d.pan.store(s.pan.load());
+    }
+}
+
+void Reverb::prepare(double fs) {
+    fs_ = fs;
+    static const int combs[8] = {1116, 1188, 1277, 1356, 1422, 1491, 1557, 1617};
+    static const int aps[4] = {556, 441, 341, 225};
+    const double k = fs / 44100.0;
+    for (int ch = 0; ch < 2; ++ch) {
+        const int spread = ch == 0 ? 0 : 23;
+        for (int i = 0; i < 8; ++i) {
+            auto& c = comb_[static_cast<std::size_t>(ch)][static_cast<std::size_t>(i)];
+            c.buf.assign(static_cast<std::size_t>((combs[i] + spread) * k) + 1, 0.0f);
+            c.pos = 0;
+            c.store = 0;
+        }
+        for (int i = 0; i < 4; ++i) {
+            auto& a = ap_[static_cast<std::size_t>(ch)][static_cast<std::size_t>(i)];
+            a.buf.assign(static_cast<std::size_t>((aps[i] + spread) * k) + 1, 0.0f);
+            a.pos = 0;
+        }
+        low_[ch].reset();
+        high_[ch].reset();
+    }
+    pre_.assign(static_cast<std::size_t>(fs * 2.1) * 2, 0.0f);  // up to 2 s pre-delay, stereo
+    pre_pos_ = 0;
+    cached_low_ = cached_high_ = -999;
+}
+
+void Reverb::process(const FxParams& p, const float* in, float* out, int frames) {
+    if (!p.rev_on.load(std::memory_order_relaxed)) {
+        std::fill(out, out + 2 * frames, 0.0f);
+        return;
+    }
+    const double decay = std::clamp(p.rev_decay.load(std::memory_order_relaxed), 10.0f, 400.0f);
+    const float feedback = static_cast<float>(std::min(0.985, 0.70 + 0.28 * (decay - 50.0) / 150.0));
+    const float damp = 0.25f;
+    const float wet = std::clamp(p.rev_drywet.load(std::memory_order_relaxed), 0.0f, 100.0f) / 100.0f;
+    const std::size_t plen = pre_.size() / 2;
+    const auto pd = std::min(plen - 1, static_cast<std::size_t>(p.rev_predelay.load(std::memory_order_relaxed) * 0.001 * fs_));
+    const float lo = p.rev_low.load(std::memory_order_relaxed), hi = p.rev_high.load(std::memory_order_relaxed);
+    if (lo != cached_low_) { low_c_ = design(FilterType::lshelf, fs_, 250, 0.7071, lo); cached_low_ = lo; }
+    if (hi != cached_high_) { high_c_ = design(FilterType::hshelf, fs_, 4000, 0.7071, hi); cached_high_ = hi; }
+    for (int n = 0; n < frames; ++n) {
+        // Pre-delay line.
+        pre_[pre_pos_ * 2] = in[2 * n];
+        pre_[pre_pos_ * 2 + 1] = in[2 * n + 1];
+        const std::size_t rd = (pre_pos_ + plen - pd) % plen;
+        const float x = 0.5f * (pre_[rd * 2] + pre_[rd * 2 + 1]) * 0.015f;
+        pre_pos_ = (pre_pos_ + 1) % plen;
+        for (int ch = 0; ch < 2; ++ch) {
+            float acc = 0;
+            for (auto& c : comb_[static_cast<std::size_t>(ch)]) {
+                const float y = c.buf[c.pos];
+                c.store = y * (1 - damp) + c.store * damp;
+                c.buf[c.pos] = x + c.store * feedback;
+                c.pos = (c.pos + 1) % c.buf.size();
+                acc += y;
+            }
+            for (auto& a : ap_[static_cast<std::size_t>(ch)]) {
+                const float b = a.buf[a.pos];
+                a.buf[a.pos] = acc + b * 0.5f;
+                a.pos = (a.pos + 1) % a.buf.size();
+                acc = b - acc;
+            }
+            float y = acc * wet;
+            if (lo != 0.0f) y = low_[ch].process(low_c_, y);
+            if (hi != 0.0f) y = high_[ch].process(high_c_, y);
+            out[2 * n + ch] = y;
+        }
+    }
+}
+
+void MultiTap::prepare(double fs, double max_ms) {
+    fs_ = fs;
+    len_ = static_cast<std::size_t>(max_ms * 0.001 * fs) + 2;
+    line_.assign(len_ * 2, 0.0f);
+    pos_ = 0;
+    for (int c = 0; c < 2; ++c) { lp_[c].reset(); hp_[c].reset(); }
+    lpf_ = hpf_ = -1;
+}
+
+void MultiTap::process(const FxParams& p, const float* in, float* out, int frames) {
+    if (!p.dly_on.load(std::memory_order_relaxed)) {
+        std::fill(out, out + 2 * frames, 0.0f);
+        return;
+    }
+    const float fb = std::clamp(p.dly_feedback.load(std::memory_order_relaxed), 0.0f, 110.0f) / 100.0f;
+    const float lpf = p.dly_lpf.load(std::memory_order_relaxed), hpf = p.dly_hpf.load(std::memory_order_relaxed);
+    if (lpf != lpf_) { lp_c_ = design(FilterType::lp, fs_, lpf, 0.7071, 0); lpf_ = lpf; }
+    if (hpf != hpf_) { hp_c_ = design(FilterType::hp, fs_, hpf, 0.7071, 0); hpf_ = hpf; }
+    struct T { std::size_t d; float gl, gr; };
+    std::array<T, kMaxTaps> taps{};
+    int nt = 0;
+    std::size_t longest = 0;
+    for (const auto& tp : p.taps) {
+        if (!tp.on.load(std::memory_order_relaxed)) continue;
+        const auto d = std::min(len_ - 1, std::max<std::size_t>(1, static_cast<std::size_t>(tp.time.load(std::memory_order_relaxed) * 0.001 * fs_)));
+        const double g = std::pow(10.0, tp.gain.load(std::memory_order_relaxed) / 20.0);
+        const double a = (std::clamp(tp.pan.load(std::memory_order_relaxed), -1.0f, 1.0f) + 1.0) * kPi / 4;  // −1 … +1
+        taps[static_cast<std::size_t>(nt++)] = {d, static_cast<float>(g * std::cos(a)), static_cast<float>(g * std::sin(a))};
+        longest = std::max(longest, d);
+    }
+    for (int n = 0; n < frames; ++n) {
+        float l = 0, r = 0;
+        for (int i = 0; i < nt; ++i) {
+            const T& tp = taps[static_cast<std::size_t>(i)];
+            const std::size_t rd = (pos_ + len_ - tp.d) % len_;
+            const float m = 0.5f * (line_[rd * 2] + line_[rd * 2 + 1]);
+            l += m * tp.gl;
+            r += m * tp.gr;
+        }
+        // Feedback from the longest tap keeps the pattern repeating.
+        float fl = 0, fr = 0;
+        if (longest > 0 && fb > 0) {
+            const std::size_t rd = (pos_ + len_ - longest) % len_;
+            fl = line_[rd * 2] * fb;
+            fr = line_[rd * 2 + 1] * fb;
+        }
+        line_[pos_ * 2] = in[2 * n] + fl;
+        line_[pos_ * 2 + 1] = in[2 * n + 1] + fr;
+        pos_ = (pos_ + 1) % len_;
+        if (lpf < 19999.0f) { l = lp_[0].process(lp_c_, l); r = lp_[1].process(lp_c_, r); }
+        if (hpf > 20.5f) { l = hp_[0].process(hp_c_, l); r = hp_[1].process(hp_c_, r); }
+        out[2 * n] = l;
+        out[2 * n + 1] = r;
+    }
 }
 
 }  // namespace sb::dsp
