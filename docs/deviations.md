@@ -30,6 +30,10 @@ Parameters with `assume = true` in `model/parameters.toml` belong to section B.
 | Console design | one fixed layout | three designs (channel strips, matrix, focus), chosen in the installer and switchable in the settings | client decision (2026-12-05) |
 | Language | – | English base; 30 more languages from the language pack app `sb.language-pack` (docs/i18n.md) | client decision (2026-12-05) |
 | Version number | – | the rewrite starts at 1.0.0-alpha.1 (driver 1.0.0.1) | new product name and repository, so no collision with older tags; releases without a manifest are ignored by the updater |
+| Virtual endpoints (alpha) | VAIO devices switched on and off at runtime | fixed set of 8 cables (16 endpoints) in `sbaudio.sys`; dynamic endpoints follow (architecture.md E3) | a fixed table is far simpler to verify; the engine opens the VAIO sides through WASAPI like any device |
+| Cable sample rate | internal rate setting | each side runs at the rate Windows chose for it; different rates on the two sides change the pitch | the alpha has no resampler in the kernel; set both sides to the same rate (default 48 kHz) |
+| Helper | Windows service (architecture.md 3.3) | command-line `soundbar-helper.exe` run by the elevated installer | enough for install/remove; the service comes with in-app driver updates |
+| MQTT | – | QoS 0, no TLS (local broker) | a local broker in the same network; TLS needs a TLS library in the engine (E8) |
 
 ## B. Assumptions (behavior of the original is not publicly documented)
 

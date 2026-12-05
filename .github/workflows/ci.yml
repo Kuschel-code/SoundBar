@@ -36,6 +36,9 @@ jobs:
       - name: C++ core test data up to date?
         run: python tests/data/make_vectors.py --check
 
+      - name: Driver INF and names up to date?
+        run: python driver/make_inf.py --check
+
   ui:
     name: Web UI (syntax, logic, strings)
     runs-on: ubuntu-24.04
@@ -195,3 +198,75 @@ jobs:
           SOUNDBAR_STATE_DIR="$st" build/tests/Debug/sb_remote_smoke.exe
           $sb send '{"op":"command","name":"shutdown"}' --state-dir "$st"
           wait $pid
+
+  driver:
+    name: Driver (WDK, test-signed package)
+    runs-on: windows-2025
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Find the WDK (installed or NuGet)
+        id: wdk
+        shell: pwsh
+        run: |
+          $kits = 'C:\Program Files (x86)\Windows Kits\10'
+          $km = Get-ChildItem "$kits\Include\*\km\portcls.h" -ErrorAction SilentlyContinue | Sort-Object FullName | Select-Object -Last 1
+          if ($km) {
+            $root = $kits
+          } else {
+            nuget install Microsoft.Windows.WDK.x64 -OutputDirectory "$env:RUNNER_TEMP\wdk" -NonInteractive | Out-Host
+            $pkg = Get-ChildItem "$env:RUNNER_TEMP\wdk" -Directory -Filter 'Microsoft.Windows.WDK.x64*' | Select-Object -First 1
+            $root = Join-Path $pkg.FullName 'c'
+            $km = Get-ChildItem "$root\Include\*\km\portcls.h" | Sort-Object FullName | Select-Object -Last 1
+          }
+          $ver = $km.Directory.Parent.Name
+          "WDK $ver in $root"
+          "root=$root" >> $env:GITHUB_OUTPUT
+          "version=$ver" >> $env:GITHUB_OUTPUT
+
+      - name: Build sbaudio.sys
+        shell: pwsh
+        run: |
+          cmake -S driver -B build-driver -A x64 "-DWDK_KM_ROOT=${{ steps.wdk.outputs.root }}" "-DWDK_VERSION=${{ steps.wdk.outputs.version }}"
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          cmake --build build-driver --config Release
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+
+      - name: Package, catalog and test signature
+        shell: pwsh
+        run: |
+          $pkg = "$env:RUNNER_TEMP\sbaudio"
+          New-Item -ItemType Directory -Force $pkg | Out-Null
+          Copy-Item build-driver\Release\sbaudio.sys, driver\sbaudio.inf $pkg
+          Copy-Item build-driver\Release\sbaudio.pdb "$env:RUNNER_TEMP\sbaudio.pdb"
+          $bins = @("${{ steps.wdk.outputs.root }}\bin", 'C:\Program Files (x86)\Windows Kits\10\bin')
+          $inf2cat = Get-ChildItem $bins -Recurse -Filter Inf2Cat.exe -ErrorAction SilentlyContinue | Select-Object -First 1
+          $infverif = Get-ChildItem $bins -Recurse -Filter InfVerif.exe -ErrorAction SilentlyContinue | Where-Object { $_.FullName -match 'x64' } | Select-Object -First 1
+          $signtool = Get-ChildItem 'C:\Program Files (x86)\Windows Kits\10\bin' -Recurse -Filter signtool.exe | Where-Object { $_.FullName -match '\\x64\\' } | Select-Object -Last 1
+          if ($infverif) { & $infverif.FullName /w "$pkg\sbaudio.inf"; if ($LASTEXITCODE) { Write-Warning "InfVerif reported problems" } }
+          if ($inf2cat) {
+            & $inf2cat.FullName /driver:$pkg /os:10_X64,10_RS5_X64,10_VB_X64,ServerFE_X64,10_CO_X64,10_NI_X64 /uselocaltime
+            if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          } else {
+            $makecat = Get-ChildItem 'C:\Program Files (x86)\Windows Kits\10\bin' -Recurse -Filter makecat.exe | Select-Object -Last 1
+            @("[CatalogHeader]", "Name=sbaudio.cat", "ResultDir=$pkg", "PublicVersion=0x0000001", "EncodingType=0x00010001",
+              "CATATTR1=0x10010001:OSAttr:2:10.0", "[CatalogFiles]", "<hash>sbaudio.sys=$pkg\sbaudio.sys", "<hash>sbaudio.inf=$pkg\sbaudio.inf") |
+              Set-Content "$env:RUNNER_TEMP\sbaudio.cdf"
+            & $makecat.FullName -v "$env:RUNNER_TEMP\sbaudio.cdf"
+            if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          }
+          # Test certificate made for this build only: Windows loads the driver in test mode
+          # (bcdedit /set testsigning on). Release builds need Microsoft attestation signing (docs/driver.md).
+          $cert = New-SelfSignedCertificate -Type CodeSigningCert -Subject "CN=SoundBar Test Driver" -CertStoreLocation Cert:\CurrentUser\My -NotAfter (Get-Date).AddYears(2)
+          Export-Certificate -Cert $cert -FilePath "$pkg\SoundBar-Test.cer" | Out-Null
+          & $signtool.FullName sign /fd SHA256 /sha1 $cert.Thumbprint /s My /t http://timestamp.digicert.com "$pkg\sbaudio.sys" "$pkg\sbaudio.cat"
+          if ($LASTEXITCODE) { & $signtool.FullName sign /fd SHA256 /sha1 $cert.Thumbprint /s My "$pkg\sbaudio.sys" "$pkg\sbaudio.cat" }
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          Get-ChildItem $pkg | Format-Table Name, Length
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: sbaudio-test-signed
+          path: |
+            ${{ runner.temp }}/sbaudio
+            ${{ runner.temp }}/sbaudio.pdb
