@@ -102,6 +102,7 @@ void OutputPort::pull(float* out, int frames) {
 // ─── Engine ─────────────────────────────────────────────────────────────────
 
 std::filesystem::path default_state_dir() {
+    if (const char* s = std::getenv("SOUNDBAR_STATE_DIR"); s != nullptr && *s != 0) return path_from_utf8(s);
 #ifdef _WIN32
     if (const char* p = std::getenv("LOCALAPPDATA")) return path_from_utf8(p) / "SoundBar" / "state";
     return std::filesystem::temp_directory_path() / "SoundBar" / "state";

@@ -144,6 +144,7 @@ jobs:
           $sb script "Strip(0).In.Device = \"null:in:0\"; Strip(0).Gain = -6" --state-dir "$st"
           sleep 1
           $sb meters --state-dir "$st"
+          SOUNDBAR_STATE_DIR="$st" LD_LIBRARY_PATH=build/remote build/tests/sb_remote_smoke
           $sb send '{"op":"command","name":"shutdown"}' --state-dir "$st"
           wait $pid
           grep -q '"strip\[0\].gain"' "$st/state.json"
@@ -190,5 +191,7 @@ jobs:
           $sb status --state-dir "$st"
           $sb script "Strip(0).Gain = -6" --state-dir "$st"
           $sb meters --state-dir "$st"
+          cp build/remote/Debug/soundbar_remote64.dll build/tests/Debug/
+          SOUNDBAR_STATE_DIR="$st" build/tests/Debug/sb_remote_smoke.exe
           $sb send '{"op":"command","name":"shutdown"}' --state-dir "$st"
           wait $pid

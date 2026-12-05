@@ -29,3 +29,7 @@ add_dependencies(sb_tests sb_example_module)
 sb_warnings(sb_tests)
 
 add_test(NAME sb_tests COMMAND sb_tests)
+
+# C program that exercises the remote API against a running engine (CI smoke test)
+add_executable(sb_remote_smoke remote_smoke.c)
+target_link_libraries(sb_remote_smoke PRIVATE soundbar_remote sb_sdk)
