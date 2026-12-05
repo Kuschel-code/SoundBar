@@ -69,7 +69,7 @@ TEST_CASE("Update plan: delta, full package, first install") {
     CHECK_FALSE(first.is_delta);
     CHECK(first.driver_changed);
 
-    CHECK_THROWS_AS(sb::plan_update(&m200, m201, v("2.0.0-alpha.0")), sb::Error);  // updater too old
+    CHECK_THROWS_AS(sb::plan_update(&m200, m201, v("0.9.0")), sb::Error);  // updater too old
 }
 
 TEST_CASE("GitHub releases: choice per channel") {
