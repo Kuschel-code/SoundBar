@@ -1,5 +1,5 @@
 # KlangWerk – Prüfungen bei jedem Push und Pull Request.
-# Datenmodell, Release-Werkzeuge und minisign-Format. Der C++-Kern (Linux + Windows) kommt mit seinem PR dazu.
+# Datenmodell, Release-Werkzeuge, minisign-Format und der C++-Kern auf Linux (GCC) und Windows (MSVC).
 
 name: CI
 
@@ -32,6 +32,9 @@ jobs:
 
       - name: Tests Release-Werkzeuge
         run: python -m unittest discover -s tools/release -p "test_*.py" -v
+
+      - name: Testdaten des C++-Kerns aktuell?
+        run: python tests/data/make_vectors.py --check
 
   minisign-format:
     name: minisign-Format gegen das echte minisign
@@ -73,3 +76,70 @@ jobs:
             echo "::error::fremde Signatur wurde akzeptiert"
             exit 1
           fi
+
+      - name: Testdaten des C++-Kerns mit minisign prüfen
+        run: |
+          set -euo pipefail
+          minisign -Vm tests/data/hello.txt -p tests/data/test.pub
+          minisign -Vm tests/data/catalog.json -p tests/data/test.pub
+          minisign -Vm tests/data/release-manifest-2.0.1.json -p tests/data/test.pub
+          echo "Probe" > "$RUNNER_TEMP/c.txt"
+          minisign -S -s tests/data/test.key -m "$RUNNER_TEMP/c.txt" -t "testschluessel"
+          minisign -Vm "$RUNNER_TEMP/c.txt" -p tests/data/test.pub
+
+  cpp-linux:
+    name: C++-Kern (Linux, GCC)
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+
+      - name: Konfigurieren
+        run: cmake -S . -B build -DCMAKE_BUILD_TYPE=Debug
+
+      - name: Bauen
+        run: cmake --build build --parallel
+
+      - name: Tests
+        run: ctest --test-dir build --output-on-failure
+
+      - name: kwtool ausprobieren
+        run: |
+          set -euo pipefail
+          kw=build/tools/kwtool/kwtool
+          $kw version
+          $kw resolve "Strip(0).A1"
+          $kw verify tests/data/hello.txt tests/data/test.pub
+          $kw catalog tests/data/catalog.json --pubkey tests/data/test.pub --host 2.0.0
+          $kw plan-update tests/data/release-manifest-2.0.1.json --installed tests/data/release-manifest-2.0.0.json --updater 2.0.0
+
+  cpp-windows:
+    name: C++-Kern (Windows, MSVC)
+    runs-on: windows-2025
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+
+      - name: Konfigurieren
+        run: cmake -S . -B build -A x64
+
+      - name: Bauen
+        run: cmake --build build --config Debug --parallel
+
+      - name: Tests
+        run: ctest --test-dir build -C Debug --output-on-failure
+
+      - name: kwtool ausprobieren
+        shell: bash
+        run: |
+          set -euo pipefail
+          kw=build/tools/kwtool/Debug/kwtool.exe
+          $kw version
+          $kw resolve "Strip(0).A1"
+          $kw verify tests/data/hello.txt tests/data/test.pub

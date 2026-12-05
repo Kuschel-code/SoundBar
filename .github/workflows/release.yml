@@ -1,0 +1,168 @@
+# KlangWerk – Release bauen, signieren und als GitHub-Release veröffentlichen.
+#
+# Auslöser:  Tag v<SemVer> (z. B. v2.0.0-alpha.1; muss zu version.json passen) → echtes Release
+#            manuell (workflow_dispatch) → Probelauf: alles bauen und signieren, nur als Artefakt
+# Ergebnis:  KlangWerk-<v>-win-x64.zip, Delta zur Vorversion, release-manifest.json(.minisig),
+#            SHA256SUMS(.minisig) – Format: tools/release/make_release.py, Prüfung: core/include/kw/update.hpp
+# Secrets:   MINISIGN_SECRET_KEY (Pflicht; tools/release/new_signing_key.py)
+#            WINDOWS_CERT_PFX_BASE64 + WINDOWS_CERT_PASSWORD (optional, Authenticode; sonst unsigniert)
+# Treiber:   Die Attestation-Signatur über das Partner Center kommt mit dem Treiber (Phase 3).
+
+name: Release
+
+on:
+  push:
+    tags: ["v[0-9]*"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build:
+    name: Windows-Build
+    runs-on: windows-2025
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+      driver: ${{ steps.version.outputs.driver }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+
+      - name: Version bestimmen
+        id: version
+        shell: bash
+        run: |
+          app=$(python -c "import json; print(json.load(open('version.json'))['app'])")
+          driver=$(python -c "import json; print(json.load(open('version.json'))['driver'])")
+          if [[ "$GITHUB_REF_TYPE" == "tag" && "${GITHUB_REF_NAME#v}" != "$app" ]]; then
+            echo "::error::Tag $GITHUB_REF_NAME passt nicht zu version.json ($app)"
+            exit 1
+          fi
+          echo "version=$app" >> "$GITHUB_OUTPUT"
+          echo "driver=$driver" >> "$GITHUB_OUTPUT"
+
+      - name: Bauen (Release, x64)
+        shell: bash
+        run: |
+          cmake -S . -B build -A x64 -DKW_BUILD_TESTS=OFF
+          cmake --build build --config Release --parallel
+          cmake --install build --config Release --prefix dist/app
+
+      - name: Authenticode-Signatur
+        shell: pwsh
+        env:
+          CERT: ${{ secrets.WINDOWS_CERT_PFX_BASE64 }}
+          CERT_PASSWORD: ${{ secrets.WINDOWS_CERT_PASSWORD }}
+        run: |
+          if (-not $env:CERT) {
+            Write-Output "::notice::Kein Code-Signing-Zertifikat hinterlegt – EXE/DLL bleiben unsigniert (Entwicklungsstand)."
+            exit 0
+          }
+          $pfx = Join-Path $env:RUNNER_TEMP "kw.pfx"
+          [IO.File]::WriteAllBytes($pfx, [Convert]::FromBase64String($env:CERT))
+          $signtool = Get-ChildItem "C:\Program Files (x86)\Windows Kits\10\bin\*\x64\signtool.exe" |
+            Sort-Object FullName -Descending | Select-Object -First 1
+          $failed = $false
+          Get-ChildItem dist/app -Recurse -Include *.exe, *.dll | ForEach-Object {
+            & $signtool.FullName sign /fd SHA256 /td SHA256 /tr http://timestamp.digicert.com /f $pfx /p $env:CERT_PASSWORD $_.FullName
+            if ($LASTEXITCODE -ne 0) { $failed = $true }
+          }
+          Remove-Item $pfx
+          if ($failed) { exit 1 }
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: app
+          path: dist/app
+          if-no-files-found: error
+
+  publish:
+    name: Release-Dateien, Signatur, GitHub-Release
+    needs: build
+    runs-on: ubuntu-24.04
+    env:
+      VERSION: ${{ needs.build.outputs.version }}
+      DRIVER: ${{ needs.build.outputs.driver }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: app
+          path: dist/app
+
+      - name: Vorversion für das Delta holen
+        run: |
+          mkdir -p previous
+          prev=$(gh release list --limit 100 --json tagName,isDraft \
+                   --jq '.[] | select(.isDraft | not) | .tagName' | grep -E '^v[0-9]' | grep -vx "v$VERSION" | head -n 1 || true)
+          if [[ -n "$prev" ]] && gh release download "$prev" --pattern release-manifest.json --dir previous; then
+            echo "PREVIOUS=previous/release-manifest.json" >> "$GITHUB_ENV"
+            echo "Delta gegen $prev"
+          else
+            echo "Keine Vorversion mit Manifest – nur Vollpaket."
+          fi
+
+      - name: Release-Dateien bauen
+        run: |
+          args=(--version "$VERSION" --app-dir dist/app --out dist/release --driver-version "$DRIVER")
+          if [[ -n "${PREVIOUS:-}" ]]; then args+=(--previous "$PREVIOUS"); fi
+          python tools/release/make_release.py "${args[@]}"
+
+      - name: Signieren (minisign)
+        env:
+          MINISIGN_SECRET_KEY: ${{ secrets.MINISIGN_SECRET_KEY }}
+        run: |
+          if [[ -z "$MINISIGN_SECRET_KEY" ]]; then
+            echo "::error::Secret MINISIGN_SECRET_KEY fehlt (tools/release/new_signing_key.py)"
+            exit 1
+          fi
+          sudo apt-get update -qq && sudo apt-get install -y -qq minisign
+          umask 077
+          printf '%s\n' "$MINISIGN_SECRET_KEY" > "$RUNNER_TEMP/kw.key"
+          for f in release-manifest.json SHA256SUMS; do
+            minisign -S -s "$RUNNER_TEMP/kw.key" -m "dist/release/$f" -t "klangwerk-release version=$VERSION file=$f"
+          done
+          rm -f "$RUNNER_TEMP/kw.key"
+          for f in release-manifest.json SHA256SUMS; do
+            minisign -Vm "dist/release/$f" -p keys/klangwerk-release.pub
+          done
+
+      - name: Änderungen (git-cliff)
+        if: github.ref_type == 'tag'
+        uses: orhun/git-cliff-action@v4
+        with:
+          config: cliff.toml
+          args: --latest --strip header
+        env:
+          OUTPUT: notes.md
+
+      - name: GitHub-Release anlegen
+        if: github.ref_type == 'tag'
+        run: |
+          flags=()
+          if [[ "$VERSION" == *-* ]]; then flags+=(--prerelease); fi
+          gh release create "$GITHUB_REF_NAME" dist/release/* --verify-tag \
+            --title "KlangWerk $VERSION" --notes-file notes.md "${flags[@]}"
+
+      - name: Probelauf als Artefakt
+        if: github.ref_type != 'tag'
+        uses: actions/upload-artifact@v4
+        with:
+          name: release-probelauf
+          path: dist/release
