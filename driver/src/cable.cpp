@@ -8,9 +8,7 @@ Cable g_cables[kCableCount];
 void* __cdecl operator new(size_t size, POOL_FLAGS flags, ULONG tag) noexcept {
     return ExAllocatePool2(flags, size, tag);  // zeroed
 }
-void __cdecl operator delete(void* p) noexcept {
-    if (p != nullptr) ExFreePoolWithTag(p, SB_POOLTAG);
-}
+// operator delete(void*) comes from stdunk.lib (CUnknown::Release uses it).
 void __cdecl operator delete(void* p, size_t) noexcept {
     if (p != nullptr) ExFreePoolWithTag(p, SB_POOLTAG);
 }
