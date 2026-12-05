@@ -1,4 +1,5 @@
 #include "sb/engine/engine.hpp"
+#include "sb/engine/mp3_writer.hpp"
 
 #include <algorithm>
 #include <chrono>
@@ -605,12 +606,17 @@ nlohmann::json Engine::recorder(const std::string& action) {
         if (recorder_.recording()) return {{"ok", true}, {"recording", true}, {"file", path_to_utf8(recorder_.file())}};
         std::string folder = as_str(store_->get("recorder.folder"));
         const std::filesystem::path dir = folder.empty() ? default_recordings_dir() : path_from_utf8(folder);
-        const std::string name = expand_file_pattern(as_str(store_->get("recorder.pattern"))) + ".wav";
+        const std::string format = as_str(store_->get("recorder.format"));
+        std::unique_ptr<AudioFileWriter> writer =
+            format == "mp3" ? make_mp3_writer(as_int(store_->get("recorder.mp3_kbps"), 192)) : make_audio_writer(format);
+        if (!writer) return {{"ok", false}, {"error", "the format " + format + " is not available on this system"}};
+        const std::string name = expand_file_pattern(as_str(store_->get("recorder.pattern"))) + writer->extension();
         const int channels = as_int(store_->get("recorder.channels"), 2);
         const std::string bits = as_str(store_->get("recorder.bits"));
         rec_bus_.store(std::clamp(as_int(store_->get("recorder.bus"), 0), 0, std::max(0, mixer_.buses() - 1)));
         std::string err;
-        if (!recorder_.start(dir / path_from_utf8(name), engine_rate_, channels, sample_format_from(bits.empty() ? "24" : bits), err))
+        if (!recorder_.start(std::move(writer), dir / path_from_utf8(name), engine_rate_, channels,
+                             sample_format_from(bits.empty() ? "24" : bits), err))
             return {{"ok", false}, {"error", err}};
     } else if (action == "stop") {
         recorder_.stop();

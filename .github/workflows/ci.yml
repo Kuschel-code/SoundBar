@@ -125,6 +125,11 @@ jobs:
       - name: Tests
         run: ctest --test-dir build --output-on-failure
 
+      - name: FLAC files from the tests pass the reference decoder
+        run: |
+          sudo apt-get install -y -qq flac > /dev/null
+          flac -t "${TMPDIR:-/tmp}/sb-test-16.flac" "${TMPDIR:-/tmp}/sb-test-24.flac"
+
       - name: Try sbtool
         run: |
           set -euo pipefail
