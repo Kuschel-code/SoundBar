@@ -55,6 +55,7 @@ struct Mixer::Program {
     dsp::FxParams fx;
     dsp::Reverb reverb;
     dsp::MultiTap delay;
+    dsp::MultibandComp mbcomp;
     std::vector<float> rev_in, dly_in, rev_out, dly_out;  // max_block × 2
     std::vector<std::unique_ptr<StripState>> strips;
     std::vector<std::unique_ptr<BusState>> buses;
@@ -74,6 +75,7 @@ void Mixer::configure(const MixerLayout& layout) {
     if (old != nullptr) p->fx.copy_from(old->fx);
     p->reverb.prepare(layout.sample_rate);
     p->delay.prepare(layout.sample_rate);
+    p->mbcomp.prepare(layout.sample_rate);
     for (auto* v : {&p->rev_in, &p->dly_in, &p->rev_out, &p->dly_out}) v->assign(static_cast<std::size_t>(p->max_block * 2), 0.0f);
 
     for (std::size_t b = 0; b < nb; ++b) {
@@ -249,7 +251,8 @@ void Mixer::process(const float* const* strip_in, float* const* bus_out, int fra
 
         if (fx_used) {
             p->reverb.process(p->fx, p->rev_in.data(), p->rev_out.data(), n);
-            p->delay.process(p->fx, p->dly_in.data(), p->dly_out.data(), n);
+            if (p->fx.dly_mode.load(std::memory_order_relaxed) == 1) p->mbcomp.process(p->fx, p->dly_in.data(), p->dly_out.data(), n);
+            else p->delay.process(p->fx, p->dly_in.data(), p->dly_out.data(), n);
         }
         for (std::size_t bi = 0; bi < nb; ++bi) {
             BusState& bus = *p->buses[bi];
