@@ -3,10 +3,10 @@
 #include <string>
 #include <vector>
 
-#include "kw/semver.hpp"
+#include "sb/semver.hpp"
 
-using kw::SemVer;
-using kw::SemVerRange;
+using sb::SemVer;
+using sb::SemVerRange;
 
 namespace {
 SemVer v(const char* s) {
@@ -16,7 +16,7 @@ SemVer v(const char* s) {
 }
 }  // namespace
 
-TEST_CASE("SemVer: gültige und ungültige Versionen") {
+TEST_CASE("SemVer: valid and invalid versions") {
     const SemVer a = v("2.0.0-alpha.1+build.5");
     CHECK(a.major == 2);
     CHECK(a.pre == std::vector<std::string>{"alpha", "1"});
@@ -26,7 +26,7 @@ TEST_CASE("SemVer: gültige und ungültige Versionen") {
         CHECK_MESSAGE(!SemVer::parse(bad).has_value(), bad);
 }
 
-TEST_CASE("SemVer: Rangfolge nach semver.org") {
+TEST_CASE("SemVer: precedence per semver.org") {
     const std::vector<const char*> order = {"1.0.0-alpha", "1.0.0-alpha.1", "1.0.0-alpha.beta", "1.0.0-beta",
                                             "1.0.0-beta.2", "1.0.0-beta.11", "1.0.0-rc.1", "1.0.0", "1.0.1", "1.1.0",
                                             "2.0.0-alpha.1", "2.0.0", "10.0.0"};
@@ -34,15 +34,15 @@ TEST_CASE("SemVer: Rangfolge nach semver.org") {
     CHECK(v("1.0.0+a") == v("1.0.0+b"));
 }
 
-TEST_CASE("SemVerRange: Bereiche und Vorabversionen") {
+TEST_CASE("SemVerRange: ranges and pre-releases") {
     const auto r = SemVerRange::parse(">=2.0.0 <3.0.0");
     REQUIRE(r.has_value());
     CHECK(r->contains(v("2.0.0")));
     CHECK(r->contains(v("2.9.9")));
     CHECK_FALSE(r->contains(v("3.0.0")));
     CHECK_FALSE(r->contains(v("1.9.9")));
-    CHECK_FALSE(r->contains(v("2.1.0-beta.1")));     // npm-Regel
-    CHECK(r->contains(v("2.1.0-beta.1"), true));     // für den Host zählt die Nummer
+    CHECK_FALSE(r->contains(v("2.1.0-beta.1")));     // npm rule
+    CHECK(r->contains(v("2.1.0-beta.1"), true));     // for the host the number counts
     CHECK_FALSE(r->contains(v("2.0.0-alpha.1"), true));
     const auto pre = SemVerRange::parse(">=2.0.0-alpha.1 <3.0.0");
     REQUIRE(pre.has_value());

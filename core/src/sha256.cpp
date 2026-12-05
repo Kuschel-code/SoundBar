@@ -1,11 +1,11 @@
-#include "kw/sha256.hpp"
+#include "sb/sha256.hpp"
 
 #include <algorithm>
 #include <cstring>
 #include <fstream>
 #include <vector>
 
-namespace kw {
+namespace sb {
 namespace {
 
 constexpr std::uint32_t K[64] = {
@@ -138,4 +138,4 @@ std::optional<std::string> sha256_file_hex(const std::filesystem::path& path) {
     return to_hex(s.finish());
 }
 
-}  // namespace kw
+}  // namespace sb

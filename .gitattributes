@@ -2,5 +2,5 @@
 *.png binary
 *.ico binary
 *.wav binary
-*.kwapp binary
+*.sbapp binary
 *.zip binary

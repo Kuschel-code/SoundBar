@@ -1,0 +1,24 @@
+# Source of the app package (tools/release/make_app_package.py, format: docs/apps.md 3–4).
+# Data-only app: the stage folder is filled by prepare.py from i18n/ (one JSON file per language).
+# id, name, summary, category, permissions, features, depends and the components must
+# match model/apps.toml – model/generate.py checks this.
+
+id          = "sb.language-pack"
+name        = "Language Pack"
+summary     = "Translates the interface into more than 30 languages – from Chinese, Hindi, Spanish and Arabic to German, Japanese and Swahili."
+category    = "tools"
+publisher   = "SoundBar"
+license     = "see repository"
+homepage    = "https://github.com/Kuschel-code/SoundBar/tree/main/apps/sb.language-pack"
+permissions = []
+features    = ["ui.languages"]
+depends     = []
+
+[requires]
+soundbar         = ">=1.0.0-alpha.1 <2.0.0"
+module_abi       = 0
+control_protocol = 1
+platform         = "windows-x64"
+
+[components.lang]
+dir = "lang"

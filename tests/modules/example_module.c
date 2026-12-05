@@ -1,12 +1,12 @@
-/* Beispiel-Audio-Modul für Tests: ein Verstärker-Knoten für Kanäle (App "kw.example", Version 1.0.0). */
-#include <klangwerk/kw_module.h>
+/* Example audio module for tests: a gain node for channels (app "sb.example", version 1.0.0). */
+#include <soundbar/sb_module.h>
 #include <stdlib.h>
 
 typedef struct gain_node {
     float gain;
 } gain_node;
 
-static void* gain_create(const kw_host* host) {
+static void* gain_create(const sb_host* host) {
     gain_node* n = (gain_node*)calloc(1, sizeof *n);
     (void)host;
     if (n != NULL) n->gain = 1.0f;
@@ -22,7 +22,7 @@ static int gain_prepare(void* self, double sample_rate, uint32_t max_frames, uin
     return channels > 0 ? 0 : -1;
 }
 
-static void gain_process(void* self, const kw_process_ctx* ctx) {
+static void gain_process(void* self, const sb_process_ctx* ctx) {
     const gain_node* n = (const gain_node*)self;
     const float g = ctx->params != NULL ? ctx->params[0] : n->gain;
     uint32_t c, i;
@@ -37,13 +37,13 @@ static uint32_t gain_latency(void* self) {
 
 static void gain_reset(void* self) { (void)self; }
 
-static const kw_node_type node_types[] = {
-    {"example_gain", "Beispiel-Verstärkung", KW_SLOT_STRIP, "strip[].example", gain_create, gain_destroy, gain_prepare,
+static const sb_node_type node_types[] = {
+    {"example_gain", "Example gain", SB_SLOT_STRIP, "strip[].example", gain_create, gain_destroy, gain_prepare,
      gain_process, gain_latency, gain_reset},
 };
 
-static const kw_module_info info = {KW_MODULE_ABI, "kw.example", "1.0.0", 1, node_types};
+static const sb_module_info info = {SB_MODULE_ABI, "sb.example", "1.0.0", 1, node_types};
 
-KW_MODULE_EXPORT const kw_module_info* kw_module_get(uint32_t host_abi) {
-    return host_abi == KW_MODULE_ABI ? &info : NULL;
+SB_MODULE_EXPORT const sb_module_info* sb_module_get(uint32_t host_abi) {
+    return host_abi == SB_MODULE_ABI ? &info : NULL;
 }

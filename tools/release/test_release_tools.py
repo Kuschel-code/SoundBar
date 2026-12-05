@@ -1,6 +1,6 @@
-"""Tests für make_app_package.py und make_catalog.py (Ende-zu-Ende in temporären Ordnern).
+"""Tests for make_app_package.py and make_catalog.py (end to end in temporary folders).
 
-Aufruf:  python3 -m unittest discover -s tools/release -p "test_*.py"
+Run:  python3 -m unittest discover -s tools/release -p "test_*.py"
 """
 
 from __future__ import annotations
@@ -21,16 +21,16 @@ import make_catalog as cat  # noqa: E402
 
 APP_TOML = """\
 id = "{id}"
-name = "Beispiel"
-summary = "Test-App für die Paket-Werkzeuge."
+name = "Example"
+summary = "Test app for the package tools."
 category = "tools"
-publisher = "KlangWerk"
+publisher = "SoundBar"
 permissions = ["control.read"]
 features = ["cmf.ab_compare"]
 depends = []
 
 [requires]
-klangwerk = ">=2.0.0 <3.0.0"
+soundbar = ">=2.0.0 <3.0.0"
 module_abi = 1
 control_protocol = 1
 platform = "windows-x64"
@@ -44,14 +44,14 @@ settings_page = false
 """
 
 
-def make_app(root: Path, app_id: str = "kw.example") -> tuple[Path, Path]:
+def make_app(root: Path, app_id: str = "sb.example") -> tuple[Path, Path]:
     app = root / "apps" / app_id
     stage = root / "stage" / app_id
     (stage / "engine").mkdir(parents=True)
     (stage / "ui").mkdir(parents=True)
     app.mkdir(parents=True)
     (app / "app.toml").write_text(APP_TOML.format(id=app_id), encoding="utf-8")
-    (app / "README.md").write_text("# Beispiel\n", encoding="utf-8")
+    (app / "README.md").write_text("# Example\n", encoding="utf-8")
     (app / "icon.svg").write_text("<svg xmlns='http://www.w3.org/2000/svg'/>\n", encoding="utf-8")
     (stage / "engine" / "example.dll").write_bytes(b"MZ" + bytes(range(256)) * 8)
     (stage / "ui" / "index.js").write_text("export function mount() {}\n", encoding="utf-8")
@@ -60,20 +60,20 @@ def make_app(root: Path, app_id: str = "kw.example") -> tuple[Path, Path]:
 
 def publish(records: Path, out: Path, app_id: str, version: str, prerelease: bool = False,
             tag: str | None = None, folder: str | None = None, with_icon: bool = True) -> Path:
-    """Legt einen Release-Datensatz so an, wie ihn die CI mit `gh release view/download` erzeugt."""
+    """Creates a release record the way CI creates it with `gh release view/download`."""
     tag = tag or f"app-{app_id}-v{version}"
     rec = records / (folder or tag)
     rec.mkdir(parents=True)
-    pkg_name = f"{app_id}-{version}.kwapp"
-    (rec / "klangwerk-app.json").write_bytes((out / "klangwerk-app.json").read_bytes())
+    pkg_name = f"{app_id}-{version}.sbapp"
+    (rec / "soundbar-app.json").write_bytes((out / "soundbar-app.json").read_bytes())
     (rec / f"{pkg_name}.sha256").write_text((out / f"{pkg_name}.sha256").read_text(encoding="utf-8"), encoding="utf-8")
     assets = [{"name": pkg_name, "size": (out / pkg_name).stat().st_size},
-              {"name": "klangwerk-app.json", "size": 1}]
+              {"name": "soundbar-app.json", "size": 1}]
     if with_icon:
         assets.append({"name": "icon.svg", "size": 1})
     (rec / "release.json").write_text(json.dumps({
         "tagName": tag, "publishedAt": f"2026-12-0{1 + len(list(records.iterdir()))}T10:00:00Z",
-        "isPrerelease": prerelease, "body": f"Änderungen in {version}.", "assets": assets}), encoding="utf-8")
+        "isPrerelease": prerelease, "body": f"Changes in {version}.", "assets": assets}), encoding="utf-8")
     return rec
 
 
@@ -89,12 +89,12 @@ class PackageTests(unittest.TestCase):
     def test_package_contains_manifest_and_verified_files(self):
         out = self.root / "dist"
         res = pkg.make_package(self.app, self.stage, "1.0.0", out)
-        self.assertEqual(res["package"], "kw.example-1.0.0.kwapp")
+        self.assertEqual(res["package"], "sb.example-1.0.0.sbapp")
         with zipfile.ZipFile(out / res["package"]) as z:
             names = z.namelist()
-            self.assertEqual(names[0], "klangwerk-app.json")
-            inner = z.read("klangwerk-app.json")
-            self.assertEqual(inner, (out / "klangwerk-app.json").read_bytes())
+            self.assertEqual(names[0], "soundbar-app.json")
+            inner = z.read("soundbar-app.json")
+            self.assertEqual(inner, (out / "soundbar-app.json").read_bytes())
             manifest = json.loads(inner)
             for f in manifest["files"]:
                 data = z.read(f["path"])
@@ -104,8 +104,8 @@ class PackageTests(unittest.TestCase):
         self.assertIsNone(manifest["components"]["service"])
         self.assertEqual(manifest["icon"], "icon.svg")
         self.assertIn("README.md", [f["path"] for f in manifest["files"]])
-        digest_line = (out / "kw.example-1.0.0.kwapp.sha256").read_text(encoding="utf-8")
-        self.assertEqual(digest_line, f"{res['sha256']}  kw.example-1.0.0.kwapp\n")
+        digest_line = (out / "sb.example-1.0.0.sbapp.sha256").read_text(encoding="utf-8")
+        self.assertEqual(digest_line, f"{res['sha256']}  sb.example-1.0.0.sbapp\n")
 
     def test_package_is_reproducible(self):
         a = pkg.make_package(self.app, self.stage, "1.0.0", self.root / "a")
@@ -118,34 +118,36 @@ class PackageTests(unittest.TestCase):
 
     def test_rejects_missing_component_file(self):
         (self.stage / "engine" / "example.dll").unlink()
-        with self.assertRaisesRegex(pkg.PackageError, "fehlt im Paket"):
+        with self.assertRaisesRegex(pkg.PackageError, "missing from the package"):
             pkg.make_package(self.app, self.stage, "1.0.0", self.root / "x")
 
     def test_rejects_reserved_manifest_name_in_stage(self):
-        (self.stage / "klangwerk-app.json").write_text("{}", encoding="utf-8")
-        with self.assertRaisesRegex(pkg.PackageError, "reserviert"):
+        (self.stage / "soundbar-app.json").write_text("{}", encoding="utf-8")
+        with self.assertRaisesRegex(pkg.PackageError, "is reserved"):
             pkg.make_package(self.app, self.stage, "1.0.0", self.root / "x")
 
     def test_folder_name_must_match_id(self):
-        other = self.root / "apps" / "kw.anders"
+        other = self.root / "apps" / "sb.other"
         self.app.rename(other)
-        with self.assertRaisesRegex(pkg.PackageError, "Ordnername"):
+        with self.assertRaisesRegex(pkg.PackageError, "folder name"):
             pkg.make_package(other, self.stage, "1.0.0", self.root / "x")
 
     def test_repo_app_folders_are_packable(self):
-        """Jede apps/<id>/app.toml im Repository lässt sich mit Platzhalter-Dateien packen."""
+        """Every apps/<id>/app.toml in the repository can be packaged with placeholder files."""
         folders = sorted(p for p in REPO_APPS.iterdir() if p.is_dir()) if REPO_APPS.is_dir() else []
-        self.assertTrue(folders, "kein App-Ordner unter apps/")
+        self.assertTrue(folders, "no app folder under apps/")
         for app_dir in folders:
             with self.subTest(app=app_dir.name):
                 src = pkg.load_source(app_dir)
                 stage = self.root / "repo-stage" / app_dir.name
                 for comp, spec in src["components"].items():
                     ref = stage / spec[pkg.COMPONENT_FILE[comp]]
+                    if comp == "lang":
+                        ref = ref / "xx.json"
                     ref.parent.mkdir(parents=True, exist_ok=True)
-                    ref.write_bytes(b"Platzhalter\n")
+                    ref.write_bytes(b"placeholder\n")
                 res = pkg.make_package(app_dir, stage, "0.1.0", self.root / "repo-dist" / app_dir.name)
-                manifest = json.loads((self.root / "repo-dist" / app_dir.name / "klangwerk-app.json").read_text(encoding="utf-8"))
+                manifest = json.loads((self.root / "repo-dist" / app_dir.name / "soundbar-app.json").read_text(encoding="utf-8"))
                 self.assertEqual(manifest["id"], app_dir.name)
                 self.assertEqual(manifest["provides"]["features"], src["features"])
                 self.assertIn("README.md", [f["path"] for f in manifest["files"]])
@@ -153,7 +155,7 @@ class PackageTests(unittest.TestCase):
 
 
 class CatalogTests(unittest.TestCase):
-    CATEGORIES = {"tools": "Werkzeuge", "voice": "Stimme"}
+    CATEGORIES = {"tools": "Tools", "voice": "Voice"}
 
     def setUp(self):
         self._tmp = tempfile.TemporaryDirectory()
@@ -165,14 +167,14 @@ class CatalogTests(unittest.TestCase):
     def tearDown(self):
         self._tmp.cleanup()
 
-    def release(self, version: str, prerelease: bool = False, **kw) -> Path:
+    def release(self, version: str, prerelease: bool = False, **sb) -> Path:
         out = self.root / f"dist-{version}"
         pkg.make_package(self.app, self.stage, version, out)
-        return publish(self.records, out, "kw.example", version, prerelease, **kw)
+        return publish(self.records, out, "sb.example", version, prerelease, **sb)
 
     def build(self, previous: int = 41, keep: int = 5) -> dict:
-        return cat.build_catalog(cat.read_records(self.records), source="Kuschel-code/KlangWerk",
-                                 categories=self.CATEGORIES, preinstalled={"kw.example"},
+        return cat.build_catalog(cat.read_records(self.records), source="Kuschel-code/SoundBar",
+                                 categories=self.CATEGORIES, preinstalled={"sb.example"},
                                  previous_sequence=previous, keep=keep, generated="2026-12-05T14:02:11Z")
 
     def test_catalog_orders_versions_and_takes_metadata_from_newest_stable(self):
@@ -185,13 +187,13 @@ class CatalogTests(unittest.TestCase):
         self.assertEqual([v["version"] for v in app["versions"]], ["1.1.0-beta.1", "1.0.1", "1.0.0"])
         self.assertTrue(app["preinstalled"])
         self.assertEqual(app["icon_url"],
-                         "https://github.com/Kuschel-code/KlangWerk/releases/download/app-kw.example-v1.0.1/icon.svg")
+                         "https://github.com/Kuschel-code/SoundBar/releases/download/app-sb.example-v1.0.1/icon.svg")
         v = app["versions"][1]
-        self.assertEqual(v["package"]["url"], "https://github.com/Kuschel-code/KlangWerk/releases/download/"
-                                              "app-kw.example-v1.0.1/kw.example-1.0.1.kwapp")
-        manifest = (self.records / "app-kw.example-v1.0.1" / "klangwerk-app.json").read_bytes()
+        self.assertEqual(v["package"]["url"], "https://github.com/Kuschel-code/SoundBar/releases/download/"
+                                              "app-sb.example-v1.0.1/sb.example-1.0.1.sbapp")
+        manifest = (self.records / "app-sb.example-v1.0.1" / "soundbar-app.json").read_bytes()
         self.assertEqual(v["manifest_sha256"], hashlib.sha256(manifest).hexdigest())
-        self.assertEqual(v["changelog"], "Änderungen in 1.0.1.")
+        self.assertEqual(v["changelog"], "Changes in 1.0.1.")
 
     def test_keep_limits_versions(self):
         for ver in ("1.0.0", "1.0.1", "1.0.2"):
@@ -199,20 +201,20 @@ class CatalogTests(unittest.TestCase):
         self.assertEqual([v["version"] for v in self.build(keep=2)["apps"][0]["versions"]], ["1.0.2", "1.0.1"])
 
     def test_tag_must_match_manifest(self):
-        self.release("1.0.0", tag="app-kw.example-v9.9.9")
-        with self.assertRaisesRegex(cat.CatalogError, "passt nicht"):
+        self.release("1.0.0", tag="app-sb.example-v9.9.9")
+        with self.assertRaisesRegex(cat.CatalogError, "does not match"):
             self.build()
 
     def test_duplicate_version_is_rejected(self):
         self.release("1.0.0")
-        self.release("1.0.0", folder="kopie")
-        with self.assertRaisesRegex(cat.CatalogError, "doppelt"):
+        self.release("1.0.0", folder="copy")
+        with self.assertRaisesRegex(cat.CatalogError, "published twice"):
             self.build()
 
     def test_missing_checksum_file_is_rejected(self):
         rec = self.release("1.0.0")
-        (rec / "kw.example-1.0.0.kwapp.sha256").unlink()
-        with self.assertRaisesRegex(cat.CatalogError, "sha256 fehlt"):
+        (rec / "sb.example-1.0.0.sbapp.sha256").unlink()
+        with self.assertRaisesRegex(cat.CatalogError, "sha256 is missing"):
             self.build()
 
     def test_semver_precedence(self):

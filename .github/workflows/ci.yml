@@ -1,5 +1,5 @@
-# KlangWerk – Prüfungen bei jedem Push und Pull Request.
-# Datenmodell, Release-Werkzeuge, minisign-Format und der C++-Kern auf Linux (GCC) und Windows (MSVC).
+# SoundBar – checks on every push and pull request.
+# Data model and translations, release tools, minisign format and the C++ core on Linux (GCC) and Windows (MSVC).
 
 name: CI
 
@@ -12,7 +12,7 @@ permissions:
 
 jobs:
   model-and-tools:
-    name: Datenmodell und Release-Werkzeuge
+    name: Data model, translations and release tools
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
@@ -21,23 +21,23 @@ jobs:
         with:
           python-version: "3.13"
 
-      - name: pynacl für die minisign-Tests
+      - name: pynacl for the minisign tests
         run: pip install pynacl==1.5.0
 
-      - name: Datenmodell prüfen, Doku aktuell?
+      - name: Validate data model and translations, docs up to date?
         run: python model/generate.py --check
 
-      - name: Tests Datenmodell
+      - name: Data model tests
         run: python -m unittest discover -s model -p "test_*.py" -v
 
-      - name: Tests Release-Werkzeuge
+      - name: Release tool tests
         run: python -m unittest discover -s tools/release -p "test_*.py" -v
 
-      - name: Testdaten des C++-Kerns aktuell?
+      - name: C++ core test data up to date?
         run: python tests/data/make_vectors.py --check
 
   minisign-format:
-    name: minisign-Format gegen das echte minisign
+    name: minisign format against the real minisign
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
@@ -46,13 +46,13 @@ jobs:
         with:
           python-version: "3.13"
 
-      - name: Werkzeuge
+      - name: Tools
         run: |
           pip install pynacl==1.5.0
           sudo apt-get update -qq
           sudo apt-get install -y -qq minisign
 
-      - name: Python-Schlüssel und -Signaturen mit minisign prüfen (beide Richtungen)
+      - name: Verify Python keys and signatures with minisign (both directions)
         run: |
           set -euo pipefail
           work=$(mktemp -d)
@@ -65,30 +65,30 @@ jobs:
           kp = ms.generate()
           (work / "k.pub").write_text(ms.public_key_text(kp))
           (work / "k.key").write_text(ms.secret_key_text(kp))
-          (work / "a.txt").write_bytes(b"KlangWerk\n")
-          (work / "a.txt.minisig").write_text(ms.sign(kp, b"KlangWerk\n", "von python"))
+          (work / "a.txt").write_bytes(b"SoundBar\n")
+          (work / "a.txt.minisig").write_text(ms.sign(kp, b"SoundBar\n", "from python"))
           EOF
           minisign -Vm "$work/a.txt" -p "$work/k.pub"
-          echo "Probe" > "$work/b.txt"
-          minisign -S -s "$work/k.key" -m "$work/b.txt" -t "von minisign"
+          echo "probe" > "$work/b.txt"
+          minisign -S -s "$work/k.key" -m "$work/b.txt" -t "from minisign"
           python tools/release/minisign_py.py verify "$work/b.txt" "$work/k.pub"
-          if minisign -Vm "$work/b.txt" -p keys/klangwerk-release.pub; then
-            echo "::error::fremde Signatur wurde akzeptiert"
+          if minisign -Vm "$work/b.txt" -p keys/soundbar-release.pub; then
+            echo "::error::a foreign signature was accepted"
             exit 1
           fi
 
-      - name: Testdaten des C++-Kerns mit minisign prüfen
+      - name: Verify the C++ core test data with minisign
         run: |
           set -euo pipefail
           minisign -Vm tests/data/hello.txt -p tests/data/test.pub
           minisign -Vm tests/data/catalog.json -p tests/data/test.pub
           minisign -Vm tests/data/release-manifest-2.0.1.json -p tests/data/test.pub
-          echo "Probe" > "$RUNNER_TEMP/c.txt"
-          minisign -S -s tests/data/test.key -m "$RUNNER_TEMP/c.txt" -t "testschluessel"
+          echo "probe" > "$RUNNER_TEMP/c.txt"
+          minisign -S -s tests/data/test.key -m "$RUNNER_TEMP/c.txt" -t "test key"
           minisign -Vm "$RUNNER_TEMP/c.txt" -p tests/data/test.pub
 
   cpp-linux:
-    name: C++-Kern (Linux, GCC)
+    name: C++ core (Linux, GCC)
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
@@ -97,27 +97,27 @@ jobs:
         with:
           python-version: "3.13"
 
-      - name: Konfigurieren
+      - name: Configure
         run: cmake -S . -B build -DCMAKE_BUILD_TYPE=Debug
 
-      - name: Bauen
+      - name: Build
         run: cmake --build build --parallel
 
       - name: Tests
         run: ctest --test-dir build --output-on-failure
 
-      - name: kwtool ausprobieren
+      - name: Try sbtool
         run: |
           set -euo pipefail
-          kw=build/tools/kwtool/kwtool
-          $kw version
-          $kw resolve "Strip(0).A1"
-          $kw verify tests/data/hello.txt tests/data/test.pub
-          $kw catalog tests/data/catalog.json --pubkey tests/data/test.pub --host 2.0.0
-          $kw plan-update tests/data/release-manifest-2.0.1.json --installed tests/data/release-manifest-2.0.0.json --updater 2.0.0
+          sb=build/tools/sbtool/sbtool
+          $sb version
+          $sb resolve "Strip(0).A1"
+          $sb verify tests/data/hello.txt tests/data/test.pub
+          $sb catalog tests/data/catalog.json --pubkey tests/data/test.pub --host 2.0.0
+          $sb plan-update tests/data/release-manifest-2.0.1.json --installed tests/data/release-manifest-2.0.0.json --updater 2.0.0
 
   cpp-windows:
-    name: C++-Kern (Windows, MSVC)
+    name: C++ core (Windows, MSVC)
     runs-on: windows-2025
     steps:
       - uses: actions/checkout@v4
@@ -126,20 +126,20 @@ jobs:
         with:
           python-version: "3.13"
 
-      - name: Konfigurieren
+      - name: Configure
         run: cmake -S . -B build -A x64
 
-      - name: Bauen
+      - name: Build
         run: cmake --build build --config Debug --parallel
 
       - name: Tests
         run: ctest --test-dir build -C Debug --output-on-failure
 
-      - name: kwtool ausprobieren
+      - name: Try sbtool
         shell: bash
         run: |
           set -euo pipefail
-          kw=build/tools/kwtool/Debug/kwtool.exe
-          $kw version
-          $kw resolve "Strip(0).A1"
-          $kw verify tests/data/hello.txt tests/data/test.pub
+          sb=build/tools/sbtool/Debug/sbtool.exe
+          $sb version
+          $sb resolve "Strip(0).A1"
+          $sb verify tests/data/hello.txt tests/data/test.pub

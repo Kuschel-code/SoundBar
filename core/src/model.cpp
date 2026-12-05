@@ -1,13 +1,13 @@
-#include "kw/model.hpp"
+#include "sb/model.hpp"
 
 #include <algorithm>
 #include <cmath>
 #include <fstream>
 #include <iterator>
 
-#include "kw/error.hpp"
+#include "sb/error.hpp"
 
-namespace kw {
+namespace sb {
 namespace {
 
 std::string lower(std::string_view s) {
@@ -67,15 +67,15 @@ Registry Registry::from_json(std::string_view params_json) {
     try {
         doc = nlohmann::json::parse(params_json.begin(), params_json.end());
     } catch (const nlohmann::json::exception& e) {
-        throw Error(std::string("params.json ist kein gültiges JSON: ") + e.what());
+        throw Error(std::string("params.json is not valid JSON: ") + e.what());
     }
     if (!doc.is_object() || !doc.contains("params") || !doc["params"].is_array())
-        throw Error("params.json: Liste \"params\" fehlt");
+        throw Error("params.json: list \"params\" is missing");
     Registry r;
     for (const auto& j : doc["params"]) {
         ParamInfo p;
         p.path = str_of(j, "path");
-        if (p.path.empty()) throw Error("params.json: Parameter ohne Pfad");
+        if (p.path.empty()) throw Error("params.json: parameter without path");
         p.name = str_of(j, "name");
         p.type = str_of(j, "type");
         p.unit = str_of(j, "unit");
@@ -115,7 +115,7 @@ Registry Registry::from_json(std::string_view params_json) {
 
 Registry Registry::from_file(const std::filesystem::path& params_json) {
     std::ifstream in(params_json, std::ios::binary);
-    if (!in) throw Error("Datei nicht lesbar: " + params_json.string());
+    if (!in) throw Error("file not readable: " + params_json.string());
     const std::string text((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
     return from_json(text);
 }
@@ -158,4 +158,4 @@ std::optional<double> Registry::clamp(const ParamInfo& p, double value, bool exp
     return value;
 }
 
-}  // namespace kw
+}  // namespace sb

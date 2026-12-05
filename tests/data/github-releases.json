@@ -6,19 +6,19 @@
     "assets": [
       {
         "name": "release-manifest.json",
-        "browser_download_url": "https://github.com/Kuschel-code/KlangWerk/releases/download/v2.2.0/release-manifest.json"
+        "browser_download_url": "https://github.com/Kuschel-code/SoundBar/releases/download/v2.2.0/release-manifest.json"
       },
       {
         "name": "release-manifest.json.minisig",
-        "browser_download_url": "https://github.com/Kuschel-code/KlangWerk/releases/download/v2.2.0/release-manifest.json.minisig"
+        "browser_download_url": "https://github.com/Kuschel-code/SoundBar/releases/download/v2.2.0/release-manifest.json.minisig"
       },
       {
         "name": "SHA256SUMS",
-        "browser_download_url": "https://github.com/Kuschel-code/KlangWerk/releases/download/v2.2.0/SHA256SUMS"
+        "browser_download_url": "https://github.com/Kuschel-code/SoundBar/releases/download/v2.2.0/SHA256SUMS"
       },
       {
         "name": "SHA256SUMS.minisig",
-        "browser_download_url": "https://github.com/Kuschel-code/KlangWerk/releases/download/v2.2.0/SHA256SUMS.minisig"
+        "browser_download_url": "https://github.com/Kuschel-code/SoundBar/releases/download/v2.2.0/SHA256SUMS.minisig"
       }
     ]
   },
@@ -29,19 +29,19 @@
     "assets": [
       {
         "name": "release-manifest.json",
-        "browser_download_url": "https://github.com/Kuschel-code/KlangWerk/releases/download/v2.1.0-nightly.20261205/release-manifest.json"
+        "browser_download_url": "https://github.com/Kuschel-code/SoundBar/releases/download/v2.1.0-nightly.20261205/release-manifest.json"
       },
       {
         "name": "release-manifest.json.minisig",
-        "browser_download_url": "https://github.com/Kuschel-code/KlangWerk/releases/download/v2.1.0-nightly.20261205/release-manifest.json.minisig"
+        "browser_download_url": "https://github.com/Kuschel-code/SoundBar/releases/download/v2.1.0-nightly.20261205/release-manifest.json.minisig"
       },
       {
         "name": "SHA256SUMS",
-        "browser_download_url": "https://github.com/Kuschel-code/KlangWerk/releases/download/v2.1.0-nightly.20261205/SHA256SUMS"
+        "browser_download_url": "https://github.com/Kuschel-code/SoundBar/releases/download/v2.1.0-nightly.20261205/SHA256SUMS"
       },
       {
         "name": "SHA256SUMS.minisig",
-        "browser_download_url": "https://github.com/Kuschel-code/KlangWerk/releases/download/v2.1.0-nightly.20261205/SHA256SUMS.minisig"
+        "browser_download_url": "https://github.com/Kuschel-code/SoundBar/releases/download/v2.1.0-nightly.20261205/SHA256SUMS.minisig"
       }
     ]
   },
@@ -52,19 +52,19 @@
     "assets": [
       {
         "name": "release-manifest.json",
-        "browser_download_url": "https://github.com/Kuschel-code/KlangWerk/releases/download/v2.1.0-beta.1/release-manifest.json"
+        "browser_download_url": "https://github.com/Kuschel-code/SoundBar/releases/download/v2.1.0-beta.1/release-manifest.json"
       },
       {
         "name": "release-manifest.json.minisig",
-        "browser_download_url": "https://github.com/Kuschel-code/KlangWerk/releases/download/v2.1.0-beta.1/release-manifest.json.minisig"
+        "browser_download_url": "https://github.com/Kuschel-code/SoundBar/releases/download/v2.1.0-beta.1/release-manifest.json.minisig"
       },
       {
         "name": "SHA256SUMS",
-        "browser_download_url": "https://github.com/Kuschel-code/KlangWerk/releases/download/v2.1.0-beta.1/SHA256SUMS"
+        "browser_download_url": "https://github.com/Kuschel-code/SoundBar/releases/download/v2.1.0-beta.1/SHA256SUMS"
       },
       {
         "name": "SHA256SUMS.minisig",
-        "browser_download_url": "https://github.com/Kuschel-code/KlangWerk/releases/download/v2.1.0-beta.1/SHA256SUMS.minisig"
+        "browser_download_url": "https://github.com/Kuschel-code/SoundBar/releases/download/v2.1.0-beta.1/SHA256SUMS.minisig"
       }
     ]
   },
@@ -75,42 +75,42 @@
     "assets": [
       {
         "name": "release-manifest.json",
-        "browser_download_url": "https://github.com/Kuschel-code/KlangWerk/releases/download/catalog/release-manifest.json"
+        "browser_download_url": "https://github.com/Kuschel-code/SoundBar/releases/download/catalog/release-manifest.json"
       },
       {
         "name": "release-manifest.json.minisig",
-        "browser_download_url": "https://github.com/Kuschel-code/KlangWerk/releases/download/catalog/release-manifest.json.minisig"
+        "browser_download_url": "https://github.com/Kuschel-code/SoundBar/releases/download/catalog/release-manifest.json.minisig"
       },
       {
         "name": "SHA256SUMS",
-        "browser_download_url": "https://github.com/Kuschel-code/KlangWerk/releases/download/catalog/SHA256SUMS"
+        "browser_download_url": "https://github.com/Kuschel-code/SoundBar/releases/download/catalog/SHA256SUMS"
       },
       {
         "name": "SHA256SUMS.minisig",
-        "browser_download_url": "https://github.com/Kuschel-code/KlangWerk/releases/download/catalog/SHA256SUMS.minisig"
+        "browser_download_url": "https://github.com/Kuschel-code/SoundBar/releases/download/catalog/SHA256SUMS.minisig"
       }
     ]
   },
   {
-    "tag_name": "app-kw.soundboard-v1.0.0",
+    "tag_name": "app-sb.soundboard-v1.0.0",
     "prerelease": false,
     "draft": false,
     "assets": [
       {
         "name": "release-manifest.json",
-        "browser_download_url": "https://github.com/Kuschel-code/KlangWerk/releases/download/app-kw.soundboard-v1.0.0/release-manifest.json"
+        "browser_download_url": "https://github.com/Kuschel-code/SoundBar/releases/download/app-sb.soundboard-v1.0.0/release-manifest.json"
       },
       {
         "name": "release-manifest.json.minisig",
-        "browser_download_url": "https://github.com/Kuschel-code/KlangWerk/releases/download/app-kw.soundboard-v1.0.0/release-manifest.json.minisig"
+        "browser_download_url": "https://github.com/Kuschel-code/SoundBar/releases/download/app-sb.soundboard-v1.0.0/release-manifest.json.minisig"
       },
       {
         "name": "SHA256SUMS",
-        "browser_download_url": "https://github.com/Kuschel-code/KlangWerk/releases/download/app-kw.soundboard-v1.0.0/SHA256SUMS"
+        "browser_download_url": "https://github.com/Kuschel-code/SoundBar/releases/download/app-sb.soundboard-v1.0.0/SHA256SUMS"
       },
       {
         "name": "SHA256SUMS.minisig",
-        "browser_download_url": "https://github.com/Kuschel-code/KlangWerk/releases/download/app-kw.soundboard-v1.0.0/SHA256SUMS.minisig"
+        "browser_download_url": "https://github.com/Kuschel-code/SoundBar/releases/download/app-sb.soundboard-v1.0.0/SHA256SUMS.minisig"
       }
     ]
   },
@@ -121,19 +121,19 @@
     "assets": [
       {
         "name": "release-manifest.json",
-        "browser_download_url": "https://github.com/Kuschel-code/KlangWerk/releases/download/v2.0.1/release-manifest.json"
+        "browser_download_url": "https://github.com/Kuschel-code/SoundBar/releases/download/v2.0.1/release-manifest.json"
       },
       {
         "name": "release-manifest.json.minisig",
-        "browser_download_url": "https://github.com/Kuschel-code/KlangWerk/releases/download/v2.0.1/release-manifest.json.minisig"
+        "browser_download_url": "https://github.com/Kuschel-code/SoundBar/releases/download/v2.0.1/release-manifest.json.minisig"
       },
       {
         "name": "SHA256SUMS",
-        "browser_download_url": "https://github.com/Kuschel-code/KlangWerk/releases/download/v2.0.1/SHA256SUMS"
+        "browser_download_url": "https://github.com/Kuschel-code/SoundBar/releases/download/v2.0.1/SHA256SUMS"
       },
       {
         "name": "SHA256SUMS.minisig",
-        "browser_download_url": "https://github.com/Kuschel-code/KlangWerk/releases/download/v2.0.1/SHA256SUMS.minisig"
+        "browser_download_url": "https://github.com/Kuschel-code/SoundBar/releases/download/v2.0.1/SHA256SUMS.minisig"
       }
     ]
   },
@@ -144,19 +144,19 @@
     "assets": [
       {
         "name": "release-manifest.json",
-        "browser_download_url": "https://github.com/Kuschel-code/KlangWerk/releases/download/v2.0.0/release-manifest.json"
+        "browser_download_url": "https://github.com/Kuschel-code/SoundBar/releases/download/v2.0.0/release-manifest.json"
       },
       {
         "name": "release-manifest.json.minisig",
-        "browser_download_url": "https://github.com/Kuschel-code/KlangWerk/releases/download/v2.0.0/release-manifest.json.minisig"
+        "browser_download_url": "https://github.com/Kuschel-code/SoundBar/releases/download/v2.0.0/release-manifest.json.minisig"
       },
       {
         "name": "SHA256SUMS",
-        "browser_download_url": "https://github.com/Kuschel-code/KlangWerk/releases/download/v2.0.0/SHA256SUMS"
+        "browser_download_url": "https://github.com/Kuschel-code/SoundBar/releases/download/v2.0.0/SHA256SUMS"
       },
       {
         "name": "SHA256SUMS.minisig",
-        "browser_download_url": "https://github.com/Kuschel-code/KlangWerk/releases/download/v2.0.0/SHA256SUMS.minisig"
+        "browser_download_url": "https://github.com/Kuschel-code/SoundBar/releases/download/v2.0.0/SHA256SUMS.minisig"
       }
     ]
   },
@@ -166,8 +166,8 @@
     "draft": false,
     "assets": [
       {
-        "name": "KlangWerk-Setup.exe",
-        "browser_download_url": "https://github.com/Kuschel-code/KlangWerk/releases/download/v1.9.0/KlangWerk-Setup.exe"
+        "name": "SoundBar-Setup.exe",
+        "browser_download_url": "https://github.com/Kuschel-code/SoundBar/releases/download/v1.9.0/SoundBar-Setup.exe"
       }
     ]
   }

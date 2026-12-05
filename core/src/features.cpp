@@ -1,13 +1,13 @@
-#include "kw/features.hpp"
+#include "sb/features.hpp"
 
 #include <fstream>
 #include <iterator>
 
 #include <nlohmann/json.hpp>
 
-#include "kw/error.hpp"
+#include "sb/error.hpp"
 
-namespace kw {
+namespace sb {
 namespace {
 
 std::string str_of(const nlohmann::json& j, const char* key) {
@@ -22,15 +22,15 @@ FeatureSet FeatureSet::from_json(std::string_view features_json) {
     try {
         doc = nlohmann::json::parse(features_json.begin(), features_json.end());
     } catch (const nlohmann::json::exception& e) {
-        throw Error(std::string("features.json ist kein gültiges JSON: ") + e.what());
+        throw Error(std::string("features.json is not valid JSON: ") + e.what());
     }
     if (!doc.is_object() || !doc.contains("features") || !doc["features"].is_array())
-        throw Error("features.json: Liste \"features\" fehlt");
+        throw Error("features.json: list \"features\" is missing");
     FeatureSet fs;
     for (const auto& j : doc["features"]) {
         FeatureInfo f;
         f.id = str_of(j, "id");
-        if (f.id.empty()) throw Error("features.json: Funktion ohne ID");
+        if (f.id.empty()) throw Error("features.json: feature without ID");
         f.name = str_of(j, "name");
         f.group = str_of(j, "group");
         f.origin = str_of(j, "origin");
@@ -42,19 +42,19 @@ FeatureSet FeatureSet::from_json(std::string_view features_json) {
         if (j.contains("deps") && j["deps"].is_array())
             for (const auto& d : j["deps"])
                 if (d.is_string()) f.deps.push_back(d.get<std::string>());
-        if (fs.by_id_.count(f.id) != 0) throw Error("features.json: doppelte ID " + f.id);
+        if (fs.by_id_.count(f.id) != 0) throw Error("features.json: duplicate ID " + f.id);
         fs.by_id_[f.id] = fs.items_.size();
         fs.items_.push_back(std::move(f));
     }
     for (const auto& f : fs.items_)
         for (const auto& d : f.deps)
-            if (fs.by_id_.count(d) == 0) throw Error("features.json: " + f.id + " braucht unbekannte Funktion " + d);
+            if (fs.by_id_.count(d) == 0) throw Error("features.json: " + f.id + " needs unknown feature " + d);
     return fs;
 }
 
 FeatureSet FeatureSet::from_file(const std::filesystem::path& features_json) {
     std::ifstream in(features_json, std::ios::binary);
-    if (!in) throw Error("Datei nicht lesbar: " + features_json.string());
+    if (!in) throw Error("file not readable: " + features_json.string());
     const std::string text((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
     return from_json(text);
 }
@@ -73,7 +73,7 @@ std::set<std::string> FeatureSet::profile(char profile) const {
 
 std::vector<std::string> FeatureSet::enable(std::set<std::string>& on, const std::string& id) const {
     const FeatureInfo* root = find(id);
-    if (root == nullptr) throw Error("unbekannte Funktion " + id);
+    if (root == nullptr) throw Error("unknown feature " + id);
     std::vector<std::string> added;
     std::vector<const FeatureInfo*> stack{root};
     std::set<std::string> visiting;
@@ -108,12 +108,12 @@ std::vector<std::string> FeatureSet::dependents(const std::set<std::string>& on,
 }
 
 std::vector<std::string> FeatureSet::disable(std::set<std::string>& on, const std::string& id, bool cascade) const {
-    if (find(id) == nullptr) throw Error("unbekannte Funktion " + id);
+    if (find(id) == nullptr) throw Error("unknown feature " + id);
     auto deps = dependents(on, id);
     if (!deps.empty() && !cascade) {
         std::string list;
         for (const auto& d : deps) list += (list.empty() ? "" : ", ") + d;
-        throw Error(id + " wird noch gebraucht von: " + list);
+        throw Error(id + " is still needed by: " + list);
     }
     on.erase(id);
     for (const auto& d : deps) on.erase(d);
@@ -129,4 +129,4 @@ std::set<std::string> FeatureSet::required_apps(const std::set<std::string>& on)
     return apps;
 }
 
-}  // namespace kw
+}  // namespace sb

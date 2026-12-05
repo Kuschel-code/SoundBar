@@ -1,14 +1,14 @@
-# KlangWerk – App veröffentlichen und App-Katalog erneuern
+# SoundBar – publish an app and renew the app catalog
 #
-# Auslöser:  git tag app-<id>-v<version>  &&  git push origin app-<id>-v<version>
-#            z. B. app-kw.voice-tools-v1.0.0
-# Ergebnis:  Release "app-<id>-v<version>" mit .kwapp, Prüfsumme, Manifest (+ icon.svg)
-#            und neu erzeugter, signierter Katalog im Release "catalog".
-# Manuell:   "Run workflow" erzeugt nur den Katalog neu (z. B. nach dem Löschen eines Releases).
+# Trigger:   git tag app-<id>-v<version>  &&  git push origin app-<id>-v<version>
+#            e.g. app-sb.voice-tools-v1.0.0 or app-sb.language-pack-v1.0.0
+# Result:    release "app-<id>-v<version>" with .sbapp, checksum, manifest (+ icon.svg)
+#            and a newly generated, signed catalog in the release "catalog".
+# Manually:  "Run workflow" only regenerates the catalog (e.g. after deleting a release).
 #
-# Secret:    MINISIGN_SECRET_KEY – Inhalt der minisign-Schlüsseldatei, erzeugt mit
-#            `minisign -G -W` (ohne Passwort; geschützt nur als GitHub-Secret, Kopie offline aufbewahren).
-# Format und Ablauf: docs/apps.md
+# Secret:    MINISIGN_SECRET_KEY – content of the minisign key file, created with
+#            tools/release/new_signing_key.py (no password; protected only as a GitHub secret, keep an offline copy).
+# Format and flow: docs/apps.md; language pack: docs/i18n.md
 
 name: Apps
 
@@ -39,31 +39,31 @@ jobs:
         with:
           python-version: "3.13"
 
-      - name: Tag zerlegen
+      - name: Split the tag
         id: tag
         shell: bash
         run: |
           tag="$GITHUB_REF_NAME"
           if [[ ! "$tag" =~ ^app-(.+)-v([0-9]+\.[0-9]+\.[0-9]+.*)$ ]]; then
-            echo "::error::Tag $tag hat nicht die Form app-<id>-v<version>"; exit 1
+            echo "::error::tag $tag does not have the form app-<id>-v<version>"; exit 1
           fi
           app_id="${BASH_REMATCH[1]}"; version="${BASH_REMATCH[2]}"
           if [[ ! -f "apps/$app_id/app.toml" ]]; then
-            echo "::error::apps/$app_id/app.toml fehlt"; exit 1
+            echo "::error::apps/$app_id/app.toml is missing"; exit 1
           fi
           prerelease=false; [[ "$version" == *-* ]] && prerelease=true
           { echo "app_id=$app_id"; echo "version=$version"; echo "prerelease=$prerelease"; } >> "$GITHUB_OUTPUT"
 
-      - name: Audio-Modul / Dienst bauen
+      - name: Build audio module / service
         if: hashFiles(format('apps/{0}/CMakeLists.txt', steps.tag.outputs.app_id)) != ''
         shell: bash
         run: |
           cmake -S "apps/${{ steps.tag.outputs.app_id }}" -B build/app -A x64 \
-                -DKW_APP_VERSION="${{ steps.tag.outputs.version }}"
+                -DSB_APP_VERSION="${{ steps.tag.outputs.version }}"
           cmake --build build/app --config Release
           cmake --install build/app --config Release --prefix build/stage
 
-      - name: UI-Teil bauen
+      - name: Build the UI part
         if: hashFiles(format('apps/{0}/ui/package.json', steps.tag.outputs.app_id)) != ''
         shell: bash
         working-directory: apps/${{ steps.tag.outputs.app_id }}/ui
@@ -71,10 +71,17 @@ jobs:
           npm ci
           npm run build -- --outDir "$GITHUB_WORKSPACE/build/stage/ui"
 
-      # Authenticode-Signierung der DLL/EXE folgt, sobald das Zertifikat vorhanden ist
-      # (docs/architektur.md 6.6 und 11.5). Ohne Signatur prüft der App-Manager nur minisign + SHA-256.
+      # Authenticode signing of the DLL/EXE follows once the certificate is available
+      # (docs/architecture.md 6.6 and 11.5). Without it the App Manager checks minisign + SHA-256 only.
 
-      - name: Paket schnüren
+      - name: Prepare data files (prepare.py, e.g. the language pack)
+        if: hashFiles(format('apps/{0}/prepare.py', steps.tag.outputs.app_id)) != ''
+        shell: bash
+        run: |
+          python model/generate.py --check
+          python "apps/${{ steps.tag.outputs.app_id }}/prepare.py" build/stage
+
+      - name: Build the package
         shell: bash
         run: |
           mkdir -p build/stage
@@ -101,7 +108,7 @@ jobs:
           name: app-package
           path: dist
 
-      - name: Änderungen dieser Version heraussuchen
+      - name: Pick the changes of this version
         env:
           APP_ID: ${{ needs.package.outputs.app_id }}
           VERSION: ${{ needs.package.outputs.version }}
@@ -118,14 +125,14 @@ jobs:
           pathlib.Path("notes.md").write_text(notes + "\n", encoding="utf-8")
           EOF
 
-      - name: Release anlegen
+      - name: Create the release
         env:
           GH_TOKEN: ${{ github.token }}
           APP_ID: ${{ needs.package.outputs.app_id }}
           VERSION: ${{ needs.package.outputs.version }}
           PRERELEASE: ${{ needs.package.outputs.prerelease }}
         run: |
-          name=$(jq -r .name dist/klangwerk-app.json)
+          name=$(jq -r .name dist/soundbar-app.json)
           flags=(--latest=false)
           [[ "$PRERELEASE" == "true" ]] && flags+=(--prerelease)
           gh release create "$GITHUB_REF_NAME" dist/* --repo "$GITHUB_REPOSITORY" \
@@ -142,10 +149,10 @@ jobs:
         with:
           python-version: "3.13"
 
-      - name: minisign installieren
+      - name: Install minisign
         run: sudo apt-get update && sudo apt-get install -y minisign
 
-      - name: App-Releases einsammeln
+      - name: Collect the app releases
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -157,41 +164,41 @@ jobs:
             gh release view "$tag" --repo "$GITHUB_REPOSITORY" \
               --json tagName,publishedAt,isPrerelease,body,assets > "records/$tag/release.json"
             gh release download "$tag" --repo "$GITHUB_REPOSITORY" --dir "records/$tag" \
-              --pattern 'klangwerk-app.json' --pattern '*.kwapp.sha256'
+              --pattern 'soundbar-app.json' --pattern '*.sbapp.sha256'
           done
 
-      - name: Bisherigen Katalog holen (für die Sequenznummer)
+      - name: Fetch the previous catalog (for the sequence number)
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           mkdir -p previous
           gh release download catalog --repo "$GITHUB_REPOSITORY" --pattern catalog.json --dir previous \
-            || echo "Noch kein Katalog vorhanden – Sequenz beginnt bei 1."
+            || echo "No catalog yet – the sequence starts at 1."
 
-      - name: Katalog bauen
+      - name: Build the catalog
         run: |
           python tools/release/make_catalog.py --records records --source "$GITHUB_REPOSITORY" \
             --previous previous/catalog.json --out catalog.json
 
-      - name: Katalog signieren
+      - name: Sign the catalog
         env:
           MINISIGN_SECRET_KEY: ${{ secrets.MINISIGN_SECRET_KEY }}
         run: |
           if [[ -z "$MINISIGN_SECRET_KEY" ]]; then
-            echo "::error::Secret MINISIGN_SECRET_KEY fehlt – der App-Manager lädt nur signierte Kataloge."; exit 1
+            echo "::error::secret MINISIGN_SECRET_KEY is missing – the App Manager only loads signed catalogs."; exit 1
           fi
           umask 077
-          printf '%s\n' "$MINISIGN_SECRET_KEY" > kw.key
-          minisign -S -s kw.key -m catalog.json -t "klangwerk-catalog sequence=$(jq -r .sequence catalog.json)"
-          rm -f kw.key
+          printf '%s\n' "$MINISIGN_SECRET_KEY" > sb.key
+          minisign -S -s sb.key -m catalog.json -t "soundbar-catalog sequence=$(jq -r .sequence catalog.json)"
+          rm -f sb.key
 
-      - name: Release "catalog" ersetzen
+      - name: Replace the release "catalog"
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           if ! gh release view catalog --repo "$GITHUB_REPOSITORY" > /dev/null 2>&1; then
-            gh release create catalog --repo "$GITHUB_REPOSITORY" --title "App-Katalog" \
-              --notes "Wird von .github/workflows/apps.yml automatisch ersetzt. Nicht von Hand ändern." \
+            gh release create catalog --repo "$GITHUB_REPOSITORY" --title "App catalog" \
+              --notes "Replaced automatically by .github/workflows/apps.yml. Do not edit by hand." \
               --prerelease --latest=false
           fi
           gh release upload catalog catalog.json catalog.json.minisig --repo "$GITHUB_REPOSITORY" --clobber

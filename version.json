@@ -1,6 +1,6 @@
 {
-  "app": "2.0.0-alpha.1",
-  "driver": "2.0.0.1",
+  "app": "1.0.0-alpha.1",
+  "driver": "1.0.0.1",
   "control_protocol": 1,
   "module_abi": 1
 }

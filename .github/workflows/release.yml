@@ -1,12 +1,12 @@
-# KlangWerk – Release bauen, signieren und als GitHub-Release veröffentlichen.
+# SoundBar – build a release, sign it and publish it as a GitHub release.
 #
-# Auslöser:  Tag v<SemVer> (z. B. v2.0.0-alpha.1; muss zu version.json passen) → echtes Release
-#            manuell (workflow_dispatch) → Probelauf: alles bauen und signieren, nur als Artefakt
-# Ergebnis:  KlangWerk-<v>-win-x64.zip, Delta zur Vorversion, release-manifest.json(.minisig),
-#            SHA256SUMS(.minisig) – Format: tools/release/make_release.py, Prüfung: core/include/kw/update.hpp
-# Secrets:   MINISIGN_SECRET_KEY (Pflicht; tools/release/new_signing_key.py)
-#            WINDOWS_CERT_PFX_BASE64 + WINDOWS_CERT_PASSWORD (optional, Authenticode; sonst unsigniert)
-# Treiber:   Die Attestation-Signatur über das Partner Center kommt mit dem Treiber (Phase 3).
+# Trigger:   tag v<SemVer> (e.g. v1.0.0-alpha.1; must match version.json) → real release
+#            manually (workflow_dispatch) → dry run: build and sign everything, only as an artifact
+# Result:    SoundBar-<v>-win-x64.zip, delta to the previous version, release-manifest.json(.minisig),
+#            SHA256SUMS(.minisig) – format: tools/release/make_release.py, verification: core/include/sb/update.hpp
+# Secrets:   MINISIGN_SECRET_KEY (required; tools/release/new_signing_key.py)
+#            WINDOWS_CERT_PFX_BASE64 + WINDOWS_CERT_PASSWORD (optional, Authenticode; otherwise unsigned)
+# Driver:    attestation signing through the Partner Center comes with the driver (phase 3).
 
 name: Release
 
@@ -24,7 +24,7 @@ concurrency:
 
 jobs:
   build:
-    name: Windows-Build
+    name: Windows build
     runs-on: windows-2025
     outputs:
       version: ${{ steps.version.outputs.version }}
@@ -36,37 +36,37 @@ jobs:
         with:
           python-version: "3.13"
 
-      - name: Version bestimmen
+      - name: Determine the version
         id: version
         shell: bash
         run: |
           app=$(python -c "import json; print(json.load(open('version.json'))['app'])")
           driver=$(python -c "import json; print(json.load(open('version.json'))['driver'])")
           if [[ "$GITHUB_REF_TYPE" == "tag" && "${GITHUB_REF_NAME#v}" != "$app" ]]; then
-            echo "::error::Tag $GITHUB_REF_NAME passt nicht zu version.json ($app)"
+            echo "::error::tag $GITHUB_REF_NAME does not match version.json ($app)"
             exit 1
           fi
           echo "version=$app" >> "$GITHUB_OUTPUT"
           echo "driver=$driver" >> "$GITHUB_OUTPUT"
 
-      - name: Bauen (Release, x64)
+      - name: Build (Release, x64)
         shell: bash
         run: |
-          cmake -S . -B build -A x64 -DKW_BUILD_TESTS=OFF
+          cmake -S . -B build -A x64 -DSB_BUILD_TESTS=OFF
           cmake --build build --config Release --parallel
           cmake --install build --config Release --prefix dist/app
 
-      - name: Authenticode-Signatur
+      - name: Authenticode signing
         shell: pwsh
         env:
           CERT: ${{ secrets.WINDOWS_CERT_PFX_BASE64 }}
           CERT_PASSWORD: ${{ secrets.WINDOWS_CERT_PASSWORD }}
         run: |
           if (-not $env:CERT) {
-            Write-Output "::notice::Kein Code-Signing-Zertifikat hinterlegt – EXE/DLL bleiben unsigniert (Entwicklungsstand)."
+            Write-Output "::notice::No code signing certificate stored – EXE/DLL stay unsigned (development state)."
             exit 0
           }
-          $pfx = Join-Path $env:RUNNER_TEMP "kw.pfx"
+          $pfx = Join-Path $env:RUNNER_TEMP "sb.pfx"
           [IO.File]::WriteAllBytes($pfx, [Convert]::FromBase64String($env:CERT))
           $signtool = Get-ChildItem "C:\Program Files (x86)\Windows Kits\10\bin\*\x64\signtool.exe" |
             Sort-Object FullName -Descending | Select-Object -First 1
@@ -85,7 +85,7 @@ jobs:
           if-no-files-found: error
 
   publish:
-    name: Release-Dateien, Signatur, GitHub-Release
+    name: Release files, signature, GitHub release
     needs: build
     runs-on: ubuntu-24.04
     env:
@@ -106,44 +106,44 @@ jobs:
           name: app
           path: dist/app
 
-      - name: Vorversion für das Delta holen
+      - name: Fetch the previous version for the delta
         run: |
           mkdir -p previous
           prev=$(gh release list --limit 100 --json tagName,isDraft \
                    --jq '.[] | select(.isDraft | not) | .tagName' | grep -E '^v[0-9]' | grep -vx "v$VERSION" | head -n 1 || true)
           if [[ -n "$prev" ]] && gh release download "$prev" --pattern release-manifest.json --dir previous; then
             echo "PREVIOUS=previous/release-manifest.json" >> "$GITHUB_ENV"
-            echo "Delta gegen $prev"
+            echo "delta against $prev"
           else
-            echo "Keine Vorversion mit Manifest – nur Vollpaket."
+            echo "No previous version with a manifest – full package only."
           fi
 
-      - name: Release-Dateien bauen
+      - name: Build the release files
         run: |
           args=(--version "$VERSION" --app-dir dist/app --out dist/release --driver-version "$DRIVER")
           if [[ -n "${PREVIOUS:-}" ]]; then args+=(--previous "$PREVIOUS"); fi
           python tools/release/make_release.py "${args[@]}"
 
-      - name: Signieren (minisign)
+      - name: Sign (minisign)
         env:
           MINISIGN_SECRET_KEY: ${{ secrets.MINISIGN_SECRET_KEY }}
         run: |
           if [[ -z "$MINISIGN_SECRET_KEY" ]]; then
-            echo "::error::Secret MINISIGN_SECRET_KEY fehlt (tools/release/new_signing_key.py)"
+            echo "::error::secret MINISIGN_SECRET_KEY is missing (tools/release/new_signing_key.py)"
             exit 1
           fi
           sudo apt-get update -qq && sudo apt-get install -y -qq minisign
           umask 077
-          printf '%s\n' "$MINISIGN_SECRET_KEY" > "$RUNNER_TEMP/kw.key"
+          printf '%s\n' "$MINISIGN_SECRET_KEY" > "$RUNNER_TEMP/sb.key"
           for f in release-manifest.json SHA256SUMS; do
-            minisign -S -s "$RUNNER_TEMP/kw.key" -m "dist/release/$f" -t "klangwerk-release version=$VERSION file=$f"
+            minisign -S -s "$RUNNER_TEMP/sb.key" -m "dist/release/$f" -t "soundbar-release version=$VERSION file=$f"
           done
-          rm -f "$RUNNER_TEMP/kw.key"
+          rm -f "$RUNNER_TEMP/sb.key"
           for f in release-manifest.json SHA256SUMS; do
-            minisign -Vm "dist/release/$f" -p keys/klangwerk-release.pub
+            minisign -Vm "dist/release/$f" -p keys/soundbar-release.pub
           done
 
-      - name: Änderungen (git-cliff)
+      - name: Changes (git-cliff)
         if: github.ref_type == 'tag'
         uses: orhun/git-cliff-action@v4
         with:
@@ -152,17 +152,17 @@ jobs:
         env:
           OUTPUT: notes.md
 
-      - name: GitHub-Release anlegen
+      - name: Create the GitHub release
         if: github.ref_type == 'tag'
         run: |
           flags=()
           if [[ "$VERSION" == *-* ]]; then flags+=(--prerelease); fi
           gh release create "$GITHUB_REF_NAME" dist/release/* --verify-tag \
-            --title "KlangWerk $VERSION" --notes-file notes.md "${flags[@]}"
+            --title "SoundBar $VERSION" --notes-file notes.md "${flags[@]}"
 
-      - name: Probelauf als Artefakt
+      - name: Dry run as an artifact
         if: github.ref_type != 'tag'
         uses: actions/upload-artifact@v4
         with:
-          name: release-probelauf
+          name: release-dry-run
           path: dist/release

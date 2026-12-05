@@ -2,17 +2,17 @@
   "format": 1,
   "sequence": 7,
   "generated": "2026-12-05T12:00:00Z",
-  "source": "Kuschel-code/KlangWerk",
+  "source": "Kuschel-code/SoundBar",
   "categories": {
-    "tools": "Werkzeuge"
+    "tools": "Tools"
   },
   "apps": [
     {
-      "id": "kw.macro-buttons",
-      "name": "Macro-Buttons",
-      "summary": "Test-App Macro-Buttons",
+      "id": "sb.macro-buttons",
+      "name": "Macro Buttons",
+      "summary": "Test app Macro Buttons",
       "category": "tools",
-      "publisher": "KlangWerk",
+      "publisher": "SoundBar",
       "preinstalled": true,
       "icon_url": null,
       "versions": [
@@ -21,7 +21,7 @@
           "released": "2026-12-05T12:00:00Z",
           "prerelease": false,
           "requires": {
-            "klangwerk": ">=2.0.0 <3.0.0",
+            "soundbar": ">=2.0.0 <3.0.0",
             "module_abi": 0,
             "control_protocol": 1,
             "platform": "windows-x64"
@@ -29,21 +29,21 @@
           "depends": [],
           "permissions": [],
           "package": {
-            "url": "https://github.com/Kuschel-code/KlangWerk/releases/download/app-kw.macro-buttons-v1.2.0/kw.macro-buttons-1.2.0.kwapp",
+            "url": "https://github.com/Kuschel-code/SoundBar/releases/download/app-sb.macro-buttons-v1.2.0/sb.macro-buttons-1.2.0.sbapp",
             "size": 22,
-            "sha256": "41f4c4fe54604d98d086d7dd98bd400d981ebdd369c795c3d825b9a06a47ec69"
+            "sha256": "746e82fe2b22d734e7662ace5218c2f2ce2dc7d9aaadf3cee765837445ac33ca"
           },
-          "manifest_sha256": "c439983671435bf357b055ead82b2729a2ed7af909d1db125006a3b0e10d79e3",
+          "manifest_sha256": "8c31429e5ec328f58ab78ed0dda06a6cf7aeca0e84c9810d36120fa2230bfd70",
           "changelog": "Version 1.2.0"
         }
       ]
     },
     {
-      "id": "kw.soundboard",
+      "id": "sb.soundboard",
       "name": "Soundboard",
-      "summary": "Test-App Soundboard",
+      "summary": "Test app Soundboard",
       "category": "tools",
-      "publisher": "KlangWerk",
+      "publisher": "SoundBar",
       "preinstalled": false,
       "icon_url": null,
       "versions": [
@@ -52,21 +52,21 @@
           "released": "2026-12-05T12:00:00Z",
           "prerelease": true,
           "requires": {
-            "klangwerk": ">=2.0.0 <3.0.0",
+            "soundbar": ">=2.0.0 <3.0.0",
             "module_abi": 1,
             "control_protocol": 1,
             "platform": "windows-x64"
           },
           "depends": [
-            "kw.macro-buttons"
+            "sb.macro-buttons"
           ],
           "permissions": [],
           "package": {
-            "url": "https://github.com/Kuschel-code/KlangWerk/releases/download/app-kw.soundboard-v1.1.0-beta.1/kw.soundboard-1.1.0-beta.1.kwapp",
+            "url": "https://github.com/Kuschel-code/SoundBar/releases/download/app-sb.soundboard-v1.1.0-beta.1/sb.soundboard-1.1.0-beta.1.sbapp",
             "size": 26,
-            "sha256": "2814f918a3042a0bf4df04c608898ceeaceafe4d97c833ec7c1c698dc3aa6fe5"
+            "sha256": "f4faf7948af379ad718cba92ce42f313c0f8befce4b640978af2d19a85257556"
           },
-          "manifest_sha256": "15c042e387b6c8a7a44c41f3feb9fbb94444387f48c1966fc74856352a4db199",
+          "manifest_sha256": "e16e38ae86e18c49f0e374af98393bf5b133c2a4508779de36b4ca725d205c42",
           "changelog": "Version 1.1.0-beta.1"
         },
         {
@@ -74,21 +74,21 @@
           "released": "2026-12-05T12:00:00Z",
           "prerelease": false,
           "requires": {
-            "klangwerk": ">=2.0.0 <3.0.0",
+            "soundbar": ">=2.0.0 <3.0.0",
             "module_abi": 1,
             "control_protocol": 1,
             "platform": "windows-x64"
           },
           "depends": [
-            "kw.macro-buttons"
+            "sb.macro-buttons"
           ],
           "permissions": [],
           "package": {
-            "url": "https://github.com/Kuschel-code/KlangWerk/releases/download/app-kw.soundboard-v1.0.0/kw.soundboard-1.0.0.kwapp",
+            "url": "https://github.com/Kuschel-code/SoundBar/releases/download/app-sb.soundboard-v1.0.0/sb.soundboard-1.0.0.sbapp",
             "size": 19,
-            "sha256": "732fb43659ef51bac17967d59cb84452aad68dee2d92b259823b967ba8cbcda4"
+            "sha256": "9edd636b7c97bb8220937a1e7dbe75b46b1ac2697b2ef7fd1740d23a6558197c"
           },
-          "manifest_sha256": "53c03318ee80ce332e9fcc3ccf27da695c79f4c4215ea54631d15f791a7488c1",
+          "manifest_sha256": "20ac9aee0309c699df5b0107b76b487c1d32a7049b42d5575ee401ddc233ec68",
           "changelog": "Version 1.0.0"
         },
         {
@@ -96,31 +96,31 @@
           "released": "2026-12-05T12:00:00Z",
           "prerelease": false,
           "requires": {
-            "klangwerk": ">=1.0.0 <2.0.0",
+            "soundbar": ">=1.0.0 <2.0.0",
             "module_abi": 1,
             "control_protocol": 1,
             "platform": "windows-x64"
           },
           "depends": [
-            "kw.macro-buttons"
+            "sb.macro-buttons"
           ],
           "permissions": [],
           "package": {
-            "url": "https://github.com/Kuschel-code/KlangWerk/releases/download/app-kw.soundboard-v0.9.0/kw.soundboard-0.9.0.kwapp",
+            "url": "https://github.com/Kuschel-code/SoundBar/releases/download/app-sb.soundboard-v0.9.0/sb.soundboard-0.9.0.sbapp",
             "size": 19,
-            "sha256": "e1e77b9db32099f6443a88b8ba9b3d6a8619daf3668d3333adfd0b5aa2b6b69a"
+            "sha256": "78c62accf35d74c607efbc4dfd09d3f48b7ceb40954d69be9941f467f65dd87e"
           },
-          "manifest_sha256": "3a59607824de69cf3d2a0140140d99872e63c50dc16248ea16308f2ec2146e81",
+          "manifest_sha256": "1dd7f608f8e411d0cb747b5458d0f92c6f88c4637911b67382105631815bd560",
           "changelog": "Version 0.9.0"
         }
       ]
     },
     {
-      "id": "kw.vst3-host",
-      "name": "VST3-Plugins",
-      "summary": "Test-App VST3-Plugins",
+      "id": "sb.vst3-host",
+      "name": "VST3 Plugins",
+      "summary": "Test app VST3 Plugins",
       "category": "tools",
-      "publisher": "KlangWerk",
+      "publisher": "SoundBar",
       "preinstalled": false,
       "icon_url": null,
       "versions": [
@@ -129,7 +129,7 @@
           "released": "2026-12-05T12:00:00Z",
           "prerelease": false,
           "requires": {
-            "klangwerk": ">=2.1.0 <3.0.0",
+            "soundbar": ">=2.1.0 <3.0.0",
             "module_abi": 1,
             "control_protocol": 1,
             "platform": "windows-x64"
@@ -137,21 +137,21 @@
           "depends": [],
           "permissions": [],
           "package": {
-            "url": "https://github.com/Kuschel-code/KlangWerk/releases/download/app-kw.vst3-host-v1.0.0/kw.vst3-host-1.0.0.kwapp",
+            "url": "https://github.com/Kuschel-code/SoundBar/releases/download/app-sb.vst3-host-v1.0.0/sb.vst3-host-1.0.0.sbapp",
             "size": 18,
-            "sha256": "449528dae5983e35f3ee7132ef9ec90d624b90c0e897eb1a363c58844e2c75a5"
+            "sha256": "28041d96efd19bec288297bb104af4fc148be6e8304ee1600d6d4758433a508c"
           },
-          "manifest_sha256": "bfaa5e409907ae32f9dd0630ccc833c672e16c77119d44bab727373472e698e8",
+          "manifest_sha256": "12d3b5bbcec6dd98714c0d6020bbeff542852d2f7a4c47f3c9ad36f3e31c8cf7",
           "changelog": "Version 1.0.0"
         }
       ]
     },
     {
-      "id": "kw.kreis-a",
-      "name": "Kreis A",
-      "summary": "Test-App Kreis A",
+      "id": "sb.cycle-a",
+      "name": "Cycle A",
+      "summary": "Test app Cycle A",
       "category": "tools",
-      "publisher": "KlangWerk",
+      "publisher": "SoundBar",
       "preinstalled": false,
       "icon_url": null,
       "versions": [
@@ -160,31 +160,31 @@
           "released": "2026-12-05T12:00:00Z",
           "prerelease": false,
           "requires": {
-            "klangwerk": ">=2.0.0",
+            "soundbar": ">=2.0.0",
             "module_abi": 0,
             "control_protocol": 1,
             "platform": "windows-x64"
           },
           "depends": [
-            "kw.kreis-b"
+            "sb.cycle-b"
           ],
           "permissions": [],
           "package": {
-            "url": "https://github.com/Kuschel-code/KlangWerk/releases/download/app-kw.kreis-a-v1.0.0/kw.kreis-a-1.0.0.kwapp",
+            "url": "https://github.com/Kuschel-code/SoundBar/releases/download/app-sb.cycle-a-v1.0.0/sb.cycle-a-1.0.0.sbapp",
             "size": 16,
-            "sha256": "307648b21eff7297582b1c43ef20920aca96e829a7f397bc48dea97b8fb9e5f5"
+            "sha256": "ff51379c94a77608d4ba783b37d8e03c0a2a032fd6742169cd4292a4f9300e01"
           },
-          "manifest_sha256": "a258919e5ee767ca0b2c0dfa9c1e53dd9c4a8a7ea1a3ce33bb35c82abae1b77e",
+          "manifest_sha256": "c04069b410a280e269e99c6763649fe3ed497c09646d144fdfa648108bc4a19a",
           "changelog": "Version 1.0.0"
         }
       ]
     },
     {
-      "id": "kw.kreis-b",
-      "name": "Kreis B",
-      "summary": "Test-App Kreis B",
+      "id": "sb.cycle-b",
+      "name": "Cycle B",
+      "summary": "Test app Cycle B",
       "category": "tools",
-      "publisher": "KlangWerk",
+      "publisher": "SoundBar",
       "preinstalled": false,
       "icon_url": null,
       "versions": [
@@ -193,21 +193,21 @@
           "released": "2026-12-05T12:00:00Z",
           "prerelease": false,
           "requires": {
-            "klangwerk": ">=2.0.0",
+            "soundbar": ">=2.0.0",
             "module_abi": 0,
             "control_protocol": 1,
             "platform": "windows-x64"
           },
           "depends": [
-            "kw.kreis-a"
+            "sb.cycle-a"
           ],
           "permissions": [],
           "package": {
-            "url": "https://github.com/Kuschel-code/KlangWerk/releases/download/app-kw.kreis-b-v1.0.0/kw.kreis-b-1.0.0.kwapp",
+            "url": "https://github.com/Kuschel-code/SoundBar/releases/download/app-sb.cycle-b-v1.0.0/sb.cycle-b-1.0.0.sbapp",
             "size": 16,
-            "sha256": "46939f36f402eadd55dd564ab673bd4cc37cabee73647eeceb797f3da103a9f5"
+            "sha256": "412c9ec2d111c02294246a5732b38e4d304b7675be4e3dd176df11ff6aa00461"
           },
-          "manifest_sha256": "4396fe525453ca76a5bc969dac644ed9bd4e78e8020c150bf6f0c00157bedb68",
+          "manifest_sha256": "0c1298a55dcbc377eb8acf8324171141992d55a718b1a85efa44006b9b3589fd",
           "changelog": "Version 1.0.0"
         }
       ]

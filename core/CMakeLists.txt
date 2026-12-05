@@ -1,6 +1,6 @@
-# Portabler Kern: Datenmodell, Funktionsschalter, SemVer, SHA-256, minisign, Update-Logik,
-# App-Katalog, App-Pakete und AppHost. Plattformteile in platform_win.cpp / platform_posix.cpp.
-add_library(kw_core STATIC
+# Portable core: data model, feature switches, SemVer, SHA-256, minisign, update logic,
+# app catalog, app packages, AppHost and translations. Platform parts in platform_win.cpp / platform_posix.cpp.
+add_library(sb_core STATIC
   src/build_info.cpp
   src/semver.cpp
   src/sha256.cpp
@@ -13,22 +13,23 @@ add_library(kw_core STATIC
   src/catalog.cpp
   src/app_package.cpp
   src/apphost.cpp
-  src/catalog_client.cpp)
+  src/catalog_client.cpp
+  src/i18n.cpp)
 
 if(WIN32)
-  target_sources(kw_core PRIVATE src/platform_win.cpp)
-  target_link_libraries(kw_core PRIVATE winhttp bcrypt)
+  target_sources(sb_core PRIVATE src/platform_win.cpp)
+  target_link_libraries(sb_core PRIVATE winhttp bcrypt)
 else()
-  target_sources(kw_core PRIVATE src/platform_posix.cpp)
-  target_link_libraries(kw_core PRIVATE ${CMAKE_DL_LIBS})
+  target_sources(sb_core PRIVATE src/platform_posix.cpp)
+  target_link_libraries(sb_core PRIVATE ${CMAKE_DL_LIBS})
 endif()
 
-target_include_directories(kw_core PUBLIC include)
-target_link_libraries(kw_core PUBLIC kw_json kw_sdk PRIVATE kw_monocypher kw_miniz)
-target_compile_definitions(kw_core PRIVATE
-  KW_VERSION="${KW_VERSION}"
-  KW_DRIVER_VERSION="${KW_DRIVER_VERSION}"
-  KW_CONTROL_PROTOCOL=${KW_CONTROL_PROTOCOL}
-  KW_MODULE_ABI_VERSION=${KW_MODULE_ABI}
-  KW_RELEASE_PUBKEY="${KW_RELEASE_PUBKEY}")
-kw_warnings(kw_core)
+target_include_directories(sb_core PUBLIC include)
+target_link_libraries(sb_core PUBLIC sb_json sb_sdk PRIVATE sb_monocypher sb_miniz)
+target_compile_definitions(sb_core PRIVATE
+  SB_VERSION="${SB_VERSION}"
+  SB_DRIVER_VERSION="${SB_DRIVER_VERSION}"
+  SB_CONTROL_PROTOCOL=${SB_CONTROL_PROTOCOL}
+  SB_MODULE_ABI_VERSION=${SB_MODULE_ABI}
+  SB_RELEASE_PUBKEY="${SB_RELEASE_PUBKEY}")
+sb_warnings(sb_core)

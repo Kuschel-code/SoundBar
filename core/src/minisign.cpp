@@ -1,18 +1,18 @@
-#include "kw/minisign.hpp"
+#include "sb/minisign.hpp"
 
 #include <cstring>
 #include <fstream>
 #include <iterator>
 #include <vector>
 
-#include "kw/base64.hpp"
+#include "sb/base64.hpp"
 
 extern "C" {
 #include "monocypher-ed25519.h"
 #include "monocypher.h"
 }
 
-namespace kw {
+namespace sb {
 namespace {
 
 std::vector<std::string_view> lines_of(std::string_view text) {
@@ -64,7 +64,7 @@ std::optional<MinisignPublicKey> MinisignPublicKey::parse(std::string_view text)
 std::string MinisignPublicKey::key_id_hex() const {
     static const char digits[] = "0123456789ABCDEF";
     std::string out;
-    for (int i = 7; i >= 0; --i) {  // Little-Endian-Zahl, wie minisign sie anzeigt
+    for (int i = 7; i >= 0; --i) {  // little-endian number, as minisign shows it
         out += digits[key_id[static_cast<std::size_t>(i)] >> 4];
         out += digits[key_id[static_cast<std::size_t>(i)] & 0x0f];
     }
@@ -92,14 +92,14 @@ std::optional<MinisignSignature> MinisignSignature::parse(std::string_view text)
 
 const char* describe(VerifyStatus status) {
     switch (status) {
-        case VerifyStatus::ok: return "Signatur gültig";
-        case VerifyStatus::wrong_key: return "Signatur stammt von einem anderen Schlüssel";
-        case VerifyStatus::bad_signature: return "Signatur ungültig – Datei verändert oder beschädigt";
-        case VerifyStatus::bad_trusted_comment: return "vertrauenswürdiger Kommentar wurde verändert";
-        case VerifyStatus::legacy_not_allowed: return "alte Signaturform ohne Vorab-Hash nicht erlaubt";
-        case VerifyStatus::unreadable: return "Datei nicht lesbar";
+        case VerifyStatus::ok: return "signature valid";
+        case VerifyStatus::wrong_key: return "signature comes from a different key";
+        case VerifyStatus::bad_signature: return "invalid signature – file modified or damaged";
+        case VerifyStatus::bad_trusted_comment: return "trusted comment was modified";
+        case VerifyStatus::legacy_not_allowed: return "legacy signature form without prehash not allowed";
+        case VerifyStatus::unreadable: return "file not readable";
     }
-    return "unbekannt";
+    return "unknown";
 }
 
 std::array<std::uint8_t, 64> blake2b_512(const void* data, std::size_t size) {
@@ -150,4 +150,4 @@ VerifyStatus minisign_verify_file(const MinisignPublicKey& key, const MinisignSi
     return check_global(key, sig);
 }
 
-}  // namespace kw
+}  // namespace sb

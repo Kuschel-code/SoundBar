@@ -4,35 +4,35 @@
 #include <set>
 #include <string>
 
-#include "kw/error.hpp"
-#include "kw/features.hpp"
-#include "kw/model.hpp"
+#include "sb/error.hpp"
+#include "sb/features.hpp"
+#include "sb/model.hpp"
 
 namespace fs = std::filesystem;
 
 namespace {
-const fs::path model_dir = KW_MODEL_DIR;
+const fs::path model_dir = SB_MODEL_DIR;
 bool have_model() { return fs::exists(model_dir / "params.json") && fs::exists(model_dir / "features.json"); }
 }  // namespace
 
-TEST_CASE("Namen zerlegen") {
+TEST_CASE("Splitting names") {
     std::string pattern;
     std::vector<int> index;
-    REQUIRE(kw::split_indices("Strip(0).EQ.channel[1].cell[12].f", pattern, index));
+    REQUIRE(sb::split_indices("Strip(0).EQ.channel[1].cell[12].f", pattern, index));
     CHECK(pattern == "strip[].eq.channel[].cell[].f");
     CHECK(index == std::vector<int>{0, 1, 12});
-    CHECK_FALSE(kw::split_indices("strip[0", pattern, index));
-    CHECK_FALSE(kw::split_indices("strip(0].gain", pattern, index));
-    CHECK_FALSE(kw::split_indices("strip[].gain", pattern, index));
-    CHECK_FALSE(kw::split_indices("", pattern, index));
+    CHECK_FALSE(sb::split_indices("strip[0", pattern, index));
+    CHECK_FALSE(sb::split_indices("strip(0].gain", pattern, index));
+    CHECK_FALSE(sb::split_indices("strip[].gain", pattern, index));
+    CHECK_FALSE(sb::split_indices("", pattern, index));
 }
 
-TEST_CASE("Parameter-Register: kanonische und Voicemeeter-Namen") {
+TEST_CASE("Parameter registry: canonical and Voicemeeter names") {
     if (!have_model()) {
-        MESSAGE("Datenmodell fehlt (Python beim Konfigurieren nicht gefunden) – übersprungen");
+        MESSAGE("data model missing (Python not found at configure time) – skipped");
         return;
     }
-    const auto reg = kw::Registry::from_file(model_dir / "params.json");
+    const auto reg = sb::Registry::from_file(model_dir / "params.json");
     CHECK(reg.size() > 400);
 
     auto r = reg.resolve("Strip(0).Gain");
@@ -61,34 +61,34 @@ TEST_CASE("Parameter-Register: kanonische und Voicemeeter-Namen") {
 
     r = reg.resolve("soundboard.page[0].pad[3].gain");
     REQUIRE(r.has_value());
-    CHECK(r->param->app == "kw.soundboard");
+    CHECK(r->param->app == "sb.soundboard");
 
-    CHECK_FALSE(reg.resolve("strip[0].gibtsnicht").has_value());
-    CHECK_FALSE(reg.resolve("strip.gain").has_value());  // Index fehlt
+    CHECK_FALSE(reg.resolve("strip[0].doesnotexist").has_value());
+    CHECK_FALSE(reg.resolve("strip.gain").has_value());  // index missing
 }
 
-TEST_CASE("Parameter-Register: Bereiche und Sonderwerte") {
+TEST_CASE("Parameter registry: ranges and special values") {
     if (!have_model()) return;
-    const auto reg = kw::Registry::from_file(model_dir / "params.json");
-    const kw::ParamInfo* gain = reg.find("strip[].gain");
+    const auto reg = sb::Registry::from_file(model_dir / "params.json");
+    const sb::ParamInfo* gain = reg.find("strip[].gain");
     REQUIRE(gain != nullptr);
     CHECK(reg.clamp(*gain, 20, false) == doctest::Approx(12));
     CHECK(reg.clamp(*gain, 20, true) == doctest::Approx(20));
     CHECK(reg.clamp(*gain, -500, true) == doctest::Approx(-144));
-    const kw::ParamInfo* stop = reg.find("recorder.stop_after_s");
+    const sb::ParamInfo* stop = reg.find("recorder.stop_after_s");
     REQUIRE(stop != nullptr);
-    CHECK(reg.clamp(*stop, 0, false) == doctest::Approx(0));  // Sonderwert "aus"
-    const kw::ParamInfo* vban_sr = reg.find("vban.out[].sr");
+    CHECK(reg.clamp(*stop, 0, false) == doctest::Approx(0));  // special value "off"
+    const sb::ParamInfo* vban_sr = reg.find("vban.out[].sr");
     REQUIRE(vban_sr != nullptr);
     CHECK(reg.clamp(*vban_sr, 48000, false).has_value());
-    CHECK_FALSE(reg.clamp(*vban_sr, 47000, false).has_value());  // nicht in der VBAN-Tabelle
+    CHECK_FALSE(reg.clamp(*vban_sr, 47000, false).has_value());  // not in the VBAN table
 }
 
-TEST_CASE("Funktionsschalter: Profile, Abhängigkeiten, Apps") {
+TEST_CASE("Feature switches: profiles, dependencies, apps") {
     if (!have_model()) return;
-    const auto fs_ = kw::FeatureSet::from_file(model_dir / "features.json");
+    const auto fs_ = sb::FeatureSet::from_file(model_dir / "features.json");
     const auto potato = fs_.profile('P');
-    CHECK(potato.count("rec.recorder") == 1);  // Aufnahme ist eingebaut und an
+    CHECK(potato.count("rec.recorder") == 1);  // recording is built in and on
     CHECK(potato.count("rec.soundboard") == 0);
 
     std::set<std::string> on;
@@ -98,13 +98,13 @@ TEST_CASE("Funktionsschalter: Profile, Abhängigkeiten, Apps") {
     CHECK(on.count("rec.player") == 1);
     CHECK(on.count("ctl.hotkeys") == 1);
     CHECK(added.size() == 4);
-    CHECK(fs_.required_apps(on) == std::set<std::string>{"kw.soundboard", "kw.macro-buttons"});
+    CHECK(fs_.required_apps(on) == std::set<std::string>{"sb.soundboard", "sb.macro-buttons"});
 
     auto p = potato;
-    CHECK_THROWS_AS(fs_.disable(p, "ctl.macro", false), kw::Error);
+    CHECK_THROWS_AS(fs_.disable(p, "ctl.macro", false), sb::Error);
     const auto removed = fs_.disable(p, "ctl.macro", true);
     CHECK(p.count("ctl.gamepad") == 0);
     CHECK(!removed.empty());
-    CHECK(kw::feature_effective(true, true, std::nullopt, false) == false);
-    CHECK(kw::feature_effective(true, true, true, std::nullopt) == true);
+    CHECK(sb::feature_effective(true, true, std::nullopt, false) == false);
+    CHECK(sb::feature_effective(true, true, true, std::nullopt) == true);
 }

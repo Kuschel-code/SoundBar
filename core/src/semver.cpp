@@ -1,10 +1,10 @@
-#include "kw/semver.hpp"
+#include "sb/semver.hpp"
 
 #include <algorithm>
 #include <charconv>
 #include <system_error>
 
-namespace kw {
+namespace sb {
 namespace {
 
 bool is_digits(std::string_view s) {
@@ -42,12 +42,12 @@ std::optional<std::uint64_t> parse_number(std::string_view s) {
 int compare_ident(const std::string& a, const std::string& b) {
     const bool da = is_digits(a);
     const bool db = is_digits(b);
-    if (da && db) {  // ohne führende Nullen: erst Länge, dann Zeichen
+    if (da && db) {  // without leading zeros: length first, then characters
         if (a.size() != b.size()) return a.size() < b.size() ? -1 : 1;
         const int c = a.compare(b);
         return c < 0 ? -1 : (c > 0 ? 1 : 0);
     }
-    if (da) return -1;  // Zahlen sind kleiner als Text
+    if (da) return -1;  // numbers are lower than text
     if (db) return 1;
     const int c = a.compare(b);
     return c < 0 ? -1 : (c > 0 ? 1 : 0);
@@ -107,7 +107,7 @@ int compare(const SemVer& a, const SemVer& b) {
     if (a.minor != b.minor) return a.minor < b.minor ? -1 : 1;
     if (a.patch != b.patch) return a.patch < b.patch ? -1 : 1;
     if (a.pre.empty() && b.pre.empty()) return 0;
-    if (a.pre.empty()) return 1;  // Release > Vorabversion
+    if (a.pre.empty()) return 1;  // release > pre-release
     if (b.pre.empty()) return -1;
     const std::size_t n = std::min(a.pre.size(), b.pre.size());
     for (std::size_t i = 0; i < n; ++i) {
@@ -155,7 +155,7 @@ std::optional<SemVerRange> SemVerRange::parse(std::string_view text) {
             else if (tok.substr(0, 1) == "<") { c.op = Op::lt; skip = 1; }
             else if (tok.substr(0, 1) == "=") { c.op = Op::eq; skip = 1; }
             std::string_view version = tok.substr(skip);
-            if (version.empty()) {  // ">= 2.0.0": Version im nächsten Wort
+            if (version.empty()) {  // ">= 2.0.0": version in the next word
                 if (t + 1 >= tokens.size()) return std::nullopt;
                 version = tokens[++t];
             }
@@ -204,4 +204,4 @@ bool SemVerRange::contains(const SemVer& v, bool include_prerelease) const {
     return false;
 }
 
-}  // namespace kw
+}  // namespace sb
