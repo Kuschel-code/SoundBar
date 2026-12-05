@@ -21,6 +21,7 @@
 #include "sb/mixer.hpp"
 #include "sb/model.hpp"
 #include "sb/param_store.hpp"
+#include "sb/recorder.hpp"
 #include "sb/resampler.hpp"
 #include "sb/rt.hpp"
 
@@ -107,6 +108,7 @@ public:
     nlohmann::json devices();
     // UI strings in the requested language ("" = setting app.language, "system" = OS language).
     nlohmann::json strings(const std::string& language);
+    nlohmann::json recorder(const std::string& action);
     std::uint64_t cycles() const { return cycles_.load(); }
 
 private:
@@ -138,6 +140,8 @@ private:
     Mixer mixer_;
     std::unique_ptr<AudioApi> api_;
     std::unique_ptr<AppManager> apps_;
+    Recorder recorder_;
+    std::atomic<int> rec_bus_{0};
     bool catalog_fetched_ = false;
 
     std::recursive_mutex lock_;  // serializes control access (store, control, device changes)
@@ -167,5 +171,6 @@ private:
 
 std::filesystem::path default_state_dir();
 std::string system_language();
+std::filesystem::path default_recordings_dir();
 
 }  // namespace sb::engine

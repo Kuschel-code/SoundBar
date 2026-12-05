@@ -27,6 +27,12 @@ const defaults = (key) => {
   if (/\.mute$/.test(key)) return false;
   if (/\.(gain|layer\[\d+\])$/.test(key)) return 0;
   if (/\.label$/.test(key) || /device$/.test(key)) return '';
+  if (/\.(amount|x|trim)$/.test(key)) return 0;
+  if (/^strip\[\d+\]\.limit$/.test(key)) return 12;
+  if (/\.eq\.on$/.test(key)) return false;
+  if (/cell\[(\d+)\]\.freq$/.test(key)) return [80, 250, 800, 2500, 6000, 12000][Number(RegExp.$1)] ?? 1000;
+  if (/cell\[\d+\]\.gain$/.test(key)) return 0;
+  if (key === 'recorder.bus') return 0;
   if (/^strip\[\d+\]\.in\.channels$/.test(key)) return 2;
   return { 'ui.console_design': 'strips', 'ui.theme': 'dark', 'ui.accent': '#7FA7E8', 'ui.scale': 100, 'ui.density': 'compact',
     'app.language': 'system', 'engine.sr': 48000, 'engine.sr_source': 'a1' }[key];
@@ -34,11 +40,12 @@ const defaults = (key) => {
 const allKeys = () => {
   const keys = [];
   for (let s = 0; s < STRIPS; s++) {
-    for (const f of ['type', 'label', 'gain', 'mute', 'solo', 'mono', 'in.device', 'in.channels']) keys.push(`strip[${s}].${f}`);
+    for (const f of ['type', 'label', 'gain', 'mute', 'solo', 'mono', 'in.device', 'in.channels', 'in.trim', 'gate.amount', 'comp.amount', 'pan.x', 'limit', 'eq.on']) keys.push(`strip[${s}].${f}`);
+    for (let c = 0; c < 6; c++) keys.push(`strip[${s}].eq.ch[0].cell[${c}].gain`, `strip[${s}].eq.ch[0].cell[${c}].freq`);
     for (let b = 0; b < BUSES; b++) keys.push(`strip[${s}].route[${b}]`, `strip[${s}].layer[${b}]`);
   }
   for (let b = 0; b < BUSES; b++) for (const f of ['type', 'label', 'gain', 'mute', 'mono', 'out.device']) keys.push(`bus[${b}].${f}`);
-  keys.push('ui.console_design', 'ui.theme', 'ui.accent', 'ui.scale', 'ui.density', 'app.language', 'engine.sr', 'engine.sr_source');
+  keys.push('recorder.bus', 'ui.console_design', 'ui.theme', 'ui.accent', 'ui.scale', 'ui.density', 'app.language', 'engine.sr', 'engine.sr_source');
   return keys;
 };
 const get = (k) => (values.has(k) ? values.get(k) : defaults(k));
@@ -88,6 +95,7 @@ function set(key, value, source) {
   return { ok: true, path: key, value };
 }
 let phase = 0;
+const rec = { on: false, t0: 0 };
 function handle(req, client) {
   const r = { id: req.id, op: req.op, ok: true };
   switch (req.op) {
@@ -125,9 +133,14 @@ function handle(req, client) {
         m = get(`bus[${b}].mute`) ? -144 : m + Number(get(`bus[${b}].gain`));
         return [m, m - 1];
       });
-      return { ...r, strips, buses };
+      return { ...r, strips, buses, recorder: { recording: rec.on, seconds: rec.on ? (Date.now() - rec.t0) / 1000 : 0 } };
     }
     case 'i18n': return { ...r, ...i18n(req.language) };
+    case 'recorder': {
+      if (req.action === 'start' && !rec.on) { rec.on = true; rec.t0 = Date.now(); }
+      if (req.action === 'stop') rec.on = false;
+      return { ...r, recording: rec.on, seconds: rec.on ? (Date.now() - rec.t0) / 1000 : 0, file: rec.on ? '' : 'Documents/SoundBar/Recordings/SoundBar_mock.wav' };
+    }
     case 'apps': return { ...r, ...apps() };
     case 'apps_refresh': return r;
     case 'app_install': appState.set(req.app, { state: 'installed', enabled: true, installed: '1.0.0' }); return r;

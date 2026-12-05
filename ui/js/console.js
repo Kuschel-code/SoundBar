@@ -35,7 +35,8 @@ export function busName(store, b) {
 
 // Shared meter registry: the app polls "meters" and calls update().
 export class MeterHub {
-  constructor() { this.strips = new Map(); this.buses = new Map(); }
+  constructor() { this.strips = new Map(); this.buses = new Map(); this.other = new Set(); }
+  onData(fn) { this.other.add(fn); return () => this.other.delete(fn); }
   add(kind, index, ch, m) {
     const map = kind === 'strip' ? this.strips : this.buses;
     const key = index + ':' + ch;
@@ -54,6 +55,7 @@ export class MeterHub {
     };
     apply(this.strips, data.strips);
     apply(this.buses, data.buses);
+    for (const fn of this.other) fn(data);
   }
 }
 
@@ -295,11 +297,36 @@ function designC(scope, ctx) {
   return h('div', { class: 'sb-console sb-design-c' }, tabs, h('div', { class: 'sb-focus-body' }, focus, side));
 }
 
+function recorderBar(scope, ctx) {
+  const { conn, store, hub, buses } = ctx;
+  const time = h('span', { class: 'sb-mono sb-rec-time' }, '0:00');
+  const state = h('span', { class: 'sb-hint' }, t('ui.recorder.ready'));
+  const rec = h('button', { type: 'button', class: 'sb-btn sb-rec', 'aria-pressed': 'false' }, '● ' + t('ui.recorder.record'));
+  const stop = h('button', { type: 'button', class: 'sb-btn' }, '■ ' + t('ui.recorder.stop'));
+  const src = h('select', { class: 'sb-sel sb-rec-src', 'aria-label': paramLabel('recorder.bus') },
+    buses.map((b) => h('option', { value: b.index }, busName(store, b))));
+  src.addEventListener('change', () => store.set('recorder.bus', Number(src.value)));
+  scope.add(store.watch('recorder.bus', (v) => { src.value = String(v); }));
+  const fmt = (s) => `${Math.floor(s / 3600) ? Math.floor(s / 3600) + ':' : ''}${String(Math.floor(s / 60) % 60).padStart(Math.floor(s / 3600) ? 2 : 1, '0')}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
+  scope.add(hub.onData((d) => {
+    const r = d.recorder || {};
+    rec.setAttribute('aria-pressed', r.recording ? 'true' : 'false');
+    time.textContent = fmt(r.seconds || 0);
+    state.textContent = r.recording ? t('ui.recorder.recording') : t('ui.recorder.ready');
+  }));
+  rec.addEventListener('click', () => conn.request('recorder', { action: 'start' }));
+  stop.addEventListener('click', async () => {
+    const r = await conn.request('recorder', { action: 'stop' });
+    if (r.file) state.textContent = r.file;
+  });
+  return h('div', { class: 'sb-toolbar', role: 'toolbar', 'aria-label': t('ui.recorder.title') },
+    h('span', { class: 'sb-label' }, t('ui.recorder.title')), rec, stop, time, src, state);
+}
+
 export function renderConsole(scope, ctx) {
   const design = ctx.store.get('ui.console_design', 'strips');
-  if (design === 'matrix') return designB(scope, ctx);
-  if (design === 'focus') return designC(scope, ctx);
-  return designA(scope, ctx);
+  const body = design === 'matrix' ? designB(scope, ctx) : design === 'focus' ? designC(scope, ctx) : designA(scope, ctx);
+  return h('div', { class: 'sb-console-wrap' }, recorderBar(scope, ctx), body);
 }
 
 export { tp };

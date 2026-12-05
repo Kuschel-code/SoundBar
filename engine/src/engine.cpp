@@ -180,6 +180,7 @@ void Engine::stop() {
     }
     saver_cv_.notify_all();
     if (saver_.joinable()) saver_.join();
+    recorder_.stop();
     if (apps_) apps_->stop();
     std::lock_guard<std::recursive_mutex> lock(lock_);
     if (dirty_.load()) save_state();
@@ -315,6 +316,8 @@ void Engine::mix_cycle(float* master_out, int frames, int channels) {
         map_channels(bus_buf_[0].data(), layout.bus_channels[0], master_out + static_cast<std::ptrdiff_t>(done) * channels, channels, n);
         for (std::size_t b = 1; b < bus_port_.size(); ++b)
             if (bus_port_[b] != nullptr) bus_port_[b]->push(bus_buf_[b].data(), n, layout.bus_channels[b]);
+        const auto rb = static_cast<std::size_t>(rec_bus_.load(std::memory_order_relaxed));
+        if (rb < bus_buf_.size()) recorder_.push(bus_buf_[rb].data(), n, layout.bus_channels[rb]);
         done += n;
     }
     cycles_.fetch_add(1, std::memory_order_relaxed);
@@ -345,6 +348,10 @@ std::string Engine::command(const std::string& name, const nlohmann::json&) {
         saver_cv_.notify_all();
         return {};
     }
+    if (name == "record" || name == "stop") {
+        const auto r = recorder(name == "record" ? "start" : "stop");
+        return r.value("ok", false) ? std::string() : r.value("error", std::string("recorder error"));
+    }
     if (name == "reset") {
         store_->clear();
         sync_mixer(mixer_, *store_);
@@ -361,6 +368,7 @@ bool Engine::extra_op(const nlohmann::json& req, nlohmann::json& reply, ControlC
     else if (op == "devices") r = devices();
     else if (op == "status") r = status();
     else if (op == "i18n") r = strings(req.value("language", std::string()));
+    else if (op == "recorder") r = recorder(req.value("action", std::string("status")));
     else if (op.rfind("app", 0) == 0) {
         if (!apps_) {
             r = {{"ok", false}, {"error", "the App Manager is not enabled"}, {"apps", nlohmann::json::array()}};
@@ -414,7 +422,40 @@ nlohmann::json Engine::meters() {
         for (int c = 0; c < l.bus_channels[static_cast<std::size_t>(b)]; ++c) ch.push_back(round1(gain_to_db(mixer_.take_bus_peak(b, c))));
         buses.push_back(ch);
     }
-    return {{"ok", true}, {"strips", strips}, {"buses", buses}};
+    nlohmann::json comp = nlohmann::json::array();
+    for (int s = 0; s < mixer_.strips(); ++s) comp.push_back(round1(mixer_.strip_gain_reduction_db(s)));
+    return {{"ok", true}, {"strips", strips}, {"buses", buses}, {"gain_reduction", comp},
+            {"recorder", {{"recording", recorder_.recording()}, {"seconds", round1(recorder_.seconds())}}}};
+}
+
+std::filesystem::path default_recordings_dir() {
+#ifdef _WIN32
+    if (const char* p = std::getenv("USERPROFILE")) return path_from_utf8(p) / "Documents" / "SoundBar" / "Recordings";
+#else
+    if (const char* h = std::getenv("HOME")) return std::filesystem::path(h) / "Documents" / "SoundBar" / "Recordings";
+#endif
+    return std::filesystem::temp_directory_path() / "SoundBar" / "Recordings";
+}
+
+nlohmann::json Engine::recorder(const std::string& action) {
+    if (action == "start") {
+        if (recorder_.recording()) return {{"ok", true}, {"recording", true}, {"file", path_to_utf8(recorder_.file())}};
+        std::string folder = as_str(store_->get("recorder.folder"));
+        const std::filesystem::path dir = folder.empty() ? default_recordings_dir() : path_from_utf8(folder);
+        const std::string name = expand_file_pattern(as_str(store_->get("recorder.pattern"))) + ".wav";
+        const int channels = as_int(store_->get("recorder.channels"), 2);
+        const std::string bits = as_str(store_->get("recorder.bits"));
+        rec_bus_.store(std::clamp(as_int(store_->get("recorder.bus"), 0), 0, std::max(0, mixer_.buses() - 1)));
+        std::string err;
+        if (!recorder_.start(dir / path_from_utf8(name), engine_rate_, channels, sample_format_from(bits.empty() ? "24" : bits), err))
+            return {{"ok", false}, {"error", err}};
+    } else if (action == "stop") {
+        recorder_.stop();
+    } else if (action != "status") {
+        return {{"ok", false}, {"error", "unknown recorder action: " + action}};
+    }
+    return {{"ok", true}, {"recording", recorder_.recording()}, {"seconds", round1(recorder_.seconds())},
+            {"file", path_to_utf8(recorder_.file())}, {"overruns", recorder_.overruns()}};
 }
 
 nlohmann::json Engine::devices() {
@@ -551,6 +592,8 @@ void Engine::saver_loop() {
             }
             if (dirty_.load()) save_state();
             mixer_.collect_garbage();
+            const int stop_after = as_int(store_->get("recorder.stop_after_s"), 0);
+            if (stop_after > 0 && recorder_.recording() && recorder_.seconds() >= stop_after) recorder_.stop();
         }
         lk.lock();
     }

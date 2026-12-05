@@ -19,6 +19,7 @@
 
 #include "sb/engine/engine.hpp"
 #include "sb/engine/server.hpp"
+#include "sb/utf8.hpp"
 #include "sb/websocket.hpp"
 
 namespace fs = std::filesystem;
@@ -219,6 +220,19 @@ TEST_CASE("Engine with null devices: control server end to end") {
             CHECK(resp.find("200 OK") != std::string::npos);
             CHECK(resp.find("<title>SoundBar</title>") != std::string::npos);
         }
+        // Recorder: the test tone on A1 (strip 0 is muted above, so unmute first).
+        c.request({{"op", "set"}, {"path", "strip[0].mute"}, {"value", false}});
+        c.request({{"op", "set"}, {"path", "recorder.folder"}, {"value", sb::path_to_utf8(state / "rec")}});
+        r = c.request({{"op", "recorder"}, {"action", "start"}});
+        REQUIRE(r["ok"] == true);
+        std::this_thread::sleep_for(std::chrono::milliseconds(600));
+        r = c.request({{"op", "recorder"}, {"action", "stop"}});
+        CHECK(r["recording"] == false);
+        const fs::path take = sb::path_from_utf8(r["file"].get<std::string>());
+        REQUIRE(fs::exists(take));
+        CHECK(fs::file_size(take) > 44 + 48000 * 2 * 3 / 4);  // at least ~0.25 s of 24-bit stereo
+        c.request({{"op", "set"}, {"path", "strip[0].mute"}, {"value", true}});
+
         CHECK(c.request({{"op", "command"}, {"name", "shutdown"}})["ok"] == true);
         CHECK(engine.shutdown_requested());
         CHECK(engine.cycles() > 10);

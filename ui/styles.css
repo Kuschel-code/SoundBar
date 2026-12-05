@@ -56,6 +56,13 @@ h3 { margin: 12px 0 4px; }
 .sb-field { display: flex; flex-direction: column; gap: 2px; margin: 8px 0; }
 .sb-edit { position: absolute; inset-inline-start: 50%; bottom: 6px; transform: translateX(-50%); width: 74px; height: 26px; border: 1px solid var(--accent); border-radius: 2px; background: var(--bg); text-align: end; padding: 0 6px; font-size: 12px; z-index: 2; }
 
+/* Toolbar with the recorder */
+.sb-console-wrap { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+.sb-toolbar { display: flex; align-items: center; gap: 8px; padding: 6px 12px; border-bottom: 1px solid var(--line); flex-wrap: wrap; }
+.sb-rec[aria-pressed="true"] { border-color: var(--clip); color: var(--clip); }
+.sb-rec-time { min-width: 56px; }
+.sb-rec-src { width: auto; min-width: 90px; }
+
 /* Console A: channel strips */
 .sb-console { flex: 1; min-height: 0; display: flex; gap: 12px; padding: 12px; }
 .sb-design-a { overflow-x: auto; gap: 8px; }
