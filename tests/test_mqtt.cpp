@@ -14,6 +14,7 @@
 #include <algorithm>
 #include <atomic>
 #include <chrono>
+#include <functional>
 #include <mutex>
 #include <string>
 #include <thread>
@@ -183,14 +184,25 @@ TEST_CASE("MQTT client against a local test broker") {
     set_timeout(c, 300);
     std::string in;
     char buf[8192];
-    auto pump = [&](int rounds) {
-        for (int i = 0; i < rounds; ++i) {
+    Seen s;
+    // Reads until `done` holds for what arrived so far (or 8 s pass): CI machines can be slow.
+    auto pump_until = [&](const std::function<bool()>& done) {
+        const auto until = std::chrono::steady_clock::now() + std::chrono::seconds(8);
+        while (std::chrono::steady_clock::now() < until) {
+            s = parse_client(in);
+            if (done()) return;
             const auto n = ::recv(c, buf, static_cast<int>(sizeof buf), 0);
             if (n > 0) in.append(buf, static_cast<std::size_t>(n));
+            if (n == 0) break;
         }
+        s = parse_client(in);
     };
-    pump(2);
-    Seen s = parse_client(in);
+    auto has = [&](const std::string& topic, const std::string& payload) {
+        for (const auto& [t, p] : s.published)
+            if (t == topic && (payload.empty() || p == payload)) return true;
+        return false;
+    };
+    pump_until([&] { return !s.types.empty(); });
     REQUIRE_FALSE(s.types.empty());
     CHECK(s.types[0] == 1);
     CHECK(s.connect_body.find("sbtest/status") != std::string::npos);
@@ -198,13 +210,7 @@ TEST_CASE("MQTT client against a local test broker") {
 
     const std::string ack = connack(0);
     ::send(c, ack.data(), static_cast<int>(ack.size()), 0);
-    pump(4);
-    s = parse_client(in);
-    auto has = [&](const std::string& topic, const std::string& payload) {
-        for (const auto& [t, p] : s.published)
-            if (t == topic && (payload.empty() || p == payload)) return true;
-        return false;
-    };
+    pump_until([&] { return has("sbtest/state/strip[0].mute", "true"); });
     CHECK(has("sbtest/status", "online"));
     CHECK(has("sbtest/state/strip[0].gain", "-6.0"));
     CHECK(has("sbtest/state/strip[0].mute", "true"));
@@ -236,16 +242,14 @@ TEST_CASE("MQTT client against a local test broker") {
     // State changes go out as retained publishes.
     in.clear();
     client.publish_state("bus[0].mute", true);
-    pump(4);
-    s = parse_client(in);
+    pump_until([&] { return has("sbtest/state/bus[0].mute", "true"); });
     CHECK(has("sbtest/state/bus[0].mute", "true"));
 
     // Clean stop: offline status and DISCONNECT.
     in.clear();
     std::thread stopper([&] { client.stop(); });
-    pump(6);
+    pump_until([&] { return has("sbtest/status", "offline"); });
     stopper.join();
-    s = parse_client(in);
     CHECK(has("sbtest/status", "offline"));
     CHECK_FALSE(client.connected());
     close_sock(c);

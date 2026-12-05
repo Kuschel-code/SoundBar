@@ -47,6 +47,7 @@ struct Client {
     int next_id = 1;
     std::map<int, nlohmann::json> replies;
     nlohmann::json meters;
+    ~Client();  // a host that exits without sb_remote_logout must not abort on a joinable reader thread
 };
 
 Client& client() {
@@ -183,6 +184,8 @@ int sb_remote_logout(void) {
     c.connected.store(false);
     return SB_REMOTE_OK;
 }
+
+Client::~Client() { sb_remote_logout(); }
 
 const char* sb_remote_version(void) { return sb::build_info().version; }
 
