@@ -144,6 +144,8 @@ function set(key, value, source) {
   return { ok: true, path: key, value };
 }
 let phase = 0;
+let macros = [{ label: 'Talk', mode: 'push', hotkey: 'Ctrl+F1', on: 'Strip(0).Mute = 0', off: 'Strip(0).Mute = 1' }, { label: 'Music down', mode: 'toggle', on: 'Bus(0).Gain = -20', off: 'Bus(0).Gain = 0', color: '#e0b050' }];
+const profiles = new Map();
 const rec = { on: false, t0: 0 };
 function handle(req, client) {
   const r = { id: req.id, op: req.op, ok: true };
@@ -190,6 +192,17 @@ function handle(req, client) {
     case 'i18n': return { ...r, ...i18n(req.language) };
     case 'schema': return { ...r, ...schema(req.paths) };
     case 'pair_devices': return { ...r, devices: [] };
+    case 'macro': {
+      if (req.action === 'set') { macros = req.buttons || []; return { ...r, buttons: macros.length }; }
+      if (req.action === 'press' && macros[req.index]?.mode === 'toggle') macros[req.index].state = !macros[req.index].state;
+      return { ...r, buttons: macros, hotkeys: true };
+    }
+    case 'profiles': {
+      if (req.action === 'save') { profiles.set(req.name, { name: req.name, saved: new Date().toISOString(), values: Object.fromEntries(values) }); return { ...r, name: req.name }; }
+      if (req.action === 'delete') { profiles.delete(req.name); return r; }
+      if (req.action === 'load') { for (const [k, v] of Object.entries(profiles.get(req.name)?.values || {})) set(k, v, 'profile'); return r; }
+      return { ...r, profiles: [...profiles.values()].map((p) => ({ name: p.name, saved: p.saved })) };
+    }
     case 'pair_start': return { ...r, pin: '482913', port };
     case 'midi': return { ...r, ...(req.action === 'devices' ? { inputs: ['Mock MIDI controller'], outputs: ['Mock MIDI controller'] } : { map: { bindings: [] }, learning: req.action === 'learn' }) };
     case 'recorder': {

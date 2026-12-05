@@ -8,6 +8,7 @@ import { h, clear, Scope, icons } from './dom.js';
 import { renderConsole, layoutInfo, MeterHub } from './console.js';
 import { renderSettings } from './settings.js';
 import { renderApps } from './apps.js';
+import { renderMacros } from './macros.js';
 import { applyTheme } from './theme.js';
 
 const params = new URLSearchParams(location.search);
@@ -24,7 +25,7 @@ const hub = new MeterHub();
 const ctx = { conn, store, hub, counts: { strips: 0, buses: 0 }, devices: [], status: {}, stripChannels: () => 2 };
 
 const root = document.getElementById('app');
-const pages = ['console', 'apps', 'settings'];
+const pages = ['console', 'macros', 'apps', 'settings'];
 let page = pages.includes(location.hash.slice(1)) ? location.hash.slice(1) : 'console';
 let scope = new Scope();
 let lastChange = '';
@@ -60,6 +61,7 @@ function render() {
   let body;
   if (page === 'settings') body = renderSettings(scope, ctx);
   else if (page === 'apps') body = renderApps(scope, ctx);
+  else if (page === 'macros') body = renderMacros(scope, ctx);
   else body = renderConsole(scope, ctx);
   root.append(header(), h('main', { class: 'sb-main', id: 'main' }, body), footer());
   rendered = true;
@@ -70,7 +72,7 @@ async function loadAll() {
   ctx.status = status.ok ? status : {};
   ctx.devices = devices.devices || [];
   ctx.counts = { strips: status.strips || 0, buses: status.buses || 0 };
-  const patterns = ['strip[*]', 'bus[*]', 'ui', 'app.language', 'engine.sr', 'engine.sr_source', 'recorder', 'remote', 'fx', 'vban', 'midi'];
+  const patterns = ['strip[*]', 'bus[*]', 'ui', 'app.language', 'engine.sr', 'engine.sr_source', 'recorder', 'remote', 'fx', 'vban', 'midi', 'macro', 'volkeys'];
   const eqKeys = [];
   for (let s = 0; s < ctx.counts.strips; s++) eqKeys.push(`strip[${s}].eq.ch[0].cell[*]`);
   await store.load([...patterns, ...eqKeys]);
