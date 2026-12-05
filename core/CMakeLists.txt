@@ -14,7 +14,12 @@ add_library(sb_core STATIC
   src/app_package.cpp
   src/apphost.cpp
   src/catalog_client.cpp
-  src/i18n.cpp)
+  src/i18n.cpp
+  src/resampler.cpp
+  src/mixer.cpp
+  src/param_store.cpp
+  src/control.cpp
+  src/mixer_binding.cpp)
 
 if(WIN32)
   target_sources(sb_core PRIVATE src/platform_win.cpp)

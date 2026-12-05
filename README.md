@@ -22,7 +22,7 @@ Virtual audio mixer for Windows 10/11 with its own virtual drivers – the featu
 | CI, release and app workflows | [.github/workflows/](.github/workflows/) | done; signing key stored as a secret |
 | Apps: soundboard (scaffold, code in phase 6) and language pack | [apps/sb.soundboard/](apps/sb.soundboard/), [apps/sb.language-pack/](apps/sb.language-pack/) | language pack ready to publish |
 | App Manager page design | [docs/design/](docs/design/) | look approved |
-| Main console designs: A channel strips, B matrix, C focus | [docs/design/](docs/design/) | to choose from – the UI is built afterwards |
+| Main console designs: A channel strips, B matrix, C focus | [docs/design/](docs/design/) | all three are built; chosen in the installer |
 
 ## Checks
 

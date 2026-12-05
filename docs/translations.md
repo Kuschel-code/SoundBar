@@ -4,7 +4,7 @@
 
 SoundBar is written in English. The **language pack** app (`sb.language-pack`) adds 30 more languages; it is installed and updated through the App Manager. Format and rules: [i18n.md](i18n.md).
 
-**1306 strings** in the English base (139 interface strings, 1167 from the data model). Missing strings fall back to English.
+**1310 strings** in the English base (139 interface strings, 1171 from the data model). Missing strings fall back to English.
 
 | Code | Language | Native name | Direction | Interface | Data model | Total | Status |
 |---|---|---|---|---|---|---|---|

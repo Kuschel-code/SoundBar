@@ -5,9 +5,14 @@ Drafts for approval before the interface is built (brief 0c). All drafts are on 
 | Draft | Content | Status |
 |---|---|---|
 | [App Manager](https://claude.ai/artifact/YM792vcg2nikRZDs52T3wQ#artboard-Main) | "Apps" page: filters, categories, list with install/update/progress, detail area with per-channel settings, feature switches, changes, permissions; "Built in" view with all 88 built-in switches. Contains the soundboard app (category "Recording & playback") and the language pack. | look approved (2026-12-05) as the basis for all pages |
-| [Console A – channel strips](https://claude.ai/artifact/YM792vcg2nikRZDs52T3wQ#artboard-PultA) | Classic console: channel strips side by side (hardware, virtual, app channels), buses A and B on the right. Per channel gate, compressor, pan, EQ/FX, bus routing A1–B3, fader with stereo meter, M/S/mono. Unused channels and buses collapsed. Soundboard bar (app) at the bottom, recorder at the top. | to choose from |
-| [Console B – matrix](https://claude.ai/artifact/YM792vcg2nikRZDs52T3wQ#artboard-PultB) | Routing first: rows = inputs, columns = buses; every cell toggles the routing and shows the matrix level (right-click = enter a value). Bus sums at the bottom, inspector on the right with device, driver API, matrix level per bus and modules. Scales to many channels. | to choose from |
-| [Console C – focus](https://claude.ai/artifact/YM792vcg2nikRZDs52T3wQ#artboard-PultC) | Narrow channel strips at the top, the selected channel large below: 6-band EQ with curve, dynamics with gain reduction, de-esser from the voice tools app. Soundboard with pages and "Record pad", recorder and scenes on the right. Meant for streamers. | to choose from |
+
+**Decision (2026-12-05):** all three console designs are built. The user picks one in the installer (setting `ui.console_design`, default A) and can switch at any time in the settings. The App Manager look applies to all of them.
+
+| Draft | Content | Status |
+|---|---|---|
+| [Console A – channel strips](https://claude.ai/artifact/YM792vcg2nikRZDs52T3wQ#artboard-PultA) | Classic console: channel strips side by side (hardware, virtual, app channels), buses A and B on the right. Per channel gate, compressor, pan, EQ/FX, bus routing A1–B3, fader with stereo meter, M/S/mono. Unused channels and buses collapsed. Soundboard bar (app) at the bottom, recorder at the top. | built; selectable in the installer |
+| [Console B – matrix](https://claude.ai/artifact/YM792vcg2nikRZDs52T3wQ#artboard-PultB) | Routing first: rows = inputs, columns = buses; every cell toggles the routing and shows the matrix level (right-click = enter a value). Bus sums at the bottom, inspector on the right with device, driver API, matrix level per bus and modules. Scales to many channels. | built; selectable in the installer |
+| [Console C – focus](https://claude.ai/artifact/YM792vcg2nikRZDs52T3wQ#artboard-PultC) | Narrow channel strips at the top, the selected channel large below: 6-band EQ with curve, dynamics with gain reduction, de-esser from the voice tools app. Soundboard with pages and "Record pad", recorder and scenes on the right. Meant for streamers. | built; selectable in the installer |
 
 Common to all console drafts:
 - Recorder (built in) with record, play, stop and elapsed time; source B3, WAV 24 bit.

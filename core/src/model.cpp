@@ -95,6 +95,7 @@ Registry Registry::from_json(std::string_view params_json) {
         if (j.contains("allowed") && j["allowed"].is_array())
             for (const auto& v : j["allowed"])
                 if (v.is_number()) p.allowed.push_back(v.get<double>());
+        p.spec = j;
         const std::size_t idx = r.params_.size();
         r.by_path_[lower(p.path)] = idx;
         r.params_.push_back(std::move(p));

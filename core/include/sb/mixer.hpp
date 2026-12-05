@@ -1,0 +1,75 @@
+#pragma once
+// Mixer core (architecture.md 5.3/5.4): input strips → matrix (route + gain layer per bus) → buses.
+// The control thread sets parameters (atomics) and swaps whole programs for structural changes;
+// the mix thread calls process() and never allocates, locks or blocks.
+
+#include <atomic>
+#include <cstdint>
+#include <memory>
+#include <mutex>
+#include <vector>
+
+namespace sb {
+
+struct MixerLayout {
+    double sample_rate = 48000;
+    int max_block = 1024;                // largest frames count per process() call
+    std::vector<int> strip_channels;     // channels per input strip (1 … 64)
+    std::vector<int> bus_channels;       // channels per bus (1 … 64)
+    double smooth_ms = 10;               // ramp time for gains (architecture.md 5.5)
+};
+
+enum class BusMono : int { off = 0, mono = 1, swap = 2 };
+
+class Mixer {
+public:
+    Mixer();
+    ~Mixer();
+    Mixer(const Mixer&) = delete;
+    Mixer& operator=(const Mixer&) = delete;
+
+    // Control thread: builds a new program; parameter values of existing strips/buses are kept.
+    void configure(const MixerLayout& layout);
+    const MixerLayout& layout() const { return layout_; }
+    int strips() const { return static_cast<int>(layout_.strip_channels.size()); }
+    int buses() const { return static_cast<int>(layout_.bus_channels.size()); }
+
+    // Mix thread. strip_in[s]: interleaved input of strip s (frames × channels) or nullptr = silence;
+    // bus_out[b]: interleaved output of bus b or nullptr = not needed. Frames may exceed max_block.
+    void process(const float* const* strip_in, float* const* bus_out, int frames);
+
+    // Control thread setters (out-of-range indices are ignored).
+    void set_strip_gain(int s, float db);
+    void set_strip_mute(int s, bool on);
+    void set_strip_solo(int s, bool on);
+    void set_strip_mono(int s, bool on);
+    void set_route(int s, int b, bool on);
+    void set_layer(int s, int b, float db);
+    void set_layer_post(int s, int b, bool post);
+    void set_bus_gain(int b, float db);
+    void set_bus_mute(int b, bool on);
+    void set_bus_mono(int b, BusMono mode);
+
+    // Peak (linear) since the last call, per channel.
+    float take_strip_peak(int s, int ch);
+    float take_bus_peak(int b, int ch);
+
+    // Frees programs the mix thread no longer uses. Call from the control thread now and then.
+    void collect_garbage();
+    std::uint64_t generation() const { return generation_; }
+
+    struct Program;
+
+private:
+    Program* current() const { return current_.load(std::memory_order_acquire); }
+
+    MixerLayout layout_;
+    std::atomic<Program*> current_{nullptr};
+    std::atomic<std::uint64_t> rt_active_{0};  // generation in use by process(); UINT64_MAX while loading
+    std::vector<std::unique_ptr<Program>> retired_;
+    std::unique_ptr<Program> owned_;           // the current program (owned here, published through current_)
+    std::uint64_t generation_ = 0;
+    std::mutex control_mutex_;                 // serializes control-thread calls only
+};
+
+}  // namespace sb
