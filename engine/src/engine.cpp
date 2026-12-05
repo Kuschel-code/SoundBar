@@ -274,6 +274,15 @@ bool Engine::open_devices(std::string& error) {
         return {};
     };
     int virtual_in = 0, virtual_out = 0;
+    {
+        std::string e;
+        listed = api_->list(e);
+        listed_done = true;
+        int n = 0;
+        for (const auto& i : listed)
+            if (i.name.rfind("SoundBar ", 0) == 0) ++n;
+        driver_endpoints_.store(n);
+    }
 
     // Inputs: every strip with a device.
     for (int s = 0; s < ns; ++s) {
@@ -620,6 +629,7 @@ nlohmann::json Engine::status() {
             {"strips", mixer_.strips()}, {"buses", mixer_.buses()}, {"cycles", cycles_.load()}, {"master", master},
             {"inputs", ins}, {"outputs", outs},
             {"vban", {{"running", vban_.running()}, {"packets_in", vban_.packets_in()}, {"packets_out", vban_.packets_out()}}},
+            {"driver", {{"endpoints", driver_endpoints_.load()}}},
             {"mqtt", {{"on", mqtt_ != nullptr}, {"connected", mqtt_ && mqtt_->connected()}, {"error", mqtt_ ? mqtt_->last_error() : std::string()}}}};
 }
 

@@ -1293,6 +1293,7 @@
   "ui.settings.delay": "Delay",
   "ui.settings.delay_taps": "Delay taps",
   "ui.settings.devices": "Devices",
+  "ui.settings.driver_missing": "The SoundBar virtual devices are not installed: virtual inputs and outputs stay silent. Run the installer again and choose the driver.",
   "ui.settings.effects": "Effects",
   "ui.settings.engine": "Audio engine",
   "ui.settings.general": "General",

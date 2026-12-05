@@ -112,6 +112,7 @@ private:
     Recorder recorder_;
     VbanIo vban_;
     void open_vban();
+    std::atomic<int> driver_endpoints_{0};  // endpoints of sbaudio.sys seen at the last device open
     std::unique_ptr<MqttClient> mqtt_;
     std::atomic<bool> mqtt_restart_{false};
     void start_mqtt();

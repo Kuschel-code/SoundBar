@@ -1294,6 +1294,7 @@
   "ui.settings.delay": "Delay",
   "ui.settings.delay_taps": "Delay-Abgriffe",
   "ui.settings.devices": "Geräte",
+  "ui.settings.driver_missing": "Die virtuellen SoundBar-Geräte sind nicht installiert: Virtuelle Ein- und Ausgänge bleiben stumm. Starte den Installer erneut und wähle den Treiber.",
   "ui.settings.effects": "Effekte",
   "ui.settings.engine": "Audio-Engine",
   "ui.settings.general": "Allgemein",

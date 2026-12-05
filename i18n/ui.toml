@@ -190,6 +190,7 @@ mqtt = "Smart home (MQTT)"
 mqtt_hint = "Publishes faders and mutes to an MQTT broker; Home Assistant finds them automatically."
 mqtt_connected = "Connected to the broker."
 mqtt_disconnected = "Not connected."
+driver_missing = "The SoundBar virtual devices are not installed: virtual inputs and outputs stay silent. Run the installer again and choose the driver."
 
 [ui.special]
 same_as_engine = "same as engine"
