@@ -72,7 +72,7 @@ fs::path write_zip(const fs::path& file, const Files& entries) {
     std::memset(&zip, 0, sizeof zip);
     REQUIRE(mz_zip_writer_init_heap(&zip, 0, 0));
     for (const auto& [name, data] : entries)
-        REQUIRE(mz_zip_writer_add_mem(&zip, name.c_str(), data.data(), data.size(), MZ_DEFAULT_COMPRESSION));
+        REQUIRE(mz_zip_writer_add_mem(&zip, name.c_str(), data.data(), data.size(), MZ_DEFAULT_LEVEL));
     void* buf = nullptr;
     std::size_t size = 0;
     REQUIRE(mz_zip_writer_finalize_heap_archive(&zip, &buf, &size));
