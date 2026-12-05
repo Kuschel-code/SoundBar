@@ -1,7 +1,7 @@
 # SoundBar – Architecture
 
-Status: 2026-12-05 · target version 1.0.0-alpha.1 · phase 1 (architecture, data model, scaffold)
-Status: **draft for approval** – decisions are justified but can still change until phase 2 starts.
+Status: 2026-12-05 · version 1.0.0-alpha.1 · phases 1–7 implemented as an alpha (README.md lists what is open)
+Status: **approved and implemented**; deviations from this document are recorded in [deviations.md](deviations.md).
 
 Related documents:
 - [parameters.md](parameters.md) – all parameters with default/min/max (generated)
