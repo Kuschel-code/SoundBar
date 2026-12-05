@@ -18,6 +18,7 @@
 #include "sb/i18n.hpp"
 #include "sb/engine/app_manager.hpp"
 #include "sb/engine/audio_device.hpp"
+#include "sb/engine/midi_io.hpp"
 #include "sb/engine/ports.hpp"
 #include "sb/engine/vban_io.hpp"
 #include "sb/mixer.hpp"
@@ -74,6 +75,7 @@ public:
     // UI strings in the requested language ("" = setting app.language, "system" = OS language).
     nlohmann::json strings(const std::string& language);
     nlohmann::json recorder(const std::string& action);
+    nlohmann::json midi(const nlohmann::json& req);
     std::uint64_t cycles() const { return cycles_.load(); }
 
 private:
@@ -108,6 +110,13 @@ private:
     Recorder recorder_;
     VbanIo vban_;
     void open_vban();
+    MidiIo midi_io_;
+    MidiMap midi_map_;
+    std::atomic<bool> midi_reopen_{false};
+    std::string midi_error_;
+    void open_midi();
+    void on_midi(const MidiMessage& m);
+    std::filesystem::path midi_file() const { return opt_.state_file.empty() ? std::filesystem::path() : opt_.state_file.parent_path() / "midi.json"; }
     std::atomic<int> rec_bus_{0};
     bool catalog_fetched_ = false;
 

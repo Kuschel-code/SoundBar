@@ -171,6 +171,17 @@ bool Engine::start(std::string& error) {
         apps_ = std::make_unique<AppManager>(ao);
         apps_->start();
     }
+    // MIDI map from <state>/midi.json, then the ports.
+    if (!midi_file().empty()) {
+        std::ifstream in(midi_file(), std::ios::binary);
+        if (in) {
+            try {
+                midi_map_ = MidiMap::from_json(nlohmann::json::parse(std::string(std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>())));
+            } catch (const std::exception&) {
+            }
+        }
+    }
+    open_midi();
     running_.store(true);
     saver_ = std::thread([this] { saver_loop(); });
     return true;
@@ -184,6 +195,7 @@ void Engine::stop() {
     }
     saver_cv_.notify_all();
     if (saver_.joinable()) saver_.join();
+    midi_io_.close();
     recorder_.stop();
     if (apps_) apps_->stop();
     std::lock_guard<std::recursive_mutex> lock(lock_);
@@ -411,6 +423,11 @@ void Engine::on_param_change(const std::string& key, const nlohmann::json& value
         if (restart == "device" || restart == "engine") reopen_.store(true);
     }
     if (key.rfind("vban.", 0) == 0) reopen_.store(true);
+    if (key == "midi.in_device" || key == "midi.out_device") midi_reopen_.store(true);
+    // Controller feedback (LEDs, motor faders).
+    if (as_str(store_->get("midi.feedback")) != "off")
+        for (const auto& m : midi_map_.feedback(key, value, as_int(store_->get("midi.fb_on"), 127), as_int(store_->get("midi.fb_off"), 0)))
+            midi_io_.send(m);
     saver_cv_.notify_all();
 }
 
@@ -450,6 +467,7 @@ bool Engine::extra_op(const nlohmann::json& req, nlohmann::json& reply, ControlC
     else if (op == "status") r = status();
     else if (op == "i18n") r = strings(req.value("language", std::string()));
     else if (op == "recorder") r = recorder(req.value("action", std::string("status")));
+    else if (op == "midi") r = midi(req);
     else if (op.rfind("app", 0) == 0) {
         if (!apps_) {
             r = {{"ok", false}, {"error", "the App Manager is not enabled"}, {"apps", nlohmann::json::array()}};
@@ -615,6 +633,66 @@ nlohmann::json Engine::strings(const std::string& language) {
     }
 }
 
+void Engine::open_midi() {
+    midi_error_ = midi_io_.open(as_str(store_->get("midi.in_device")), as_str(store_->get("midi.out_device")),
+                                [this](const MidiMessage& m) { on_midi(m); });
+}
+
+void Engine::on_midi(const MidiMessage& m) {
+    // MIDI thread: same try-lock pattern as VBAN text (the engine may be closing ports while locked).
+    for (int i = 0; i < 20; ++i) {
+        std::unique_lock<std::recursive_mutex> lock(lock_, std::try_to_lock);
+        if (lock.owns_lock()) {
+            if (!control_) return;
+            const bool was_learning = midi_map_.learning();
+            const auto actions = midi_map_.handle(m, [this](const std::string& key) { return store_->get(key).value_or(nlohmann::json()); });
+            for (const auto& a : actions) control_->set(a.key, a.value, "midi");
+            if (was_learning && !midi_map_.learning()) {
+                std::ofstream out(midi_file(), std::ios::binary | std::ios::trunc);
+                out << midi_map_.to_json().dump(1) << "\n";
+            }
+            return;
+        }
+        std::this_thread::sleep_for(std::chrono::milliseconds(2));
+    }
+}
+
+nlohmann::json Engine::midi(const nlohmann::json& req) {
+    const std::string action = req.value("action", std::string("map"));
+    auto save = [&] {
+        if (midi_file().empty()) return;
+        std::ofstream out(midi_file(), std::ios::binary | std::ios::trunc);
+        out << midi_map_.to_json().dump(1) << "\n";
+    };
+    if (action == "devices") return {{"ok", true}, {"inputs", MidiIo::inputs()}, {"outputs", MidiIo::outputs()}, {"error", midi_error_}};
+    if (action == "map") return {{"ok", true}, {"map", midi_map_.to_json()}, {"learning", midi_map_.learning()}};
+    if (action == "set_map") {
+        midi_map_ = MidiMap::from_json(req.value("map", nlohmann::json::object()));
+        save();
+        return {{"ok", true}, {"bindings", midi_map_.bindings().size()}};
+    }
+    if (action == "learn") {
+        const std::string target = req.value("target", std::string());
+        if (!registry_->resolve(target)) return {{"ok", false}, {"error", "unknown parameter: " + target}};
+        const auto mode = midi_mode_from(req.value("mode", std::string("absolute"))).value_or(MidiMode::absolute);
+        midi_map_.learn(target, mode, req.value("min", 0.0), req.value("max", 1.0));
+        return {{"ok", true}, {"learning", true}};
+    }
+    if (action == "cancel") {
+        midi_map_.cancel_learn();
+        return {{"ok", true}};
+    }
+    if (action == "inject") {  // for tests and virtual controllers: process a message as if it arrived
+        MidiMessage m{static_cast<std::uint8_t>(req.value("status", 0)), static_cast<std::uint8_t>(req.value("data1", 0)),
+                      static_cast<std::uint8_t>(req.value("data2", 0))};
+        const auto actions = midi_map_.handle(m, [this](const std::string& key) { return store_->get(key).value_or(nlohmann::json()); });
+        for (const auto& a : actions) control_->set(a.key, a.value, "midi");
+        if (!midi_map_.learning()) save();
+        return {{"ok", true}, {"applied", actions.size()}};
+    }
+    return {{"ok", false}, {"error", "unknown midi action: " + action}};
+}
+
 void Engine::load_state() {
     if (opt_.state_file.empty()) return;
     std::error_code ec;
@@ -667,6 +745,7 @@ void Engine::saver_loop() {
         }
         {
             std::lock_guard<std::recursive_mutex> lock(lock_);
+            if (midi_reopen_.exchange(false)) open_midi();
             if (reopen_.exchange(false) && running_.load()) {
                 close_devices();
                 std::string err;

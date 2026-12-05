@@ -249,6 +249,14 @@ TEST_CASE("Engine with null devices: control server end to end") {
         CHECK(fs::file_size(take) > 44 + 48000 * 2 * 3 / 4);  // at least ~0.25 s of 24-bit stereo
         c.request({{"op", "set"}, {"path", "strip[0].mute"}, {"value", true}});
 
+        // MIDI: learn a CC for bus 1 gain and drive it with an injected message.
+        CHECK(c.request({{"op", "midi"}, {"action", "learn"}, {"target", "bus[1].gain"}, {"min", -60}, {"max", 12}})["ok"] == true);
+        c.request({{"op", "midi"}, {"action", "inject"}, {"status", 0xB0}, {"data1", 21}, {"data2", 10}});
+        r = c.request({{"op", "midi"}, {"action", "inject"}, {"status", 0xB0}, {"data1", 21}, {"data2", 127}});
+        CHECK(r["applied"] == 1);
+        CHECK(c.request({{"op", "get"}, {"paths", {"bus[1].gain"}}})["values"]["bus[1].gain"] == 12.0);
+        CHECK(fs::exists(state / "midi.json"));
+
         CHECK(c.request({{"op", "command"}, {"name", "shutdown"}})["ok"] == true);
         CHECK(engine.shutdown_requested());
         CHECK(engine.cycles() > 10);

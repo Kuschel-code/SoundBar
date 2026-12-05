@@ -17,7 +17,8 @@ add_executable(sb_tests
   test_engine_core.cpp
   test_engine.cpp
   test_dsp.cpp
-  test_recorder.cpp)
+  test_recorder.cpp
+  test_midi.cpp)
 target_link_libraries(sb_tests PRIVATE sb_core sb_engine sb_doctest sb_miniz)
 target_compile_definitions(sb_tests PRIVATE
   SB_TEST_DATA_DIR="${CMAKE_CURRENT_SOURCE_DIR}/data"

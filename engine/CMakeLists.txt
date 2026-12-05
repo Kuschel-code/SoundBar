@@ -3,13 +3,14 @@ add_library(sb_engine STATIC
   src/engine.cpp
   src/app_manager.cpp
   src/vban_io.cpp
+  src/midi_io.cpp
   src/server.cpp
   src/null_device.cpp
   src/wasapi_device.cpp)
 target_include_directories(sb_engine PUBLIC include)
 target_link_libraries(sb_engine PUBLIC sb_core)
 if(WIN32)
-  target_link_libraries(sb_engine PUBLIC ws2_32 ole32 avrt)
+  target_link_libraries(sb_engine PUBLIC ws2_32 ole32 avrt winmm)
 else()
   find_package(Threads REQUIRED)
   target_link_libraries(sb_engine PUBLIC Threads::Threads)
