@@ -15,6 +15,7 @@
 #include <nlohmann/json.hpp>
 
 #include "sb/control.hpp"
+#include "sb/i18n.hpp"
 #include "sb/engine/audio_device.hpp"
 #include "sb/mixer.hpp"
 #include "sb/model.hpp"
@@ -34,6 +35,8 @@ struct EngineOptions {
     int strips = 0;                       // 0 = from layout.hw_inputs + layout.virtual_inputs
     int buses = 0;                        // 0 = from layout.a_buses + layout.b_buses
     std::string version = "dev";
+    std::filesystem::path lang_base;               // en.json (English base strings)
+    std::vector<std::filesystem::path> lang_dirs;  // folders with languages.json + <code>.json (language pack, dev i18n/)
 };
 
 // Audio from an input device (device thread) to the mix thread, resampled to the engine rate.
@@ -96,6 +99,8 @@ public:
     nlohmann::json status();
     nlohmann::json meters();
     nlohmann::json devices();
+    // UI strings in the requested language ("" = setting app.language, "system" = OS language).
+    nlohmann::json strings(const std::string& language);
     std::uint64_t cycles() const { return cycles_.load(); }
 
 private:
@@ -153,5 +158,6 @@ private:
 };
 
 std::filesystem::path default_state_dir();
+std::string system_language();
 
 }  // namespace sb::engine

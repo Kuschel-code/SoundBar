@@ -5,11 +5,11 @@
 
 #include <windows.h>
 
+#include <mmdeviceapi.h>
+
 #include <audioclient.h>
 #include <avrt.h>
-#include <functiondiscoverykeys_devpkey.h>
 #include <ksmedia.h>
-#include <mmdeviceapi.h>
 #include <wrl/client.h>
 
 #include <atomic>
@@ -25,6 +25,9 @@ using Microsoft::WRL::ComPtr;
 
 namespace sb::engine {
 namespace {
+
+// PKEY_Device_FriendlyName (functiondiscoverykeys_devpkey.h does not build with WIN32_LEAN_AND_MEAN).
+const PROPERTYKEY kFriendlyName = {{0xa45c254e, 0xdf1c, 0x4efd, {0x80, 0x20, 0x67, 0xd1, 0x46, 0xa8, 0x50, 0xe0}}, 14};
 
 std::string narrow(const wchar_t* w) {
     if (w == nullptr) return {};
@@ -87,7 +90,7 @@ DeviceInfo describe(IMMDevice* dev, Direction dir, const std::wstring& default_i
     if (SUCCEEDED(dev->OpenPropertyStore(STGM_READ, &props))) {
         PROPVARIANT v;
         PropVariantInit(&v);
-        if (SUCCEEDED(props->GetValue(PKEY_Device_FriendlyName, &v)) && v.vt == VT_LPWSTR) info.name = narrow(v.pwszVal);
+        if (SUCCEEDED(props->GetValue(kFriendlyName, &v)) && v.vt == VT_LPWSTR) info.name = narrow(v.pwszVal);
         PropVariantClear(&v);
     }
     ComPtr<IAudioClient> client;

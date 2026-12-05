@@ -8,6 +8,10 @@
 #include <fstream>
 #include <iterator>
 
+#ifdef _WIN32
+#include <windows.h>
+#endif
+
 #include "sb/error.hpp"
 #include "sb/mixer_binding.hpp"
 #include "sb/utf8.hpp"
@@ -344,6 +348,7 @@ bool Engine::extra_op(const nlohmann::json& req, nlohmann::json& reply, ControlC
     if (op == "meters") r = meters();
     else if (op == "devices") r = devices();
     else if (op == "status") r = status();
+    else if (op == "i18n") r = strings(req.value("language", std::string()));
     else return false;
     for (auto it = r.begin(); it != r.end(); ++it) reply[it.key()] = it.value();
     return true;
@@ -409,6 +414,48 @@ nlohmann::json Engine::status() {
     return {{"ok", true}, {"running", running_.load()}, {"api", api_ ? api_->name() : ""}, {"sample_rate", engine_rate_},
             {"strips", mixer_.strips()}, {"buses", mixer_.buses()}, {"cycles", cycles_.load()}, {"master", master},
             {"inputs", ins}, {"outputs", outs}};
+}
+
+std::string system_language() {
+#ifdef _WIN32
+    wchar_t name[LOCALE_NAME_MAX_LENGTH];
+    if (GetUserDefaultLocaleName(name, LOCALE_NAME_MAX_LENGTH) > 0) {
+        std::string s;
+        for (const wchar_t* p = name; *p != 0; ++p) s += static_cast<char>(*p < 128 ? *p : '?');
+        return s;
+    }
+    return "en";
+#else
+    for (const char* var : {"LC_ALL", "LC_MESSAGES", "LANG"}) {
+        if (const char* v = std::getenv(var); v != nullptr && *v != 0 && std::string(v) != "C" && std::string(v) != "POSIX") {
+            std::string s(v);
+            s = s.substr(0, s.find_first_of(".@"));
+            std::replace(s.begin(), s.end(), '_', '-');
+            return s;
+        }
+    }
+    return "en";
+#endif
+}
+
+nlohmann::json Engine::strings(const std::string& language) {
+    std::string lang = language;
+    if (lang.empty()) lang = as_str(store_->get("app.language"));
+    if (lang.empty() || lang == "system") lang = system_language();
+    nlohmann::json langs = nlohmann::json::array();
+    try {
+        auto t = Translations::from_base_file(opt_.lang_base);
+        nlohmann::json problems = nlohmann::json::array();
+        for (const auto& dir : opt_.lang_dirs)
+            for (const auto& p : t.load_language_dir(dir)) problems.push_back(p);
+        const std::string code = t.select(lang);
+        for (const auto& l : t.languages()) langs.push_back({{"code", l.code}, {"name", l.name}, {"native", l.native}, {"rtl", l.rtl}});
+        return {{"ok", true}, {"language", code}, {"requested", lang}, {"rtl", t.current().rtl},
+                {"plural", Translations::plural_rule_name(t.current().plural)}, {"languages", langs},
+                {"strings", t.export_strings()}, {"problems", problems}};
+    } catch (const std::exception& e) {
+        return {{"ok", false}, {"error", e.what()}, {"language", "en"}, {"strings", nlohmann::json::object()}, {"languages", langs}};
+    }
 }
 
 void Engine::load_state() {

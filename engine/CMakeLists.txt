@@ -16,6 +16,8 @@ sb_warnings(sb_engine)
 
 add_executable(soundbar-engine src/main.cpp)
 target_link_libraries(soundbar-engine PRIVATE sb_engine)
-target_compile_definitions(soundbar-engine PRIVATE SB_MODEL_DIR="${SB_MODEL_DIR}")
+target_compile_definitions(soundbar-engine PRIVATE SB_MODEL_DIR="${SB_MODEL_DIR}"
+  SB_I18N_DIR="${PROJECT_SOURCE_DIR}/i18n" SB_UI_DIR="${PROJECT_SOURCE_DIR}/ui")
 sb_warnings(soundbar-engine)
 install(TARGETS soundbar-engine RUNTIME DESTINATION bin)
+install(DIRECTORY "${PROJECT_SOURCE_DIR}/ui/" DESTINATION ui OPTIONAL)

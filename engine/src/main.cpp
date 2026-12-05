@@ -118,7 +118,25 @@ int main(int argc, char** argv) {
 #endif
         model_dir = first_existing(c, "params.json");
     }
-    if (ui_dir.empty()) ui_dir = first_existing({here / "ui", here.parent_path() / "ui", here.parent_path() / "ui" / "dist"}, "index.html");
+    if (ui_dir.empty()) {
+        std::vector<fs::path> c = {here / "ui", here.parent_path() / "ui"};
+#ifdef SB_UI_DIR
+        c.push_back(SB_UI_DIR);
+#endif
+        ui_dir = first_existing(c, "index.html");
+    }
+    {
+        std::vector<fs::path> c = {here / "lang", here.parent_path() / "lang"};
+#ifdef SB_I18N_DIR
+        c.push_back(SB_I18N_DIR);
+#endif
+        const fs::path base = first_existing(c, "en.json");
+        if (!base.empty()) eo.lang_base = base / "en.json";
+#ifdef SB_I18N_DIR
+        // Development build: the repository's i18n/ folder acts as an installed language pack.
+        if (fs::exists(fs::path(SB_I18N_DIR) / "languages.json")) eo.lang_dirs.push_back(SB_I18N_DIR);
+#endif
+    }
 
     if (list_devices) {
         std::string err;

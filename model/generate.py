@@ -712,7 +712,7 @@ def check_i18n(i18n_dir: Path | None, base: dict[str, object], rep: Report) -> l
     langs = load_languages(tomllib.loads((i18n_dir / "languages.toml").read_text(encoding="utf-8")), rep)
     by_code = {lang["code"]: lang for lang in langs}
     for f in sorted(i18n_dir.glob("*.json")):
-        if f.stem == "en":
+        if f.stem in ("en", "languages"):
             continue
         if f.stem not in by_code:
             rep.err(f"i18n/{f.name}", "language is not listed in i18n/languages.toml")
@@ -1005,6 +1005,12 @@ def json_params(params: list[Param]) -> list[dict]:
     return out
 
 
+def json_languages(langs: list[dict]) -> str:
+    """Index of the translations in i18n/ (same format as lang/languages.json in the language pack)."""
+    rows = [{k: lang.get(k) for k in ("code", "name", "native", "direction", "plural")} for lang in langs if lang.get("code") != "en"]
+    return json.dumps({"format": 1, "languages": rows}, ensure_ascii=False, indent=1) + "\n"
+
+
 def json_catalog(base: dict[str, object]) -> str:
     doc = {"format": 1, "language": "en", "strings": base}
     return json.dumps(doc, ensure_ascii=False, indent=1) + "\n"
@@ -1054,6 +1060,7 @@ def render_docs(r: dict) -> dict[Path, str]:
     }
     if r["languages"]:
         docs[DOCS / "translations.md"] = doc_translations(r["languages"], r["base"])
+        docs[I18N / "languages.json"] = json_languages(r["languages"])
     return docs
 
 
