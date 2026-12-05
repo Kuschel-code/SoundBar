@@ -255,11 +255,35 @@ bool Engine::open_devices(std::string& error) {
         bus_ptr_[static_cast<std::size_t>(b)] = bus_buf_[static_cast<std::size_t>(b)].data();
     }
 
+    // Virtual channels without an explicit device use the endpoints of the SoundBar driver
+    // (docs/driver.md): the n-th virtual input reads cable n, the n-th virtual bus plays into cable 3 + n.
+    std::vector<DeviceInfo> listed;
+    bool listed_done = false;
+    auto vaio_id = [&](Direction d, int k) -> std::string {
+        static const char* const kIn[] = {"SoundBar Input (engine)", "SoundBar AUX Input (engine)", "SoundBar VAIO3 Input (engine)"};
+        static const char* const kOut[] = {"SoundBar Output (engine)", "SoundBar AUX Output (engine)", "SoundBar VAIO3 Output (engine)"};
+        if (k < 0 || k > 2) return {};
+        if (!listed_done) {
+            std::string e;
+            listed = api_->list(e);
+            listed_done = true;
+        }
+        const std::string want = d == Direction::input ? kIn[k] : kOut[k];
+        for (const auto& i : listed)
+            if (i.dir == d && (i.name == want || i.name.rfind(want + " (", 0) == 0)) return i.id;
+        return {};
+    };
+    int virtual_in = 0, virtual_out = 0;
+
     // Inputs: every strip with a device.
     for (int s = 0; s < ns; ++s) {
         const std::string base = "strip[" + std::to_string(s) + "].in.";
         DeviceConfig ic;
         ic.id = as_str(store_->get(base + "device"));
+        if (as_str(store_->get("strip[" + std::to_string(s) + "].type")) == "virtual") {
+            const int k = virtual_in++;
+            if (ic.id.empty()) ic.id = vaio_id(Direction::input, k);
+        }
         if (ic.id.empty()) continue;
         ic.sample_rate = as_int(store_->get(base + "sr"), 0);
         ic.buffer_frames = as_int(store_->get(base + "buffer"), 0);
@@ -281,6 +305,10 @@ bool Engine::open_devices(std::string& error) {
         const std::string base = "bus[" + std::to_string(b) + "].out.";
         DeviceConfig oc;
         oc.id = as_str(store_->get(base + "device"));
+        if (as_str(store_->get("bus[" + std::to_string(b) + "].type")) == "virtual") {
+            const int k = virtual_out++;
+            if (oc.id.empty()) oc.id = vaio_id(Direction::output, k);
+        }
         if (oc.id.empty()) continue;
         oc.sample_rate = as_int(store_->get(base + "sr"), 0);
         oc.buffer_frames = as_int(store_->get(base + "buffer"), 0);

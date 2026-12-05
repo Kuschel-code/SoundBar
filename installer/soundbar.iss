@@ -1,5 +1,5 @@
-; SoundBar installer (Inno Setup 6) – architecture.md E5.
-;   iscc /DAppVersion=1.0.0-alpha.1 /DSourceDir=..\dist\app /DOutputDir=..\dist\release installer\soundbar.iss
+﻿; SoundBar installer (Inno Setup 6) – architecture.md E5.
+;   iscc /DAppVersion=1.0.0-alpha.1 /DSourceDir=..\dist\app /DOutputDir=..\dist\release /DDriverSigning=test installer\soundbar.iss
 ; The user picks the console design here (A channel strips, B matrix, C focus); it is written to
 ; {app}\defaults.json and applied by the engine on its first start (setting ui.console_design).
 
@@ -11,6 +11,10 @@
 #endif
 #ifndef OutputDir
   #define OutputDir "..\dist\release"
+#endif
+; "microsoft" = attestation-signed driver package, "test" = test-signed (driver/build.ps1 writes signed.txt)
+#ifndef DriverSigning
+  #define DriverSigning "test"
 #endif
 
 [Setup]
@@ -43,6 +47,11 @@ Name: "en"; MessagesFile: "compiler:Default.isl"
 [Tasks]
 Name: "autostart"; Description: "Start the SoundBar engine when I sign in"; GroupDescription: "Startup:"
 Name: "desktopicon"; Description: "Create a desktop shortcut"; GroupDescription: "Shortcuts:"; Flags: unchecked
+#if DriverSigning == "microsoft"
+Name: "driver"; Description: "Install the SoundBar virtual audio devices (inputs, outputs, cables)"; GroupDescription: "Driver:"
+#else
+Name: "driver"; Description: "Install the virtual audio devices – test-signed alpha driver, needs Windows test mode (docs/driver.md)"; GroupDescription: "Driver:"; Flags: unchecked
+#endif
 
 [Files]
 Source: "{#SourceDir}\*"; DestDir: "{app}"; Flags: recursesubdirs createallsubdirs ignoreversion
@@ -56,11 +65,14 @@ Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\Run"; ValueType: 
   ValueData: """{app}\bin\soundbar-engine.exe"""; Flags: uninsdeletevalue; Tasks: autostart
 
 [Run]
+Filename: "{app}\bin\soundbar-helper.exe"; Parameters: "driver-install ""{app}\driver\sbaudio.inf"""; \
+  StatusMsg: "Installing the virtual audio devices …"; Flags: runhidden waituntilterminated; Tasks: driver
 Filename: "{app}\bin\soundbar.exe"; Description: "Start SoundBar"; Flags: nowait postinstall skipifsilent
 
 [UninstallRun]
 Filename: "{sys}\taskkill.exe"; Parameters: "/IM soundbar.exe /F"; Flags: runhidden; RunOnceId: "StopWindow"
 Filename: "{sys}\taskkill.exe"; Parameters: "/IM soundbar-engine.exe /F"; Flags: runhidden; RunOnceId: "StopEngine"
+Filename: "{app}\bin\soundbar-helper.exe"; Parameters: "driver-remove ""{app}\driver\sbaudio.inf"""; Flags: runhidden waituntilterminated; RunOnceId: "RemoveDriver"
 
 [UninstallDelete]
 Type: files; Name: "{app}\defaults.json"
