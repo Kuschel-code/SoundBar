@@ -16,6 +16,7 @@
 
 #include "sb/control.hpp"
 #include "sb/i18n.hpp"
+#include "sb/engine/app_manager.hpp"
 #include "sb/engine/audio_device.hpp"
 #include "sb/mixer.hpp"
 #include "sb/model.hpp"
@@ -37,6 +38,10 @@ struct EngineOptions {
     std::string version = "dev";
     std::filesystem::path lang_base;               // en.json (English base strings)
     std::vector<std::filesystem::path> lang_dirs;  // folders with languages.json + <code>.json (language pack, dev i18n/)
+    std::filesystem::path apps_root;               // installed apps; empty = App Manager off
+    std::filesystem::path bundled_apps;            // packages shipped with the installer
+    std::string release_pubkey;                    // minisign key for the app catalog
+    bool fetch_catalog = true;                     // download the catalog at start
 };
 
 // Audio from an input device (device thread) to the mix thread, resampled to the engine rate.
@@ -131,6 +136,8 @@ private:
     std::unique_ptr<Control> control_;
     Mixer mixer_;
     std::unique_ptr<AudioApi> api_;
+    std::unique_ptr<AppManager> apps_;
+    bool catalog_fetched_ = false;
 
     std::recursive_mutex lock_;  // serializes control access (store, control, device changes)
     std::unique_ptr<AudioDevice> master_;

@@ -75,6 +75,7 @@ int main(int argc, char** argv) {
     fs::path state_dir = default_state_dir();
     fs::path model_dir, ui_dir;
     bool list_devices = false;
+    bool no_catalog = false;
     const auto& bi = sb::build_info();
     eo.version = bi.version;
 
@@ -97,6 +98,7 @@ int main(int argc, char** argv) {
         else if (a == "--buses") eo.buses = std::atoi(next().c_str());
         else if (a == "--tone") eo.null_tone_hz = std::atof(next().c_str());
         else if (a == "--list-devices") list_devices = true;
+        else if (a == "--no-catalog") no_catalog = true;
         else if (a == "--version") {
             std::cout << "SoundBar engine " << bi.version << "\n";
             return 0;
@@ -166,6 +168,10 @@ int main(int argc, char** argv) {
     std::error_code ec;
     fs::create_directories(state_dir, ec);
     eo.model_dir = model_dir;
+    eo.apps_root = state_dir.parent_path() / "apps";
+    eo.bundled_apps = here.parent_path() / "bundled-apps";
+    eo.release_pubkey = bi.release_pubkey;
+    eo.fetch_catalog = !no_catalog;
     eo.state_file = state_dir / "state.json";
     Engine engine(eo);
     std::string err;

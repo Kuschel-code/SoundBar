@@ -1,0 +1,232 @@
+#include "sb/engine/app_manager.hpp"
+
+#include <chrono>
+
+#include "sb/catalog_client.hpp"
+#include "sb/error.hpp"
+#include "sb/utf8.hpp"
+
+namespace sb::engine {
+namespace fs = std::filesystem;
+
+namespace {
+double now_s() {
+    return std::chrono::duration<double>(std::chrono::steady_clock::now().time_since_epoch()).count();
+}
+}  // namespace
+
+AppManager::AppManager(AppManagerOptions opt) : opt_(std::move(opt)) {
+    loader_ = make_native_module_loader();
+    launcher_ = make_native_process_launcher();
+    http_ = make_native_http_client();
+    AppHost::Options ho;
+    ho.root = opt_.root;
+    ho.host_version = SemVer::parse(opt_.host_version).value_or(SemVer{});
+    host_ = std::make_unique<AppHost>(ho, *loader_, *launcher_);
+}
+
+AppManager::~AppManager() { stop(); }
+
+HostInfo AppManager::host_info() const {
+    HostInfo h;
+    h.soundbar = SemVer::parse(opt_.host_version).value_or(SemVer{});
+    h.allow_prerelease = opt_.allow_prerelease;
+    return h;
+}
+
+std::vector<std::string> AppManager::start() {
+    std::lock_guard<std::mutex> lk(mutex_);
+    std::vector<std::string> problems;
+    for (const auto& e : host_->load_state()) problems.push_back(e.app_id + ": " + e.message);
+    // Bundled apps (installer): install what is missing, never downgrade.
+    std::error_code ec;
+    if (!opt_.bundled_dir.empty() && fs::is_directory(opt_.bundled_dir, ec)) {
+        for (const auto& f : fs::directory_iterator(opt_.bundled_dir, ec)) {
+            if (f.path().extension() != ".sbapp") continue;
+            const std::string name = path_to_utf8(f.path().stem());
+            bool have = false;
+            for (const auto& [id, app] : host_->installed()) have = have || name.rfind(id + "-", 0) == 0;
+            if (have) continue;
+            try {
+                host_->install(f.path(), "");
+            } catch (const std::exception& e) {
+                problems.push_back(name + ": " + e.what());
+            }
+        }
+    }
+    for (const auto& e : host_->start_all(now_s())) problems.push_back(e.app_id + ": " + e.message);
+    return problems;
+}
+
+void AppManager::stop() {
+    stopping_.store(true);
+    for (auto& w : workers_)
+        if (w.joinable()) w.join();
+    workers_.clear();
+    std::lock_guard<std::mutex> lk(mutex_);
+    if (host_) host_->stop_all();
+}
+
+void AppManager::supervise() {
+    std::lock_guard<std::mutex> lk(mutex_);
+    for (const auto& e : host_->supervise(now_s())) last_errors_.push_back(e.app_id + ": " + e.message);
+    if (last_errors_.size() > 20) last_errors_.erase(last_errors_.begin(), last_errors_.end() - 20);
+}
+
+std::string AppManager::refresh() {
+    if (!http_) return catalog_error_ = "downloading apps is not available on this platform";
+    const auto key = MinisignPublicKey::parse(opt_.release_pubkey);
+    if (!key) return catalog_error_ = "no release key built in – the catalog cannot be verified";
+    std::uint64_t seq;
+    {
+        std::lock_guard<std::mutex> lk(mutex_);
+        seq = host_->catalog_sequence();
+    }
+    try {
+        CatalogClient client(*http_, *key, catalog_url_for(opt_.repo));
+        Catalog c = client.fetch(seq);
+        std::lock_guard<std::mutex> lk(mutex_);
+        host_->set_catalog_sequence(c.sequence);
+        catalog_ = std::move(c);
+        catalog_error_.clear();
+    } catch (const std::exception& e) {
+        std::lock_guard<std::mutex> lk(mutex_);
+        catalog_error_ = e.what();
+    }
+    return catalog_error_;
+}
+
+nlohmann::json AppManager::list() {
+    std::lock_guard<std::mutex> lk(mutex_);
+    const HostInfo hi = host_info();
+    nlohmann::json apps = nlohmann::json::array();
+    std::set<std::string> seen;
+    auto add = [&](const std::string& id, const CatalogApp* ca) {
+        nlohmann::json a = {{"id", id}};
+        const auto inst = host_->installed().find(id);
+        const CatalogVersion* best = ca != nullptr ? best_version(*ca, hi) : nullptr;
+        if (ca != nullptr) {
+            a["name"] = ca->name;
+            a["summary"] = ca->summary;
+            a["category"] = ca->category;
+            a["publisher"] = ca->publisher;
+            a["preinstalled"] = ca->preinstalled;
+            const CatalogVersion* newest = ca->versions.empty() ? nullptr : &ca->versions.front();
+            if (best == nullptr && newest != nullptr) {
+                a["needs"] = newest->requires_soundbar;
+                a["latest"] = newest->version.str();
+            }
+        }
+        if (best != nullptr) {
+            a["latest"] = best->version.str();
+            a["size"] = best->size;
+            a["permissions"] = best->permissions;
+            a["changelog"] = best->changelog;
+        }
+        if (inst != host_->installed().end()) {
+            const InstalledApp& ia = inst->second;
+            a["installed"] = ia.version.str();
+            a["enabled"] = ia.enabled;
+            a["running"] = host_->is_running(id);
+            if (!a.contains("name")) {
+                a["name"] = ia.manifest.name;
+                a["summary"] = ia.manifest.summary;
+                a["category"] = ia.manifest.category;
+                a["publisher"] = ia.manifest.publisher;
+                a["permissions"] = ia.manifest.permissions;
+            }
+            a["state"] = best != nullptr && compare(best->version, ia.version) > 0 ? "update" : "installed";
+        } else {
+            a["state"] = best != nullptr ? "available" : "incompatible";
+        }
+        a["busy"] = busy_.count(id) != 0;
+        apps.push_back(a);
+        seen.insert(id);
+    };
+    if (catalog_)
+        for (const auto& ca : catalog_->apps) add(ca.id, &ca);
+    for (const auto& [id, app] : host_->installed())
+        if (seen.count(id) == 0) add(id, nullptr);
+    nlohmann::json r = {{"ok", true}, {"apps", apps}, {"signed", catalog_.has_value()}, {"errors", last_errors_}};
+    if (catalog_) {
+        r["sequence"] = catalog_->sequence;
+        r["generated"] = catalog_->generated;
+    }
+    if (!catalog_error_.empty()) r["catalog_error"] = catalog_error_;
+    return r;
+}
+
+std::string AppManager::install(const std::string& id) {
+    {
+        std::lock_guard<std::mutex> lk(mutex_);
+        if (!catalog_) return catalog_error_.empty() ? "the catalog has not been loaded" : catalog_error_;
+        if (busy_.count(id) != 0) return {};
+        if (catalog_->find(id) == nullptr) return "app not in the catalog: " + id;
+        busy_.insert(id);
+    }
+    workers_.emplace_back([this, id] { worker(id); });
+    return {};
+}
+
+void AppManager::worker(std::string id) {
+    std::vector<InstallStep> plan;
+    Catalog catalog;
+    try {
+        {
+            std::lock_guard<std::mutex> lk(mutex_);
+            catalog = *catalog_;
+            std::set<std::string> installed;
+            for (const auto& [iid, app] : host_->installed())
+                if (iid != id) installed.insert(iid);
+            plan = plan_install(catalog, id, host_info(), installed);
+        }
+        const auto key = MinisignPublicKey::parse(opt_.release_pubkey);
+        CatalogClient client(*http_, *key, catalog_url_for(opt_.repo));
+        for (const auto& step : plan) {
+            if (stopping_.load()) break;
+            const CatalogApp* app = catalog.find(step.id);
+            const fs::path file = client.download(*app, *step.version, opt_.root / "downloads");
+            std::lock_guard<std::mutex> lk(mutex_);
+            host_->install(file, step.version->manifest_sha256);
+            for (const auto& e : host_->start_app(step.id, now_s()))
+                if (e.message != "started") last_errors_.push_back(e.app_id + ": " + e.message);
+            std::error_code ec;
+            fs::remove(file, ec);
+        }
+    } catch (const std::exception& e) {
+        std::lock_guard<std::mutex> lk(mutex_);
+        last_errors_.push_back(id + ": " + e.what());
+    }
+    std::lock_guard<std::mutex> lk(mutex_);
+    busy_.erase(id);
+}
+
+std::string AppManager::remove(const std::string& id, bool keep_settings) {
+    std::lock_guard<std::mutex> lk(mutex_);
+    try {
+        host_->remove(id, keep_settings);
+    } catch (const std::exception& e) {
+        return e.what();
+    }
+    return {};
+}
+
+std::string AppManager::enable(const std::string& id, bool enabled) {
+    std::lock_guard<std::mutex> lk(mutex_);
+    try {
+        host_->set_enabled(id, enabled);
+        if (enabled)
+            for (const auto& e : host_->start_app(id, now_s()))
+                if (e.message != "started") return e.message;
+    } catch (const std::exception& e) {
+        return e.what();
+    }
+    return {};
+}
+
+std::vector<fs::path> AppManager::language_dirs() {
+    std::lock_guard<std::mutex> lk(mutex_);
+    return host_->language_dirs();
+}
+
+}  // namespace sb::engine

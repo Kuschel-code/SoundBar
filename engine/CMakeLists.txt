@@ -1,6 +1,7 @@
 # soundbar-engine – audio engine with device layer, mixer and local control server (architecture.md 3.1, 5).
 add_library(sb_engine STATIC
   src/engine.cpp
+  src/app_manager.cpp
   src/server.cpp
   src/null_device.cpp
   src/wasapi_device.cpp)

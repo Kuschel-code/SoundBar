@@ -156,6 +156,17 @@ bool Engine::start(std::string& error) {
         return false;
     }
     if (!open_devices(error)) return false;
+    if (!opt_.apps_root.empty()) {
+        AppManagerOptions ao;
+        ao.root = opt_.apps_root;
+        ao.bundled_dir = opt_.bundled_apps;
+        ao.host_version = opt_.version;
+        ao.release_pubkey = opt_.release_pubkey;
+        const std::string repo = as_str(store_->get("update.repo"));
+        if (!repo.empty()) ao.repo = repo;
+        apps_ = std::make_unique<AppManager>(ao);
+        apps_->start();
+    }
     running_.store(true);
     saver_ = std::thread([this] { saver_loop(); });
     return true;
@@ -169,6 +180,7 @@ void Engine::stop() {
     }
     saver_cv_.notify_all();
     if (saver_.joinable()) saver_.join();
+    if (apps_) apps_->stop();
     std::lock_guard<std::recursive_mutex> lock(lock_);
     if (dirty_.load()) save_state();
 }
@@ -349,7 +361,26 @@ bool Engine::extra_op(const nlohmann::json& req, nlohmann::json& reply, ControlC
     else if (op == "devices") r = devices();
     else if (op == "status") r = status();
     else if (op == "i18n") r = strings(req.value("language", std::string()));
-    else return false;
+    else if (op.rfind("app", 0) == 0) {
+        if (!apps_) {
+            r = {{"ok", false}, {"error", "the App Manager is not enabled"}, {"apps", nlohmann::json::array()}};
+        } else if (op == "apps") {
+            r = apps_->list();
+        } else if (op == "apps_refresh") {
+            const std::string err = apps_->refresh();
+            r = {{"ok", err.empty()}};
+            if (!err.empty()) r["error"] = err;
+        } else if (op == "app_install" || op == "app_remove" || op == "app_enable") {
+            const std::string id = req.value("app", std::string());
+            const std::string err = op == "app_install" ? apps_->install(id)
+                                    : op == "app_remove" ? apps_->remove(id, req.value("keep_settings", true))
+                                                         : apps_->enable(id, req.value("enabled", true));
+            r = {{"ok", err.empty()}};
+            if (!err.empty()) r["error"] = err;
+        } else {
+            return false;
+        }
+    } else return false;
     for (auto it = r.begin(); it != r.end(); ++it) reply[it.key()] = it.value();
     return true;
 }
@@ -446,7 +477,10 @@ nlohmann::json Engine::strings(const std::string& language) {
     try {
         auto t = Translations::from_base_file(opt_.lang_base);
         nlohmann::json problems = nlohmann::json::array();
-        for (const auto& dir : opt_.lang_dirs)
+        std::vector<std::filesystem::path> dirs = opt_.lang_dirs;
+        if (apps_)
+            for (const auto& d : apps_->language_dirs()) dirs.push_back(d);
+        for (const auto& dir : dirs)
             for (const auto& p : t.load_language_dir(dir)) problems.push_back(p);
         const std::string code = t.select(lang);
         for (const auto& l : t.languages()) langs.push_back({{"code", l.code}, {"name", l.name}, {"native", l.native}, {"rtl", l.rtl}});
@@ -494,6 +528,13 @@ void Engine::saver_loop() {
         saver_cv_.wait_for(lk, std::chrono::seconds(2));
         if (!running_.load()) break;
         lk.unlock();
+        if (apps_) {
+            if (!catalog_fetched_ && opt_.fetch_catalog) {
+                catalog_fetched_ = true;
+                apps_->refresh();  // network: outside the engine lock
+            }
+            apps_->supervise();
+        }
         {
             std::lock_guard<std::recursive_mutex> lock(lock_);
             if (reopen_.exchange(false) && running_.load()) {
