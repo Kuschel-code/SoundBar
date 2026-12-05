@@ -19,6 +19,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import shutil
 import sys
 import zipfile
 from datetime import datetime, timezone
@@ -84,7 +85,8 @@ def load_previous(path: Path, version: str) -> dict:
 
 
 def build_release(version: str, app_dir: Path, out: Path, previous: Path | None = None,
-                  driver_version: str | None = None, released: str | None = None) -> dict:
+                  driver_version: str | None = None, released: str | None = None,
+                  extra: list[Path] | None = None) -> dict:
     if not SEMVER_RE.match(version):
         raise ReleaseError(f"version {version!r} is not a SemVer version")
     files = collect(app_dir)
@@ -115,7 +117,14 @@ def build_release(version: str, app_dir: Path, out: Path, previous: Path | None 
         "packages": {"full": full, "delta": deltas},
     }
     (out / MANIFEST).write_text(json.dumps(manifest, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
-    names = sorted([full["name"], MANIFEST] + [d["name"] for d in deltas])
+    extra_names = []
+    for e in extra or []:
+        if not e.is_file():
+            raise ReleaseError(f"{e} is missing")
+        if e.resolve().parent != out.resolve():
+            shutil.copyfile(e, out / e.name)
+        extra_names.append(e.name)
+    names = sorted([full["name"], MANIFEST] + [d["name"] for d in deltas] + extra_names)
     (out / SUMS).write_text("".join(f"{sha256_file(out / n)}  {n}\n" for n in names), encoding="utf-8")
     return {"version": version, "channel": manifest["channel"], "files": len(entries),
             "full": full["name"], "deltas": [d["name"] for d in deltas]}
@@ -129,10 +138,11 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--previous", type=Path, help="release-manifest.json of the previous version (for the delta)")
     ap.add_argument("--driver-version", help="driver version in this release")
     ap.add_argument("--released", help="timestamp (ISO 8601, UTC); default: now")
+    ap.add_argument("--extra", type=Path, action="append", default=[], help="additional release file (installer), listed in SHA256SUMS")
     args = ap.parse_args(argv)
     try:
         result = build_release(args.version, args.app_dir, args.out, args.previous,
-                               args.driver_version, args.released)
+                               args.driver_version, args.released, args.extra)
     except (ReleaseError, OSError, json.JSONDecodeError) as e:
         print(f"ERROR: {e}", file=sys.stderr)
         return 1

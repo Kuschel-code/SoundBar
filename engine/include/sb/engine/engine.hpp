@@ -29,6 +29,7 @@ namespace sb::engine {
 struct EngineOptions {
     std::filesystem::path model_dir;      // params.json
     std::filesystem::path state_file;     // saved parameter values (autosave); empty = none
+    std::filesystem::path defaults_file;  // first start only: values chosen in the installer
     std::string api = "auto";             // "auto" (wasapi on Windows, else null), "wasapi", "null"
     double null_tone_hz = 0;              // null inputs play a test tone
     int null_sample_rate = 48000;

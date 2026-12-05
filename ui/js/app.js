@@ -70,7 +70,9 @@ async function loadAll() {
   ctx.devices = devices.devices || [];
   ctx.counts = { strips: status.strips || 0, buses: status.buses || 0 };
   const patterns = ['strip[*]', 'bus[*]', 'ui', 'app.language', 'engine.sr', 'engine.sr_source'];
-  await store.load(patterns);
+  const eqKeys = [];
+  for (let s = 0; s < ctx.counts.strips; s++) eqKeys.push(`strip[${s}].eq.ch[0].cell[*]`);
+  await store.load([...patterns, ...eqKeys]);
   await store.subscribe(patterns);
   const cat = await conn.request('i18n', {});
   if (cat.ok) setCatalog(cat);

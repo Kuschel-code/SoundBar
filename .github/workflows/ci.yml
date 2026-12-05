@@ -50,7 +50,7 @@ jobs:
         run: for f in ui/js/*.js tools/ui-dev/*.mjs; do node --check "$f"; done
 
       - name: Logic tests
-        run: node --test ui/tests/
+        run: node --test ui/tests/*.test.mjs
 
   minisign-format:
     name: minisign format against the real minisign

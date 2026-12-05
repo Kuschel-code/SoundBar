@@ -188,7 +188,7 @@ Evaluated against the requirements from 0c, 10 and 12:
 | License | ✔ free | ~ LGPL (dynamic linking) | ✘ AGPLv3 or paid | ✔ | ✔ |
 | Memory with the UI open | ✘ about 100–200 MB | ~ 60–100 MB | ✔ 30–50 MB | ~ | ✔ |
 
-**Decision (revised 2026-12-05):** WebView2 + plain JavaScript ES modules, no framework and no build step (`ui/`). The original plan named Svelte 5 + Vite; without a dependency chain there is nothing to download or update, the attack surface is smaller, and WebView2 and every phone browser load the modules directly. The architecture is unchanged: the UI is a pure client of the control protocol. `tools/ui-dev/mock-engine.mjs` serves the UI with a simulated engine for development; `node --test ui/tests` checks the logic.
+**Decision (revised 2026-12-05):** WebView2 + plain JavaScript ES modules, no framework and no build step (`ui/`). The original plan named Svelte 5 + Vite; without a dependency chain there is nothing to download or update, the attack surface is smaller, and WebView2 and every phone browser load the modules directly. The architecture is unchanged: the UI is a pure client of the control protocol. `tools/ui-dev/mock-engine.mjs` serves the UI with a simulated engine for development; `node --test ui/tests/*.test.mjs` checks the logic.
 
 Original evaluation: Meters, EQ curves, spectrum and the cable view as canvas/WebGL outside framework rendering. Own controls, no UI component library. Fonts: IBM Plex Sans + IBM Plex Mono (OFL, bundled, no online dependency); for scripts Plex does not cover (e.g. Devanagari, Bengali, Tamil, Thai, Arabic), the matching Noto fonts are bundled with the language pack. Icons: Lucide (ISC).
 

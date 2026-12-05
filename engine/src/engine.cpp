@@ -494,7 +494,14 @@ nlohmann::json Engine::strings(const std::string& language) {
 
 void Engine::load_state() {
     if (opt_.state_file.empty()) return;
-    std::ifstream in(opt_.state_file, std::ios::binary);
+    std::error_code ec;
+    std::filesystem::path file = opt_.state_file;
+    if (!std::filesystem::exists(file, ec)) {
+        if (opt_.defaults_file.empty() || !std::filesystem::exists(opt_.defaults_file, ec)) return;
+        file = opt_.defaults_file;  // first start: installer choices become the first saved state
+        dirty_.store(true);
+    }
+    std::ifstream in(file, std::ios::binary);
     if (!in) return;
     try {
         const auto doc = nlohmann::json::parse(std::string(std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>()));

@@ -169,6 +169,7 @@ int main(int argc, char** argv) {
     fs::create_directories(state_dir, ec);
     eo.model_dir = model_dir;
     eo.apps_root = state_dir.parent_path() / "apps";
+    eo.defaults_file = here.parent_path() / "defaults.json";
     eo.bundled_apps = here.parent_path() / "bundled-apps";
     eo.release_pubkey = bi.release_pubkey;
     eo.fetch_catalog = !no_catalog;

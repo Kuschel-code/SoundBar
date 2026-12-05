@@ -92,6 +92,11 @@ h3 { margin: 12px 0 4px; }
 .sb-bar-row { position: relative; display: flex; justify-content: space-between; align-items: center; height: 20px; padding: 0 5px; font-size: 11px; pointer-events: none; gap: 6px; }
 .sb-bar-in { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: ew-resize; }
 
+.sb-strip .sb-bar { height: 18px; }
+.sb-strip .sb-bar-row { height: 16px; font-size: 10px; padding: 0 3px; }
+.sb-eq { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; }
+.sb-eq-cell { border: 1px solid var(--line); border-radius: 2px; padding: 2px; }
+
 /* Console B: matrix */
 .sb-design-b { gap: 0; padding: 0; }
 .sb-matrix-wrap { flex: 1; overflow: auto; padding: 12px; }

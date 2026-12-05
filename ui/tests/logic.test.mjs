@@ -1,4 +1,4 @@
-// UI logic tests: node --test ui/tests   (Node ≥ 20, no dependencies)
+// UI logic tests: node --test ui/tests/*.test.mjs   (Node ≥ 20, no dependencies)
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';

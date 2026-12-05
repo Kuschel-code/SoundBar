@@ -104,6 +104,7 @@ class Param:
     spec: dict
     feat: str | None
     dims: int
+    bounds: list = field(default_factory=list)  # per index: {"count": n | "bus" | "strip" | "channels", "max": n}
     aliases: list = field(default_factory=list)
     app: str | None = None
 
@@ -127,11 +128,11 @@ def load_params(doc: dict, rep: Report) -> list[Param]:
             rep.err(top, "the top level must be a table")
             continue
         _walk(node, key=top, segs=[], plain=[], gname=top, feat=None, vm=None, dims=0,
-              top=top, depth=0, rep=rep, out=out)
+              top=top, depth=0, rep=rep, out=out, bounds=[])
     return out
 
 
-def _walk(node: dict, *, key, segs, plain, gname, feat, vm, dims, top, depth, rep, out) -> None:
+def _walk(node: dict, *, key, segs, plain, gname, feat, vm, dims, top, depth, rep, out, bounds) -> None:
     where = ".".join(plain + [key])
     for k in node:
         if k.startswith("_") and k not in GROUP_KEYS:
@@ -142,6 +143,7 @@ def _walk(node: dict, *, key, segs, plain, gname, feat, vm, dims, top, depth, re
             rep.err(where, "_collection is only allowed on the top level")
         seg += "[]"
         dims += 1
+        bounds = bounds + [{"count": top}]
     arr = node.get("_array")
     if arr is not None:
         if not isinstance(arr, dict) or "count" not in arr:
@@ -155,6 +157,10 @@ def _walk(node: dict, *, key, segs, plain, gname, feat, vm, dims, top, depth, re
                 rep.err(where, "_array.max is smaller than count")
         seg += "[]"
         dims += 1
+        b = {"count": arr.get("count") if isinstance(arr, dict) else None}
+        if isinstance(arr, dict) and arr.get("max") is not None:
+            b["max"] = arr["max"]
+        bounds = bounds + [b]
     if "_feat" in node:
         feat = node["_feat"]
     gname = node.get("_name", gname)
@@ -171,15 +177,15 @@ def _walk(node: dict, *, key, segs, plain, gname, feat, vm, dims, top, depth, re
             continue
         if is_param(v):
             _param(k, v, segs=segs, plain=plain, gname=gname, feat=feat, vm=vm, dims=dims,
-                   top=top, rep=rep, out=out)
+                   top=top, rep=rep, out=out, bounds=bounds)
         elif isinstance(v, dict):
             _walk(v, key=k, segs=segs, plain=plain, gname=gname, feat=feat, vm=vm, dims=dims,
-                  top=top, depth=depth + 1, rep=rep, out=out)
+                  top=top, depth=depth + 1, rep=rep, out=out, bounds=bounds)
         else:
             rep.err(".".join(plain + [k]), "is neither a parameter (inline table with type) nor a group")
 
 
-def _param(k, s, *, segs, plain, gname, feat, vm, dims, top, rep, out) -> None:
+def _param(k, s, *, segs, plain, gname, feat, vm, dims, top, rep, out, bounds) -> None:
     where = ".".join(plain + [k])
     unknown = set(s) - PARAM_KEYS
     if unknown:
@@ -191,8 +197,9 @@ def _param(k, s, *, segs, plain, gname, feat, vm, dims, top, rep, out) -> None:
             rep.err(where, f"invalid array: {a!r}")
         seg += "[]"
         dims += 1
+        bounds = bounds + [{"count": a}]
     p = Param(path=".".join(segs + [seg]), key=k, group=".".join(plain), group_name=gname,
-              top=top, spec=s, feat=s.get("feat", feat), dims=dims)
+              top=top, spec=s, feat=s.get("feat", feat), dims=dims, bounds=bounds)
 
     def add(alias: str, fixed: int | None = None, enum_value: int | None = None) -> None:
         expect = dims - (1 if fixed is not None else 0)
@@ -996,7 +1003,7 @@ def json_params(params: list[Param]) -> list[dict]:
     out = []
     for p in params:
         s = dict(p.spec)
-        entry = {"path": p.path, "group": p.group, "group_name": p.group_name, "dims": p.dims,
+        entry = {"path": p.path, "group": p.group, "group_name": p.group_name, "dims": p.dims, "bounds": p.bounds,
                  "feature": p.feat, "app": p.app, "aliases": p.aliases}
         if "values" in s:
             s["values"] = [{"key": k, "label": v} for k, v in s["values"].items()]

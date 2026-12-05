@@ -28,7 +28,9 @@ struct StripState {
     std::unique_ptr<std::atomic<float>[]> layer_db;   // per bus
     std::unique_ptr<std::atomic<bool>[]> layer_post;  // per bus
     std::unique_ptr<PeakMeter[]> meters;              // per channel
+    dsp::StripDspParams dsp;
     // Mix-thread state
+    dsp::StripChain chain;
     LinearSmoother fader;
     std::vector<LinearSmoother> sends;  // per bus: route × layer
     std::vector<float> pre, post;       // max_block × channels
@@ -40,6 +42,8 @@ struct BusState {
     std::atomic<bool> mute{false};
     std::atomic<int> mono{0};
     std::unique_ptr<PeakMeter[]> meters;
+    dsp::BusDspParams dsp;
+    dsp::BusChain chain;
     LinearSmoother fader;
     std::vector<float> sum;  // max_block × channels
 };
@@ -69,12 +73,15 @@ void Mixer::configure(const MixerLayout& layout) {
         bs->channels = std::clamp(layout.bus_channels[b], 1, 64);
         bs->meters = std::make_unique<PeakMeter[]>(static_cast<std::size_t>(bs->channels));
         bs->sum.assign(static_cast<std::size_t>(p->max_block * bs->channels), 0.0f);
+        bs->dsp.eq.link.store(false);
         if (old != nullptr && b < old->buses.size()) {
             const BusState& o = *old->buses[b];
             bs->gain_db.store(o.gain_db.load());
             bs->mute.store(o.mute.load());
             bs->mono.store(o.mono.load());
+            bs->dsp.copy_from(o.dsp);
         }
+        bs->chain.prepare(layout.sample_rate, bs->channels, 1000.0);
         const float g = bs->mute.load() ? 0.0f : db_to_gain(bs->gain_db.load());
         bs->fader.reset(g);
         p->buses.push_back(std::move(bs));
@@ -100,7 +107,9 @@ void Mixer::configure(const MixerLayout& layout) {
                 st->layer_db[b].store(o.layer_db[b].load());
                 st->layer_post[b].store(o.layer_post[b].load());
             }
+            st->dsp.copy_from(o.dsp);
         }
+        st->chain.prepare(layout.sample_rate, st->channels);
         st->fader.reset(st->mute.load() ? 0.0f : db_to_gain(st->gain_db.load()));
         for (std::size_t b = 0; b < nb; ++b)
             st->sends[b].reset(st->route[b].load() ? db_to_gain(st->layer_db[b].load()) : 0.0f);
@@ -163,15 +172,18 @@ void Mixer::process(const float* const* strip_in, float* const* bus_out, int fra
             } else {
                 std::memcpy(pre, in + static_cast<std::ptrdiff_t>(done) * ch, static_cast<std::size_t>(n * ch) * sizeof(float));
             }
-            for (int i = 0; i < n; ++i) {
-                float* f = pre + i * ch;
-                if (mono) {
+            if (mono)
+                for (int i = 0; i < n; ++i) {
+                    float* f = pre + i * ch;
                     const float m = 0.5f * (f[0] + f[1]);
                     f[0] = f[1] = m;
                 }
+            s.chain.pre_fader(s.dsp, pre, n, ch);
+            for (int i = 0; i < n; ++i) {
                 const float g = s.fader.next();
-                for (int c = 0; c < ch; ++c) post[i * ch + c] = f[c] * g;
+                for (int c = 0; c < ch; ++c) post[i * ch + c] = pre[i * ch + c] * g;
             }
+            s.chain.post_fader(s.dsp, post, n, ch);
             for (int c = 0; c < ch; ++c) {
                 float peak = 0;
                 for (int i = 0; i < n; ++i) peak = std::max(peak, std::fabs(post[i * ch + c]));
@@ -218,6 +230,7 @@ void Mixer::process(const float* const* strip_in, float* const* bus_out, int fra
                 }
                 for (int c = 0; c < bch; ++c) f[c] *= g;
             }
+            bus.chain.process(bus.dsp, sum, n, bch);
             for (int c = 0; c < bch; ++c) {
                 float peak = 0;
                 for (int i = 0; i < n; ++i) peak = std::max(peak, std::fabs(sum[i * bch + c]));
@@ -264,6 +277,22 @@ void Mixer::set_layer_post(int s, int b, bool post) {
 void Mixer::set_bus_gain(int b, float db) { with_bus(current(), b, [&](BusState& x) { x.gain_db.store(db); }); }
 void Mixer::set_bus_mute(int b, bool on) { with_bus(current(), b, [&](BusState& x) { x.mute.store(on); }); }
 void Mixer::set_bus_mono(int b, BusMono mode) { with_bus(current(), b, [&](BusState& x) { x.mono.store(static_cast<int>(mode)); }); }
+
+dsp::StripDspParams* Mixer::strip_dsp(int s) {
+    dsp::StripDspParams* r = nullptr;
+    with_strip(current(), s, [&](StripState& x) { r = &x.dsp; });
+    return r;
+}
+dsp::BusDspParams* Mixer::bus_dsp(int b) {
+    dsp::BusDspParams* r = nullptr;
+    with_bus(current(), b, [&](BusState& x) { r = &x.dsp; });
+    return r;
+}
+float Mixer::strip_gain_reduction_db(int s) {
+    float r = 0;
+    with_strip(current(), s, [&](StripState& x) { r = x.chain.comp().gain_reduction_db(); });
+    return r;
+}
 
 float Mixer::take_strip_peak(int s, int ch) {
     float v = 0;

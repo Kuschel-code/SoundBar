@@ -79,6 +79,34 @@ function routeButtons(scope, store, s, buses) {
   return row;
 }
 
+// Dynamics and pan as compact bars (single knobs 0 … 10 like the original).
+function dynBars(scope, store, s) {
+  const k = (p) => `strip[${s.index}].${p}`;
+  return [
+    bind(scope, levelBar(store, k('gate.amount'), { min: 0, max: 10, def: 0, unit: '', label: t('ui.console.gate') })),
+    bind(scope, levelBar(store, k('comp.amount'), { min: 0, max: 10, def: 0, unit: '', label: t('ui.console.comp') })),
+    bind(scope, levelBar(store, k('pan.x'), { min: -0.5, max: 0.5, def: 0, unit: '', dec: 2, label: t('ui.console.pan') })),
+  ];
+}
+
+// Full channel processing for the inspector (B) and the focus view (C).
+function dspPanel(scope, store, s) {
+  const k = (p) => `strip[${s.index}].${p}`;
+  const cells = [0, 1, 2, 3, 4, 5].map((c) => {
+    const base = k(`eq.ch[0].cell[${c}].`);
+    return h('div', { class: 'sb-eq-cell' },
+      bind(scope, levelBar(store, base + 'gain', { min: -36, max: 18, def: 0, label: `${t('ui.console.eq')} ${c + 1}` })),
+      bind(scope, levelBar(store, base + 'freq', { min: 20, max: 20000, def: [80, 250, 800, 2500, 6000, 12000][c], unit: 'Hz', dec: 0, label: paramLabel(base + 'freq') })));
+  });
+  return h('div', { class: 'sb-dsp' },
+    bind(scope, levelBar(store, k('in.trim'), { min: -24, max: 24, def: 0, label: paramLabel(k('in.trim')) })),
+    ...dynBars(scope, store, s),
+    bind(scope, levelBar(store, k('limit'), { min: -40, max: 12, def: 12, label: t('ui.console.limit') })),
+    h('div', { class: 'sb-row-3' }, h('span', { class: 'sb-label' }, t('ui.console.eq')),
+      bind(scope, toggle(store, k('eq.on'), t('ui.state.on'), { title: paramLabel(k('eq.on')) }))),
+    h('div', { class: 'sb-eq' }, cells));
+}
+
 export function deviceSelect(scope, store, key, devices, dir, { allowDefault = false } = {}) {
   const sel = h('select', { class: 'sb-sel', 'aria-label': t('ui.console.device') });
   const fill = () => {
@@ -104,6 +132,7 @@ function stripA(scope, ctx, s) {
   return h('section', { class: 'sb-strip', 'aria-label': stripName(store, s) },
     h('div', { class: 'sb-strip-name sb-ellipsis', title: stripName(store, s) }, stripName(store, s)),
     routeButtons(scope, store, s, buses),
+    ...dynBars(scope, store, s),
     h('div', { class: 'sb-fader-row' }, f.el, meters(scope, hub, 'strip', s.index, ctx.stripChannels(s.index))),
     f.valueEl,
     h('div', { class: 'sb-row-3' },
@@ -166,6 +195,8 @@ function designB(scope, ctx) {
       bind(inspScope, levelBar(store, k('gain'), { label: t('ui.console.fader') })),
       h('div', { class: 'sb-label' }, t('ui.console.matrix_level')),
       ...buses.map((b) => bind(inspScope, levelBar(store, `${k('layer')}[${b.index}]`, { label: busName(store, b) }))),
+      h('div', { class: 'sb-label' }, t('ui.console.modules')),
+      dspPanel(inspScope, store, s),
       h('div', { class: 'sb-row-3' },
         bind(inspScope, toggle(store, k('mute'), 'M', { cls: 'sb-m', title: t('ui.console.mute') })),
         bind(inspScope, toggle(store, k('solo'), 'S', { cls: 'sb-s', title: t('ui.console.solo') })),
@@ -240,6 +271,8 @@ function designC(scope, ctx) {
           routeButtons(focusScope, store, s, buses),
           h('div', { class: 'sb-label' }, t('ui.console.matrix_level')),
           buses.map((b) => bind(focusScope, levelBar(store, `${k('layer')}[${b.index}]`, { label: busName(store, b) }))),
+          h('div', { class: 'sb-label' }, t('ui.console.modules')),
+          dspPanel(focusScope, store, s),
           h('div', { class: 'sb-row-3' },
             bind(focusScope, toggle(store, k('mute'), 'M', { cls: 'sb-m', title: t('ui.console.mute') })),
             bind(focusScope, toggle(store, k('solo'), 'S', { cls: 'sb-s', title: t('ui.console.solo') })),

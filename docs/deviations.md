@@ -40,7 +40,7 @@ Parameters with `assume = true` in `model/parameters.toml` belong to section B.
 | M.C button | available on all channels; as far as we know the original shows it on virtual channels (the brief names hardware channels) | looking at the original |
 | Bus modes Left Only / Right Only | remote names `Mode.LeftOnly` / `Mode.RightOnly` assumed | check original 3.x |
 | Bus mode coefficients | Mix Down A/B as in the brief, the others per common downmix practice; editable in expert mode | measuring the original |
-| Compressor/gate details (ratio, threshold, attack, release, knee, hold) | start values set, the simple knob drives a macro | reading the original defaults |
+| Compressor/gate details (ratio, threshold, attack, release, knee, hold) | start values set; the single knob drives a macro: compressor ratio 1 + 0.5 × knob, threshold −10 − 2 × knob dB, 6 dB knee, auto makeup; gate threshold −60 + 5 × knob dB | reading the original defaults |
 | EQ cells | start frequencies 80/250/800/2500/6000/12000 Hz, Q 1.41 (shelves 1.0); Voicemeeter type codes unknown | a Voicemeeter XML sample file |
 | Limiter type | default "yellow" | original |
 | Bit depth of the default formats (VAIO, cables, Hi-Fi, recorder) | 24 bit | original |

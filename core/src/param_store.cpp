@@ -104,22 +104,52 @@ std::string ParamStore::make_key(const std::string& pattern, const std::vector<i
     return out;
 }
 
-int ParamStore::bound(const ParamInfo& p, int dim) const {
+namespace {
+// Count of a bounds entry: number, "strip", "bus" or "channels" (of the strip/bus in index[0]).
+int resolve_count(const nlohmann::json& c, const ParamInfo& p, const std::vector<int>& index, const ParamCounts& counts,
+                  const ParamStore& store) {
+    if (c.is_number_integer()) return c.get<int>();
+    if (!c.is_string()) return -1;
+    const std::string s = c.get<std::string>();
+    if (s == "strip") return counts.strips;
+    if (s == "bus") return counts.buses;
+    if (s == "channels" && !index.empty()) {
+        const bool strip = p.path.rfind("strip[]", 0) == 0;
+        const std::string key = (strip ? "strip[" : "bus[") + std::to_string(index[0]) + (strip ? "].in.channels" : "].out.channels");
+        if (const auto v = store.get(key); v && v->is_number()) return v->get<int>();
+        return strip ? 2 : 8;
+    }
+    return -1;
+}
+}  // namespace
+
+int ParamStore::count(const ParamInfo& p, int dim, const std::vector<int>& index) const {
     if (dim < 0 || dim >= p.dims) return -1;
+    if (p.spec.contains("bounds") && p.spec["bounds"].is_array() && static_cast<std::size_t>(dim) < p.spec["bounds"].size()) {
+        const auto& b = p.spec["bounds"][static_cast<std::size_t>(dim)];
+        if (b.is_object() && b.contains("count")) return resolve_count(b["count"], p, index, counts_, *this);
+    }
+    // Older params.json without bounds.
     if (dim == 0) {
         if (p.path.rfind("strip[]", 0) == 0) return counts_.strips;
         if (p.path.rfind("bus[]", 0) == 0) return counts_.buses;
     }
-    if (dim == p.dims - 1 && p.spec.contains("array")) {
+    if (dim == p.dims - 1 && p.spec.contains("array") && p.path.size() >= 2 && p.path.compare(p.path.size() - 2, 2, "[]") == 0) {
         const auto& a = p.spec["array"];
-        // Only an array on the parameter itself, i.e. its path ends with "[]" after the parameter name.
-        if (p.path.size() >= 2 && p.path.compare(p.path.size() - 2, 2, "[]") == 0) {
-            if (a.is_number_integer()) return a.get<int>();
-            if (a.is_string() && a.get<std::string>() == "bus") return counts_.buses;
-            if (a.is_string() && a.get<std::string>() == "strip") return counts_.strips;
-        }
+        if (a.is_number_integer()) return a.get<int>();
+        if (a.is_string() && a.get<std::string>() == "bus") return counts_.buses;
+        if (a.is_string() && a.get<std::string>() == "strip") return counts_.strips;
     }
     return -1;
+}
+
+int ParamStore::bound(const ParamInfo& p, int dim, const std::vector<int>& index) const {
+    if (dim < 0 || dim >= p.dims) return -1;
+    if (p.spec.contains("bounds") && p.spec["bounds"].is_array() && static_cast<std::size_t>(dim) < p.spec["bounds"].size()) {
+        const auto& b = p.spec["bounds"][static_cast<std::size_t>(dim)];
+        if (b.is_object() && b.contains("max") && b["max"].is_number_integer()) return b["max"].get<int>();
+    }
+    return count(p, dim, index);
 }
 
 nlohmann::json ParamStore::default_value(const ParamInfo& p, const std::vector<int>& index) const {
@@ -148,7 +178,7 @@ std::optional<ParamStore::Target> ParamStore::locate(std::string_view name, std:
     }
     for (int d = 0; d < r->param->dims; ++d) {
         const int i = r->index[static_cast<std::size_t>(d)];
-        const int b = bound(*r->param, d);
+        const int b = bound(*r->param, d, r->index);
         const int limit = b >= 0 ? b : kUnknownBoundLimit;
         if (i < 0 || i >= limit) {
             error = "index " + std::to_string(i) + " out of range for " + r->param->path;
@@ -265,22 +295,6 @@ std::vector<std::string> ParamStore::expand(std::string_view pattern) const {
         const std::string path = lower(p.path);
         if (path != tmpl && path.rfind(tmpl + ".", 0) != 0) continue;
         if (static_cast<int>(idx.size()) > p.dims) continue;
-        std::vector<std::vector<int>> choices(static_cast<std::size_t>(p.dims));
-        bool ok = true;
-        for (int d = 0; d < p.dims && ok; ++d) {
-            const std::size_t du = static_cast<std::size_t>(d);
-            if (du < idx.size() && idx[du]) {
-                choices[du] = {*idx[du]};
-            } else {
-                const int b = bound(p, d);
-                if (b < 0) {
-                    ok = false;
-                } else {
-                    for (int i = 0; i < b; ++i) choices[du].push_back(i);
-                }
-            }
-        }
-        if (!ok) continue;
         std::vector<int> cur(static_cast<std::size_t>(p.dims));
         std::function<void(std::size_t)> rec = [&](std::size_t d) {
             if (out.size() >= kMaxExpand) return;
@@ -290,7 +304,13 @@ std::vector<std::string> ParamStore::expand(std::string_view pattern) const {
                 if (locate(key, err)) out.push_back(key);
                 return;
             }
-            for (int v : choices[d]) {
+            if (d < idx.size() && idx[d]) {
+                cur[d] = *idx[d];
+                rec(d + 1);
+                return;
+            }
+            const int n = count(p, static_cast<int>(d), cur);
+            for (int v = 0; v < n; ++v) {
                 cur[d] = v;
                 rec(d + 1);
             }

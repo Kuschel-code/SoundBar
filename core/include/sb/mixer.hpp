@@ -9,6 +9,8 @@
 #include <mutex>
 #include <vector>
 
+#include "sb/dsp.hpp"
+
 namespace sb {
 
 struct MixerLayout {
@@ -49,6 +51,11 @@ public:
     void set_bus_gain(int b, float db);
     void set_bus_mute(int b, bool on);
     void set_bus_mono(int b, BusMono mode);
+
+    // Channel DSP parameters of the current program (nullptr for an invalid index). Control thread only.
+    dsp::StripDspParams* strip_dsp(int s);
+    dsp::BusDspParams* bus_dsp(int b);
+    float strip_gain_reduction_db(int s);
 
     // Peak (linear) since the last call, per channel.
     float take_strip_peak(int s, int ch);

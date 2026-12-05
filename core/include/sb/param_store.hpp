@@ -52,8 +52,10 @@ public:
 
     // Concrete key for a parameter and its indices: ("strip[].route[]", {0, 5}) → "strip[0].route[5]".
     static std::string make_key(const std::string& pattern, const std::vector<int>& index);
-    // Upper bound (exclusive) of index `dim` of a parameter, or -1 if unknown.
-    int bound(const ParamInfo& p, int dim) const;
+    // Upper bound (exclusive) of index `dim` of a parameter, or -1 if unknown. `index` gives the outer
+    // indices (needed for per-channel arrays). limit = highest valid index + 1; count = instances that exist.
+    int bound(const ParamInfo& p, int dim, const std::vector<int>& index = {}) const;
+    int count(const ParamInfo& p, int dim, const std::vector<int>& index = {}) const;
     nlohmann::json default_value(const ParamInfo& p, const std::vector<int>& index) const;
 
 private:
