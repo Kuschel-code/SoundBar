@@ -1,0 +1,225 @@
+"""Tests für make_app_package.py und make_catalog.py (Ende-zu-Ende in temporären Ordnern).
+
+Aufruf:  python3 -m unittest discover -s tools/release -p "test_*.py"
+"""
+
+from __future__ import annotations
+
+import hashlib
+import json
+import sys
+import tempfile
+import unittest
+import zipfile
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+REPO_APPS = HERE.parent.parent / "apps"
+sys.path.insert(0, str(HERE))
+import make_app_package as pkg  # noqa: E402
+import make_catalog as cat  # noqa: E402
+
+APP_TOML = """\
+id = "{id}"
+name = "Beispiel"
+summary = "Test-App für die Paket-Werkzeuge."
+category = "tools"
+publisher = "KlangWerk"
+permissions = ["control.read"]
+features = ["cmf.ab_compare"]
+depends = []
+
+[requires]
+klangwerk = ">=2.0.0 <3.0.0"
+module_abi = 1
+control_protocol = 1
+platform = "windows-x64"
+
+[components.engine]
+module = "engine/example.dll"
+
+[components.ui]
+entry = "ui/index.js"
+settings_page = false
+"""
+
+
+def make_app(root: Path, app_id: str = "kw.example") -> tuple[Path, Path]:
+    app = root / "apps" / app_id
+    stage = root / "stage" / app_id
+    (stage / "engine").mkdir(parents=True)
+    (stage / "ui").mkdir(parents=True)
+    app.mkdir(parents=True)
+    (app / "app.toml").write_text(APP_TOML.format(id=app_id), encoding="utf-8")
+    (app / "README.md").write_text("# Beispiel\n", encoding="utf-8")
+    (app / "icon.svg").write_text("<svg xmlns='http://www.w3.org/2000/svg'/>\n", encoding="utf-8")
+    (stage / "engine" / "example.dll").write_bytes(b"MZ" + bytes(range(256)) * 8)
+    (stage / "ui" / "index.js").write_text("export function mount() {}\n", encoding="utf-8")
+    return app, stage
+
+
+def publish(records: Path, out: Path, app_id: str, version: str, prerelease: bool = False,
+            tag: str | None = None, folder: str | None = None, with_icon: bool = True) -> Path:
+    """Legt einen Release-Datensatz so an, wie ihn die CI mit `gh release view/download` erzeugt."""
+    tag = tag or f"app-{app_id}-v{version}"
+    rec = records / (folder or tag)
+    rec.mkdir(parents=True)
+    pkg_name = f"{app_id}-{version}.kwapp"
+    (rec / "klangwerk-app.json").write_bytes((out / "klangwerk-app.json").read_bytes())
+    (rec / f"{pkg_name}.sha256").write_text((out / f"{pkg_name}.sha256").read_text(encoding="utf-8"), encoding="utf-8")
+    assets = [{"name": pkg_name, "size": (out / pkg_name).stat().st_size},
+              {"name": "klangwerk-app.json", "size": 1}]
+    if with_icon:
+        assets.append({"name": "icon.svg", "size": 1})
+    (rec / "release.json").write_text(json.dumps({
+        "tagName": tag, "publishedAt": f"2026-12-0{1 + len(list(records.iterdir()))}T10:00:00Z",
+        "isPrerelease": prerelease, "body": f"Änderungen in {version}.", "assets": assets}), encoding="utf-8")
+    return rec
+
+
+class PackageTests(unittest.TestCase):
+    def setUp(self):
+        self._tmp = tempfile.TemporaryDirectory()
+        self.root = Path(self._tmp.name)
+        self.app, self.stage = make_app(self.root)
+
+    def tearDown(self):
+        self._tmp.cleanup()
+
+    def test_package_contains_manifest_and_verified_files(self):
+        out = self.root / "dist"
+        res = pkg.make_package(self.app, self.stage, "1.0.0", out)
+        self.assertEqual(res["package"], "kw.example-1.0.0.kwapp")
+        with zipfile.ZipFile(out / res["package"]) as z:
+            names = z.namelist()
+            self.assertEqual(names[0], "klangwerk-app.json")
+            inner = z.read("klangwerk-app.json")
+            self.assertEqual(inner, (out / "klangwerk-app.json").read_bytes())
+            manifest = json.loads(inner)
+            for f in manifest["files"]:
+                data = z.read(f["path"])
+                self.assertEqual(len(data), f["size"])
+                self.assertEqual(hashlib.sha256(data).hexdigest(), f["sha256"])
+        self.assertEqual(manifest["components"]["engine"], {"module": "engine/example.dll"})
+        self.assertIsNone(manifest["components"]["service"])
+        self.assertEqual(manifest["icon"], "icon.svg")
+        self.assertIn("README.md", [f["path"] for f in manifest["files"]])
+        digest_line = (out / "kw.example-1.0.0.kwapp.sha256").read_text(encoding="utf-8")
+        self.assertEqual(digest_line, f"{res['sha256']}  kw.example-1.0.0.kwapp\n")
+
+    def test_package_is_reproducible(self):
+        a = pkg.make_package(self.app, self.stage, "1.0.0", self.root / "a")
+        b = pkg.make_package(self.app, self.stage, "1.0.0", self.root / "b")
+        self.assertEqual(a["sha256"], b["sha256"])
+
+    def test_rejects_invalid_version(self):
+        with self.assertRaises(pkg.PackageError):
+            pkg.make_package(self.app, self.stage, "1.0", self.root / "x")
+
+    def test_rejects_missing_component_file(self):
+        (self.stage / "engine" / "example.dll").unlink()
+        with self.assertRaisesRegex(pkg.PackageError, "fehlt im Paket"):
+            pkg.make_package(self.app, self.stage, "1.0.0", self.root / "x")
+
+    def test_rejects_reserved_manifest_name_in_stage(self):
+        (self.stage / "klangwerk-app.json").write_text("{}", encoding="utf-8")
+        with self.assertRaisesRegex(pkg.PackageError, "reserviert"):
+            pkg.make_package(self.app, self.stage, "1.0.0", self.root / "x")
+
+    def test_folder_name_must_match_id(self):
+        other = self.root / "apps" / "kw.anders"
+        self.app.rename(other)
+        with self.assertRaisesRegex(pkg.PackageError, "Ordnername"):
+            pkg.make_package(other, self.stage, "1.0.0", self.root / "x")
+
+    def test_repo_app_folders_are_packable(self):
+        """Jede apps/<id>/app.toml im Repository lässt sich mit Platzhalter-Dateien packen."""
+        folders = sorted(p for p in REPO_APPS.iterdir() if p.is_dir()) if REPO_APPS.is_dir() else []
+        self.assertTrue(folders, "kein App-Ordner unter apps/")
+        for app_dir in folders:
+            with self.subTest(app=app_dir.name):
+                src = pkg.load_source(app_dir)
+                stage = self.root / "repo-stage" / app_dir.name
+                for comp, spec in src["components"].items():
+                    ref = stage / spec[pkg.COMPONENT_FILE[comp]]
+                    ref.parent.mkdir(parents=True, exist_ok=True)
+                    ref.write_bytes(b"Platzhalter\n")
+                res = pkg.make_package(app_dir, stage, "0.1.0", self.root / "repo-dist" / app_dir.name)
+                manifest = json.loads((self.root / "repo-dist" / app_dir.name / "klangwerk-app.json").read_text(encoding="utf-8"))
+                self.assertEqual(manifest["id"], app_dir.name)
+                self.assertEqual(manifest["provides"]["features"], src["features"])
+                self.assertIn("README.md", [f["path"] for f in manifest["files"]])
+                self.assertGreater(res["size"], 0)
+
+
+class CatalogTests(unittest.TestCase):
+    CATEGORIES = {"tools": "Werkzeuge", "voice": "Stimme"}
+
+    def setUp(self):
+        self._tmp = tempfile.TemporaryDirectory()
+        self.root = Path(self._tmp.name)
+        self.records = self.root / "records"
+        self.records.mkdir()
+        self.app, self.stage = make_app(self.root)
+
+    def tearDown(self):
+        self._tmp.cleanup()
+
+    def release(self, version: str, prerelease: bool = False, **kw) -> Path:
+        out = self.root / f"dist-{version}"
+        pkg.make_package(self.app, self.stage, version, out)
+        return publish(self.records, out, "kw.example", version, prerelease, **kw)
+
+    def build(self, previous: int = 41, keep: int = 5) -> dict:
+        return cat.build_catalog(cat.read_records(self.records), source="Kuschel-code/KlangWerk",
+                                 categories=self.CATEGORIES, preinstalled={"kw.example"},
+                                 previous_sequence=previous, keep=keep, generated="2026-12-05T14:02:11Z")
+
+    def test_catalog_orders_versions_and_takes_metadata_from_newest_stable(self):
+        self.release("1.0.0")
+        self.release("1.1.0-beta.1", prerelease=True)
+        self.release("1.0.1")
+        c = self.build()
+        self.assertEqual(c["sequence"], 42)
+        app = c["apps"][0]
+        self.assertEqual([v["version"] for v in app["versions"]], ["1.1.0-beta.1", "1.0.1", "1.0.0"])
+        self.assertTrue(app["preinstalled"])
+        self.assertEqual(app["icon_url"],
+                         "https://github.com/Kuschel-code/KlangWerk/releases/download/app-kw.example-v1.0.1/icon.svg")
+        v = app["versions"][1]
+        self.assertEqual(v["package"]["url"], "https://github.com/Kuschel-code/KlangWerk/releases/download/"
+                                              "app-kw.example-v1.0.1/kw.example-1.0.1.kwapp")
+        manifest = (self.records / "app-kw.example-v1.0.1" / "klangwerk-app.json").read_bytes()
+        self.assertEqual(v["manifest_sha256"], hashlib.sha256(manifest).hexdigest())
+        self.assertEqual(v["changelog"], "Änderungen in 1.0.1.")
+
+    def test_keep_limits_versions(self):
+        for ver in ("1.0.0", "1.0.1", "1.0.2"):
+            self.release(ver)
+        self.assertEqual([v["version"] for v in self.build(keep=2)["apps"][0]["versions"]], ["1.0.2", "1.0.1"])
+
+    def test_tag_must_match_manifest(self):
+        self.release("1.0.0", tag="app-kw.example-v9.9.9")
+        with self.assertRaisesRegex(cat.CatalogError, "passt nicht"):
+            self.build()
+
+    def test_duplicate_version_is_rejected(self):
+        self.release("1.0.0")
+        self.release("1.0.0", folder="kopie")
+        with self.assertRaisesRegex(cat.CatalogError, "doppelt"):
+            self.build()
+
+    def test_missing_checksum_file_is_rejected(self):
+        rec = self.release("1.0.0")
+        (rec / "kw.example-1.0.0.kwapp.sha256").unlink()
+        with self.assertRaisesRegex(cat.CatalogError, "sha256 fehlt"):
+            self.build()
+
+    def test_semver_precedence(self):
+        chain = ["1.0.0-alpha", "1.0.0-alpha.1", "1.0.0-alpha.beta", "1.0.0-beta", "1.0.0-beta.2",
+                 "1.0.0-beta.11", "1.0.0-rc.1", "1.0.0", "1.0.1", "1.10.0", "2.0.0-alpha.1", "2.0.0"]
+        self.assertEqual(sorted(reversed(chain), key=cat.semver_key), chain)
+
+
+if __name__ == "__main__":
+    unittest.main()

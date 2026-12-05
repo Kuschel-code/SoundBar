@@ -1,0 +1,280 @@
+# ─────────────────────────────────────────────────────────────────────────────
+# KlangWerk – App-Katalog (geplante offizielle Apps), Quelle der Wahrheit
+#
+# Legt fest, welche Funktionen aus features.toml nicht eingebaut sind, sondern
+# als App über den App-Manager kommen. Alle anderen Funktionen sind eingebaut.
+# model/generate.py prüft die Verweise und erzeugt docs/apps-katalog.md.
+#
+# Felder je App:
+#   id            kw.<name>  (Kleinbuchstaben, Ziffern, Punkt, Bindestrich)
+#   name, summary deutscher Name und Ein-Satz-Beschreibung (Liste im App-Manager)
+#   category      Schlüssel aus [categories]
+#   components    engine  = Audio-Modul (DLL im Echtzeit-Graph)
+#                 service = eigener Prozess, spricht das Steuerprotokoll
+#                 ui      = Web-Bundle (Einstellungen, Ansichten, Fenster)
+#   permissions   Schlüssel aus [permissions]
+#   features      Funktions-IDs aus features.toml, die diese App liefert
+#   depends       andere Apps, die vorher installiert sein müssen
+#   preinstalled  liegt dem Installer bei (Werkzeuge des Voicemeeter-Umfangs)
+#   phase         Projektphase, in der die App gebaut wird
+#
+# Die Profilzugehörigkeit einer App ergibt sich aus ihren Funktionen
+# (eine App gehört zu Profil X, wenn mindestens eine ihrer Funktionen in X ist).
+# ─────────────────────────────────────────────────────────────────────────────
+
+format = 1
+
+[catalog]
+owner         = "Kuschel-code"
+repo          = "KlangWerk"
+release_tag   = "catalog"
+app_tag       = "app-{id}-v{version}"
+package       = "{id}-{version}.kwapp"
+keep_versions = 5
+
+[categories]
+audio      = "Audio-Module"
+media      = "Aufnahme & Wiedergabe"
+voice      = "Stimme"
+analysis   = "Analyse"
+headphones = "Kopfhörer & Raum"
+control    = "Steuerung"
+network    = "Netzwerk"
+workflow   = "Komfort"
+tools      = "Werkzeuge"
+
+[permissions]
+"audio.process"    = { name = "Audio im Engine-Prozess verarbeiten", enforced = false }
+"audio.apps"       = { name = "Ton anderer Apps abgreifen und deren Ausgabegerät ändern", enforced = false }
+"control.read"     = { name = "Mixer-Zustand lesen", enforced = true }
+"control.write"    = { name = "Mixer-Einstellungen ändern", enforced = true }
+"control.commands" = { name = "Befehle ausführen (Profil laden, Engine neu starten)", enforced = true }
+"network.lan"      = { name = "Im Heimnetz senden und empfangen", enforced = false }
+"network.internet" = { name = "Mit dem Internet verbinden", enforced = false }
+"input.hotkeys"    = { name = "Globale Tastenkürzel", enforced = false }
+"input.send_keys"  = { name = "Tastendrücke an andere Programme senden", enforced = false }
+"device.gamepad"   = { name = "Gamepads lesen", enforced = false }
+"device.hid"       = { name = "HID-Geräte lesen", enforced = false }
+"device.serial"    = { name = "Serielle Schnittstellen nutzen", enforced = false }
+"device.midi"      = { name = "MIDI-Geräte nutzen", enforced = false }
+"process.watch"    = { name = "Erkennen, welche Programme laufen", enforced = false }
+"process.launch"   = { name = "Programme starten", enforced = false }
+"screen.capture"   = { name = "Bildschirm aufnehmen", enforced = false }
+"files.user"       = { name = "Dateien in Dokumente/Aufnahmen lesen und schreiben", enforced = false }
+"asio.device"      = { name = "Einen eigenen ASIO-Treiber laden", enforced = false }
+"system.devices"   = { name = "Virtuelle Geräte über den Helfer-Dienst konfigurieren", enforced = true }
+
+[[app]]
+id           = "kw.macro-buttons"
+name         = "Macro-Buttons"
+summary      = "Frei belegbare Knöpfe mit Skripten; Auslöser per Tastatur, Maus, Gamepad, MIDI, HID oder Pegel, Aktionen bis zum DMX-Licht."
+category     = "control"
+components   = ["service", "ui"]
+permissions  = ["control.read", "control.write", "control.commands", "input.hotkeys", "input.send_keys", "device.gamepad", "device.hid", "device.serial", "device.midi", "process.launch"]
+features     = ["ctl.macro", "ctl.gamepad", "ctl.hid", "ctl.audio_trigger", "ctl.dmx", "ctl.hotkeys"]
+preinstalled = true
+phase        = 6
+
+[[app]]
+id           = "kw.device-checker"
+name         = "Device-Checker"
+summary      = "Zeigt alle virtuellen KlangWerk-Geräte mit Treiberzustand und Format und ändert das Format."
+category     = "tools"
+components   = ["ui"]
+permissions  = ["control.read", "system.devices"]
+features     = ["drv.device_checker"]
+preinstalled = true
+phase        = 3
+
+[[app]]
+id           = "kw.asio-bridge"
+name         = "ASIO-Bridge"
+summary      = "Leitet das Hi-Fi-Kabel bit-genau auf ein ASIO-Gerät, mit Pass-Through- und Direct-Modus."
+category     = "tools"
+components   = ["service", "ui"]
+permissions  = ["control.read", "asio.device"]
+features     = ["drv.asio_bridge"]
+preinstalled = true
+phase        = 3
+
+[[app]]
+id          = "kw.voice-tools"
+name        = "Stimm-Werkzeuge"
+summary     = "De-Esser, Expander, Exciter und Sättigung für Sprachkanäle."
+category    = "voice"
+components  = ["engine", "ui"]
+permissions = ["audio.process"]
+features    = ["strip.deesser", "strip.expander", "strip.exciter", "strip.saturation"]
+phase       = 4
+
+[[app]]
+id          = "kw.ai-denoise"
+name        = "KI-Rauschfilter"
+summary     = "Entfernt Lüfter, Tastatur und Raumrauschen mit einem lokalen neuronalen Netz (RNNoise, optional DeepFilterNet)."
+category    = "voice"
+components  = ["engine", "ui"]
+permissions = ["audio.process"]
+features    = ["strip.ai_denoise"]
+phase       = 7
+
+[[app]]
+id          = "kw.ducking"
+name        = "Ducking"
+summary     = "Senkt Musik oder Spiel automatisch ab, sobald das Mikrofon spricht."
+category    = "audio"
+components  = ["engine", "ui"]
+permissions = ["audio.process"]
+features    = ["strip.ducking"]
+phase       = 4
+
+[[app]]
+id          = "kw.loudness"
+name        = "Lautheit (LUFS)"
+summary     = "Lautheit nach EBU R128 mit True-Peak und automatischer Normalisierung auf eine Ziel-Lautheit."
+category    = "analysis"
+components  = ["engine", "ui"]
+permissions = ["audio.process"]
+features    = ["ui.loudness", "strip.loudnorm"]
+phase       = 5
+
+[[app]]
+id          = "kw.analyzer"
+name        = "Analyse"
+summary     = "Spektrum, Spektrogramm und Korrelationsmesser für jeden Kanal und Bus."
+category    = "analysis"
+components  = ["engine", "ui"]
+permissions = ["audio.process"]
+features    = ["ui.spectrum", "ui.spectrogram", "ui.correlation"]
+phase       = 4
+
+[[app]]
+id          = "kw.headphones"
+name        = "Kopfhörer"
+summary     = "Crossfeed, virtueller 7.1-Surround über HRTF mit eigenen SOFA-Dateien und AutoEQ-Import."
+category    = "headphones"
+components  = ["engine", "ui"]
+permissions = ["audio.process", "files.user"]
+features    = ["bus.crossfeed", "bus.hrtf", "bus.autoeq"]
+phase       = 7
+
+[[app]]
+id          = "kw.bass-shaker"
+name        = "Bass-Shaker"
+summary     = "Bus-Typ mit Tiefpass, Kompressor und Delay-Ausgleich für Körperschallwandler im Simulator."
+category    = "audio"
+components  = ["engine", "ui"]
+permissions = ["audio.process"]
+features    = ["bus.shaker"]
+phase       = 7
+
+[[app]]
+id          = "kw.scenes"
+name        = "Szenen"
+summary     = "Komplette Mixer-Zustände speichern, mit Überblendung abrufen und beim Programmstart automatisch wechseln."
+category    = "workflow"
+components  = ["service", "ui"]
+permissions = ["control.read", "control.write", "process.watch"]
+features    = ["cmf.scenes", "cmf.scene_auto"]
+phase       = 6
+
+[[app]]
+id          = "kw.replay"
+name        = "Replay-Puffer"
+summary     = "Die letzten Sekunden jedes Busses laufen im Speicher mit und lassen sich per Tastendruck sichern."
+category    = "media"
+components  = ["engine", "ui"]
+permissions = ["audio.process", "files.user"]
+features    = ["rec.replay"]
+phase       = 5
+
+[[app]]
+id          = "kw.soundboard"
+name        = "Soundboard"
+summary     = "Pads, die Sounds über einen eigenen Kanal in Stream, Call oder Kopfhörer spielen – mit Tastenkürzeln, Vorhören und Aufnahme direkt aufs Pad."
+category    = "media"
+components  = ["engine", "ui"]
+permissions = ["audio.process", "files.user"]
+features    = ["rec.soundboard", "rec.soundboard_rec", "rec.soundboard_cue", "rec.soundboard_keys"]
+depends     = ["kw.macro-buttons"]
+phase       = 6
+
+[[app]]
+id          = "kw.web-remote"
+name        = "Web-Fernsteuerung"
+summary     = "Das Pult im Handy-Browser, im WLAN, mit PIN-Kopplung."
+category    = "network"
+components  = ["service", "ui"]
+permissions = ["control.read", "control.write", "network.lan"]
+features    = ["net.web_remote"]
+phase       = 6
+
+[[app]]
+id          = "kw.mqtt"
+name        = "MQTT / Home Assistant"
+summary     = "Zustand und Befehle über MQTT, mit Home-Assistant-Discovery."
+category    = "network"
+components  = ["service", "ui"]
+permissions = ["control.read", "control.write", "network.lan", "network.internet"]
+features    = ["net.mqtt"]
+phase       = 6
+
+[[app]]
+id          = "kw.app-routing"
+name        = "App-Routing"
+summary     = "Laufende Apps per Auswahl einem Kanal zuweisen, ohne die Windows-Einstellungen zu öffnen."
+category    = "workflow"
+components  = ["service", "ui"]
+permissions = ["control.read", "audio.apps", "process.watch"]
+features    = ["cmf.app_routing"]
+phase       = 7
+
+[[app]]
+id          = "kw.auto-latency"
+name        = "Auto-Latenz"
+summary     = "Testlauf, der den kleinsten stabilen Puffer pro Gerät findet und vorschlägt."
+category    = "tools"
+components  = ["service", "ui"]
+permissions = ["control.read", "control.write", "control.commands"]
+features    = ["eng.auto_latency"]
+phase       = 7
+
+[[app]]
+id          = "kw.vst3-host"
+name        = "VST3-Plugins"
+summary     = "VST3-Plugins pro Kanal und Bus einhängen, mit Plugin-Fenstern."
+category    = "audio"
+components  = ["engine", "ui"]
+permissions = ["audio.process", "files.user"]
+features    = ["fx.vst3"]
+phase       = 7
+
+[[app]]
+id          = "kw.vban-video"
+name        = "VBAN-Video"
+summary     = "Überträgt den Bildschirm per VBAN an andere Rechner."
+category    = "network"
+components  = ["service", "ui"]
+permissions = ["control.read", "screen.capture", "network.lan"]
+features    = ["net.vban_video"]
+phase       = 5
+
+[[app]]
+id          = "kw.vm-import"
+name        = "Voicemeeter-Import"
+summary     = "Übernimmt Einstellungen aus einer Voicemeeter-Settings-Datei (XML) und zeigt, was nicht zugeordnet werden konnte."
+category    = "tools"
+components  = ["ui"]
+permissions = ["control.write", "files.user"]
+features    = ["cmf.vm_import"]
+preinstalled = true
+phase       = 7
+
+[[app]]
+id          = "kw.ab-compare"
+name        = "A/B-Vergleich"
+summary     = "Zwei Einstellungen eines EQs oder Effekts speichern und per Klick vergleichen."
+category    = "workflow"
+components  = ["ui"]
+permissions = ["control.read", "control.write"]
+features    = ["cmf.ab_compare"]
+phase       = 7

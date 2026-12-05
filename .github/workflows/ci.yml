@@ -1,0 +1,75 @@
+# KlangWerk – Prüfungen bei jedem Push und Pull Request.
+# Datenmodell, Release-Werkzeuge und minisign-Format. Der C++-Kern (Linux + Windows) kommt mit seinem PR dazu.
+
+name: CI
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  model-and-tools:
+    name: Datenmodell und Release-Werkzeuge
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+
+      - name: pynacl für die minisign-Tests
+        run: pip install pynacl==1.5.0
+
+      - name: Datenmodell prüfen, Doku aktuell?
+        run: python model/generate.py --check
+
+      - name: Tests Datenmodell
+        run: python -m unittest discover -s model -p "test_*.py" -v
+
+      - name: Tests Release-Werkzeuge
+        run: python -m unittest discover -s tools/release -p "test_*.py" -v
+
+  minisign-format:
+    name: minisign-Format gegen das echte minisign
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+
+      - name: Werkzeuge
+        run: |
+          pip install pynacl==1.5.0
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq minisign
+
+      - name: Python-Schlüssel und -Signaturen mit minisign prüfen (beide Richtungen)
+        run: |
+          set -euo pipefail
+          work=$(mktemp -d)
+          python - "$work" <<'EOF'
+          import sys
+          from pathlib import Path
+          sys.path.insert(0, "tools/release")
+          import minisign_py as ms
+          work = Path(sys.argv[1])
+          kp = ms.generate()
+          (work / "k.pub").write_text(ms.public_key_text(kp))
+          (work / "k.key").write_text(ms.secret_key_text(kp))
+          (work / "a.txt").write_bytes(b"KlangWerk\n")
+          (work / "a.txt.minisig").write_text(ms.sign(kp, b"KlangWerk\n", "von python"))
+          EOF
+          minisign -Vm "$work/a.txt" -p "$work/k.pub"
+          echo "Probe" > "$work/b.txt"
+          minisign -S -s "$work/k.key" -m "$work/b.txt" -t "von minisign"
+          python tools/release/minisign_py.py verify "$work/b.txt" "$work/k.pub"
+          if minisign -Vm "$work/b.txt" -p keys/klangwerk-release.pub; then
+            echo "::error::fremde Signatur wurde akzeptiert"
+            exit 1
+          fi

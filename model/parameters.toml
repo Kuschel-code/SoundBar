@@ -1,0 +1,855 @@
+# ─────────────────────────────────────────────────────────────────────────────
+# KlangWerk – Parameter-Datenmodell (Quelle der Wahrheit)
+#
+# model/generate.py prüft diese Datei und erzeugt daraus:
+#   – C++-Tabelle für Engine/Werkzeuge   – params.json für die UI (Experten-Ansicht)
+#   – docs/parameter-referenz.md
+#
+# AUFBAU
+#   [bereich]                 Gruppe; Pfad = bereich.unterbereich.parameter
+#   _name                     deutscher Gruppenname
+#   _collection = true        Gruppe hat beliebig viele Instanzen  → strip[], bus[] …
+#   _array = { count, max, vm }  Untergruppe als Feld, z. B. EQ-Zellen → cell[]
+#                             count = Startanzahl (Zahl) oder "channels"/"bus"/"strip" (dynamisch)
+#   _feat                     Funktionsschalter (features.toml), gilt für alle Parameter darin
+#   _vm                       Voicemeeter-Namensteil (für Remote-Kompatibilität und XML-Import);
+#                             Gruppen ohne _vm sind für Voicemeeter-Namen "durchsichtig"
+#
+# FELDER EINES PARAMETERS
+#   type      float | int | bool | enum | string | color | path | device
+#   unit      dB, dB/s, Hz, ms, s, h, %, st (Halbtöne), x (Verhältnis), samples, ch, kbps,
+#             bit, bpm, LUFS, fps, oct, ppm (leer = ohne Einheit)
+#   def       Standardwert (= Voicemeeter-Wert). Liste = Standard je Index (innerster Index);
+#             def_more = Muster für weitere Indizes ({n} = Nummer ab 1)
+#   def_type  abweichender Standard je Kanaltyp, z. B. { virtual = 8 }
+#   range     Standardbereich [min, max] (= Voicemeeter); im Expertenmodus änderbar
+#   hard      technische Grenze [min, max]; Expertenbereich muss darin liegen (fehlt → = range)
+#   step      Schritt (Mausrad); fine = Feinschritt (Shift + Mausrad), fehlt → step / 10
+#   scale     lin | log | fader | sqrt  (Regelweg für Fader/Drehregler/MIDI)
+#   smooth    Glättungszeit in ms im Echtzeitpfad (fehlt → Engine-Standard bei float, sonst 0)
+#   restart   none | device | engine | driver
+#   feat      Funktionsschalter (überschreibt _feat der Gruppe)
+#   vm        Voicemeeter-Name relativ zur Gruppe; "." = Name der Gruppe selbst;
+#             beginnt mit "/" = absoluter Name
+#   vm_index  Voicemeeter-Namen je Index eines Feld-Parameters (z. B. A1 … B3)
+#   vm_each   Voicemeeter-Name je Enum-Wert (z. B. Bus[].Mode.Amix = 1)
+#   array     Parameter ist ein Feld: "bus" | "strip" | Zahl
+#   presets   Vorschlagsliste (Freiwert bleibt möglich)
+#   allowed   nur diese Werte (z. B. VBAN-Ratentabelle)
+#   special   Sonderwerte außerhalb des Bereichs mit Bedeutung, z. B. { 0 = "Treiberwert" }
+#   values    Enum-Werte in Reihenfolge { schlüssel = "Anzeige" }
+#   dir       bei device: in | out
+#   assume    true = Standardwert/Bereich ist eine dokumentierte Annahme (siehe abweichungen.md)
+#   note      Hinweis für die Referenz
+# ─────────────────────────────────────────────────────────────────────────────
+
+format = 1
+
+# ═════════════════════════════════════════════════════════════════════════════
+[app]
+_name = "Programm"
+language           = { type = "enum", values = { de = "Deutsch", en = "English" }, def = "de", name = "Sprache" }
+start_with_windows = { type = "bool", def = false, feat = "ui.autostart", name = "Mit Windows starten" }
+show_on_start      = { type = "bool", def = true, name = "Beim Start anzeigen" }
+tray               = { type = "bool", def = false, feat = "ui.tray", name = "Im Infobereich laufen" }
+always_on_top      = { type = "bool", def = false, feat = "ui.always_on_top", name = "Immer im Vordergrund" }
+gui_lock           = { type = "bool", def = false, feat = "ui.gui_lock", name = "Oberfläche sperren" }
+load_on_start      = { type = "bool", def = true, name = "Einstellungen beim Start laden" }
+start_profile      = { type = "path", def = "", name = "Profil beim Start" }
+start_scene        = { type = "string", def = "", feat = "cmf.scenes", name = "Szene beim Start" }
+remote_gain_cap    = { type = "float", unit = "dB", def = 12, range = [-60, 12], hard = [-144, 48], step = 0.5, name = "Remote-Gain begrenzen auf", note = "Original: Option ‚auf 0 dB begrenzen‘; hier frei" }
+tooltips           = { type = "bool", def = true, feat = "ui.tooltips", name = "Kontexthilfe (Tooltips)" }
+
+# ═════════════════════════════════════════════════════════════════════════════
+[ui]
+_name = "Oberfläche"
+view          = { type = "enum", values = { console = "Pult", simple = "Einfach", expert = "Experte", compact = "Kompakt", matrix = "Matrix", cables = "Kabel-Ansicht" }, def = "console", name = "Ansicht" }
+theme         = { type = "enum", values = { dark = "Dunkel", light = "Hell", contrast = "Hoher Kontrast", custom = "Eigenes Theme" }, def = "dark", name = "Theme" }
+theme_file    = { type = "path", def = "", name = "Eigenes Theme (JSON)" }
+accent        = { type = "color", def = "#7FA7E8", name = "Akzentfarbe", note = "Wert hängt vom freigegebenen Design ab" }
+density       = { type = "enum", values = { compact = "Kompakt", comfortable = "Luftig" }, def = "compact", name = "Dichte" }
+scale         = { type = "int", unit = "%", def = 100, range = [75, 200], hard = [50, 300], step = 5, name = "Skalierung" }
+animations    = { type = "bool", def = true, name = "Animationen" }
+anim_ms       = { type = "int", unit = "ms", def = 120, range = [100, 150], hard = [0, 1000], step = 10, name = "Dauer Ein-/Ausklappen" }
+disabled_mode = { type = "enum", values = { hide = "ausblenden", grey = "ausgrauen" }, def = "hide", name = "Ausgeschaltete Module" }
+
+[ui.meter]
+_name = "Pegelanzeigen"
+_feat = "ui.meters"
+fps        = { type = "int", unit = "fps", def = 60, range = [15, 240], step = 1, name = "Bildrate" }
+peak_hold  = { type = "int", unit = "ms", def = 1500, range = [0, 10000], hard = [0, 60000], step = 100, special = { -1 = "unendlich" }, name = "Peak-Hold" }
+decay      = { type = "float", unit = "dB/s", def = 20, range = [3, 96], hard = [1, 300], step = 1, name = "Abfallrate" }
+floor      = { type = "float", unit = "dB", def = -60, range = [-96, -24], hard = [-144, -12], step = 1, name = "Skalen-Untergrenze" }
+rms_ms     = { type = "int", unit = "ms", def = 300, range = [50, 3000], step = 10, name = "RMS-Fenster" }
+clip_dbfs  = { type = "float", unit = "dB", def = 0, range = [-6, 0], hard = [-24, 6], step = 0.1, name = "Clip-Schwelle" }
+hot_dbfs   = { type = "float", unit = "dB", def = -6, range = [-24, 0], step = 0.5, name = "Gelb ab" }
+clip_reset = { type = "enum", values = { click = "per Klick", timed = "nach Zeit" }, def = "click", name = "Clip-Anzeige zurücksetzen" }
+unit       = { type = "enum", values = { db = "dB", percent = "%" }, def = "db", name = "Anzeige in" }
+
+# ═════════════════════════════════════════════════════════════════════════════
+[engine]
+_name = "Audio-Engine"
+sr_source       = { type = "enum", values = { a1 = "vom Gerät auf A1", preferred = "bevorzugte Rate erzwingen" }, def = "a1", restart = "engine", name = "Quelle der Haupt-Samplerate" }
+sr              = { type = "int", unit = "Hz", def = 48000, range = [32000, 192000], hard = [8000, 768000], step = 1, presets = [32000, 44100, 48000, 88200, 96000, 176400, 192000], restart = "engine", vm = "/Option.sr", name = "Bevorzugte Samplerate" }
+asio_sr_mode    = { type = "enum", values = { driver = "Treiber-Standard", force = "bevorzugte Rate erzwingen" }, def = "driver", feat = "api.asio", restart = "engine", vm = "/Option.ASIOsr", name = "ASIO-Samplerate" }
+wdm_exclusive_in = { type = "bool", def = false, restart = "engine", vm = "/Option.mode.exclusif", name = "WDM-Eingänge exklusiv" }
+resampler       = { type = "enum", values = { fast = "schnell", good = "gut", best = "sehr gut", off = "aus (bit-genau)" }, def = "good", feat = "eng.resample", name = "Resampler-Qualität (Standard)" }
+swift_div       = { type = "enum", values = { 2 = "½ Puffer", 4 = "¼ Puffer" }, def = "2", feat = "eng.swift", restart = "engine", name = "Swift: Teilblock", assume = true }
+sum64           = { type = "bool", def = false, feat = "eng.sum64", name = "64-bit-Summierung" }
+slider_mode     = { type = "enum", values = { absolute = "absolut", relative = "relativ" }, def = "absolute", vm = "/Option.SliderMode", name = "Fader-Modus", assume = true }
+monitor_on_sel  = { type = "bool", def = false, vm = "/Option.MonitorOnSEL", name = "Monitor bei SEL" }
+module_fade     = { type = "float", unit = "ms", def = 10, range = [0, 100], hard = [0, 1000], step = 1, name = "Überblendung beim Schalten" }
+smoothing       = { type = "float", unit = "ms", def = 10, range = [0, 100], hard = [0, 1000], step = 1, name = "Parameter-Glättung (Standard)" }
+start_delay     = { type = "float", unit = "s", def = 5, range = [0, 60], hard = [0, 600], step = 0.5, feat = "eng.delayed_start", name = "Verzögerter Start" }
+priority        = { type = "enum", values = { pro_audio = "MMCSS Pro Audio", audio = "MMCSS Audio", normal = "normal" }, def = "pro_audio", restart = "engine", name = "Echtzeit-Priorität" }
+cpu_warn        = { type = "int", unit = "%", def = 70, range = [10, 100], step = 1, name = "CPU-Warnschwelle" }
+feedback_delay  = { type = "bool", def = false, feat = "ch.type_bus_return", name = "Rückkopplung mit 1 Block Verzögerung erlauben" }
+
+[engine.buffer]
+_name = "Puffer pro Treiber-API"
+mme    = { type = "int", unit = "samples", def = 1024, range = [128, 2048], hard = [32, 16384], step = 1, presets = [128, 192, 256, 384, 448, 512, 768, 1024, 1536, 2048], feat = "api.mme", restart = "engine", vm = "/Option.buffer.mme", name = "MME" }
+dsound = { type = "int", unit = "samples", def = 1024, range = [128, 2048], hard = [32, 16384], step = 1, presets = [128, 256, 512, 768, 1024, 1536, 2048], feat = "api.dsound", restart = "engine", name = "DirectSound", assume = true }
+wdm    = { type = "int", unit = "samples", def = 512, range = [128, 2048], hard = [32, 16384], step = 1, presets = [64, 128, 192, 256, 384, 448, 512, 768, 1024, 1536, 2048], restart = "engine", vm = "/Option.buffer.wdm", name = "WDM (WASAPI)" }
+ks     = { type = "int", unit = "samples", def = 512, range = [128, 2048], hard = [32, 16384], step = 1, presets = [64, 128, 192, 256, 384, 448, 512, 768, 1024, 1536, 2048], feat = "api.ks", restart = "engine", vm = "/Option.buffer.ks", name = "Kernel Streaming" }
+asio   = { type = "int", unit = "samples", def = 0, range = [128, 2048], hard = [16, 16384], step = 1, special = { 0 = "Treiberwert" }, feat = "api.asio", restart = "engine", vm = "/Option.buffer.asio", name = "ASIO" }
+
+[engine.drift]
+_name = "Takt-Drift-Ausgleich"
+_feat = "eng.drift_comp"
+target_fill = { type = "float", unit = "%", def = 50, range = [25, 75], hard = [10, 90], step = 1, name = "Ziel-Füllstand Ringpuffer" }
+max_ppm     = { type = "float", unit = "ppm", def = 500, range = [50, 5000], hard = [1, 20000], step = 10, scale = "log", name = "Maximale Korrektur" }
+settle_s    = { type = "float", unit = "s", def = 2, range = [0.1, 30], step = 0.1, scale = "log", name = "Regelzeit" }
+
+[engine.auto_latency]
+_name = "Auto-Latenz-Test"
+_feat = "eng.auto_latency"
+min_buffer = { type = "int", unit = "samples", def = 64, range = [16, 512], hard = [16, 4096], step = 1, name = "Kleinster getesteter Puffer" }
+test_s     = { type = "int", unit = "s", def = 20, range = [5, 300], step = 1, name = "Testdauer pro Stufe" }
+margin     = { type = "int", unit = "%", def = 25, range = [0, 200], step = 5, name = "Sicherheitszuschlag" }
+
+[engine.asio]
+_name = "ASIO-Patch"
+_feat = "api.asio"
+max_io      = { type = "int", unit = "ch", def = 64, range = [2, 64], hard = [2, 512], step = 1, restart = "engine", name = "Maximale ASIO-Kanäle" }
+a1_first_out = { type = "int", unit = "ch", def = 0, range = [0, 63], hard = [0, 511], step = 1, restart = "engine", name = "A1: erster ASIO-Ausgang", note = "Original: A1 belegt fest die ersten 8 Ausgänge" }
+
+[engine.composite]
+_name = "Composite-Patch"
+_feat = "bus.composite"
+post = { type = "bool", def = false, vm = "/patch.postfadercomposite", name = "Composite Post-Fader" }
+[engine.composite.ch]
+_array = { count = 8, max = 64 }
+source = { type = "int", def = 0, range = [1, 64], hard = [1, 512], step = 1, special = { 0 = "Standard" }, name = "Quellkanal", note = "Index des Eingangskanals über alle Strips; Voicemeeter: patch.composite[]" }
+
+# ═════════════════════════════════════════════════════════════════════════════
+[layout]
+_name = "Start-Layout (erster Start / Zurücksetzen)"
+hw_inputs      = { type = "int", def = 5, range = [0, 16], hard = [0, 256], step = 1, name = "Hardware-Eingänge" }
+virtual_inputs = { type = "int", def = 3, range = [0, 8], hard = [0, 64], step = 1, name = "Virtuelle Eingänge" }
+a_buses        = { type = "int", def = 5, range = [1, 8], hard = [0, 64], step = 1, name = "Hardware-Busse (A)" }
+b_buses        = { type = "int", def = 3, range = [0, 8], hard = [0, 64], step = 1, name = "Virtuelle Busse (B)" }
+cables         = { type = "int", def = 5, range = [0, 32], step = 1, feat = "drv.cables", name = "Extra-Kabel" }
+hifi_cables    = { type = "int", def = 1, range = [0, 4], hard = [0, 16], step = 1, feat = "drv.hifi", name = "Hi-Fi-Kabel" }
+vban_in        = { type = "int", def = 8, range = [0, 32], hard = [0, 256], step = 1, feat = "net.vban_audio", name = "VBAN-Eingangsstreams" }
+vban_out       = { type = "int", def = 8, range = [0, 32], hard = [0, 256], step = 1, feat = "net.vban_audio", name = "VBAN-Ausgangsstreams" }
+
+# ═════════════════════════════════════════════════════════════════════════════
+[strip]
+_name = "Eingangskanal (Strip)"
+_collection = true
+_vm = "Strip[]"
+type     = { type = "enum", values = { hardware = "Hardware/Mikrofon", virtual = "Virtueller Eingang", app = "App", loopback = "Loopback", network = "Netzwerk (VBAN)", player = "Player/Datei", bus_return = "Bus-Return" }, def = "hardware", name = "Kanaltyp" }
+label    = { type = "string", def = "", vm = "Label", name = "Name" }
+color    = { type = "color", def = "", name = "Kanalfarbe" }
+icon     = { type = "string", def = "", name = "Symbol" }
+visible  = { type = "bool", def = true, name = "Sichtbar" }
+gain     = { type = "float", unit = "dB", def = 0, range = [-60, 12], hard = [-144, 48], step = 0.1, fine = 0.01, scale = "fader", smooth = 10, vm = "Gain", name = "Fader" }
+mute     = { type = "bool", def = false, vm = "Mute", name = "Mute" }
+solo     = { type = "bool", def = false, vm = "Solo", name = "Solo" }
+mono     = { type = "bool", def = false, vm = "Mono", name = "Mono" }
+mc       = { type = "bool", def = false, feat = "strip.mc", vm = "MC", name = "M.C (Center stumm)" }
+route    = { type = "bool", def = [true, false, false, false, false, true, false, false], def_more = "false", array = "bus", vm_index = ["A1", "A2", "A3", "A4", "A5", "B1", "B2", "B3"], name = "Bus-Zuweisung", note = "Standard: A1 und B1 an (Start-Layout)" }
+layer    = { type = "float", unit = "dB", def = 0, range = [-60, 12], hard = [-144, 48], step = 0.1, fine = 0.01, scale = "fader", smooth = 10, array = "bus", vm = "GainLayer[]", name = "Matrix-Pegel je Bus (Gain-Layer)" }
+layer_post = { type = "bool", def = true, array = "bus", name = "Matrix-Abgriff Post-Fader" }
+panel    = { type = "enum", values = { color = "Farbe/Stimme", pos = "Position/3D", mod = "Modulation" }, def = "pos", name = "Intellipan-Ansicht", assume = true }
+denoiser = { type = "float", def = 0, range = [0, 10], step = 0.1, smooth = 20, feat = "strip.denoiser", vm = "Denoiser", name = "Denoiser" }
+limit    = { type = "float", unit = "dB", def = 12, range = [-40, 12], hard = [-60, 24], step = 0.1, smooth = 10, feat = "strip.limiter", vm = "Limit", name = "Limiter-Schwelle", note = "+12 dB = praktisch aus" }
+limit_type = { type = "enum", values = { yellow = "gelb (ohne Lookahead)", green = "grün (Lookahead)" }, def = "yellow", feat = "strip.limiter", name = "Limiter-Typ", assume = true }
+limit_lookahead = { type = "float", unit = "ms", def = 5, range = [1, 20], hard = [0.1, 50], step = 0.1, feat = "strip.limiter", name = "Lookahead (grün)" }
+asio_insert     = { type = "bool", def = false, feat = "drv.virtual_asio", name = "Patch-Insert (virtueller ASIO)", note = "Original: patch.insert[] je Eingangskanal" }
+asio_insert_tap = { type = "enum", values = { pre = "Pre-FX", post = "Post-FX" }, def = "pre", feat = "drv.virtual_asio", name = "Patch-Insert-Abgriff" }
+apps_visible    = { type = "int", def = 4, range = [4, 32], hard = [1, 256], step = 1, feat = "strip.app_mixer", name = "Sichtbare Apps im App-Mixer" }
+
+[strip.in]
+_name = "Eingang"
+device    = { type = "device", dir = "in", def = "", restart = "device", name = "Gerät" }
+api       = { type = "enum", values = { auto = "automatisch", mme = "MME", dsound = "DirectSound", wasapi = "WDM (WASAPI)", ks = "Kernel Streaming", asio = "ASIO" }, def = "wasapi", restart = "device", name = "Treiber-API" }
+channels  = { type = "int", unit = "ch", def = 2, def_type = { virtual = 8 }, range = [1, 8], hard = [1, 64], step = 1, restart = "device", name = "Kanäle" }
+select    = { type = "string", def = "", restart = "device", name = "Kanalauswahl", note = "z. B. \"3-4\" für Eingang 3/4 eines Interfaces; leer = ab Kanal 1" }
+sr        = { type = "int", unit = "Hz", def = 0, range = [8000, 192000], hard = [8000, 768000], step = 1, special = { 0 = "wie Engine" }, presets = [44100, 48000, 88200, 96000, 176400, 192000], restart = "device", name = "Samplerate" }
+buffer    = { type = "int", unit = "samples", def = 0, range = [128, 2048], hard = [32, 16384], step = 1, special = { 0 = "API-Standard" }, restart = "device", name = "Puffer" }
+resampler = { type = "enum", values = { default = "wie Engine", fast = "schnell", good = "gut", best = "sehr gut", off = "aus (bit-genau)" }, def = "default", feat = "eng.resample", name = "Resampler" }
+asio_ch   = { type = "int", def = 0, range = [1, 64], hard = [1, 512], step = 1, special = { 0 = "automatisch" }, array = 8, feat = "api.asio", name = "ASIO-Eingangskanal je Kanal", note = "Original: patch.asio[]" }
+trim      = { type = "float", unit = "dB", def = 0, range = [-24, 24], hard = [-60, 60], step = 0.1, smooth = 10, name = "Trim" }
+phase     = { type = "bool", def = false, name = "Phase umkehren" }
+fallback  = { type = "device", dir = "in", def = "", feat = "ch.fallback", name = "Ersatzgerät" }
+source    = { type = "string", def = "", name = "Quelle", note = "App-Prozessnamen, Loopback-Gerät, VBAN-Stream, Datei, \"soundboard\" oder Bus – je nach Kanaltyp" }
+vaio      = { type = "bool", def = false, feat = "drv.vaio_hw_inputs", vm = "VAIO", restart = "device", name = "Zusätzlich als virtuelles Gerät" }
+
+[strip.ip_color]
+_name = "Intellipan: Farbe/Stimme"
+_feat = "strip.intellipan_color"
+x = { type = "float", def = 0, range = [-0.5, 0.5], step = 0.01, smooth = 20, vm = "Color_x", name = "Farbe X" }
+y = { type = "float", def = 0, range = [0, 1], step = 0.01, smooth = 20, vm = "Color_y", name = "Farbe Y" }
+
+[strip.pan]
+_name = "Position / 5.1-Panner"
+x        = { type = "float", def = 0, range = [-0.5, 0.5], step = 0.01, smooth = 20, vm = "Pan_x", name = "Position X" }
+y        = { type = "float", def = 0, range = [-0.5, 0.5], step = 0.01, smooth = 20, vm = "Pan_y", name = "Position Y" }
+binaural = { type = "bool", def = false, feat = "strip.intellipan_pos", name = "3D binaural (nur Stereo)" }
+mode51   = { type = "enum", values = { normal = "normal", mono = "mono", repeat_mono = "Mono wiederholen", repeat_stereo = "Stereo wiederholen", mixdown = "Mix Down", upmix = "Up Mix", only = "nur (Only)" }, def = "normal", feat = "strip.pan51", name = "5.1-Modus" }
+
+[strip.ip_mod]
+_name = "Intellipan: Modulation"
+_feat = "strip.intellipan_mod"
+x = { type = "float", def = 0, range = [-0.5, 0.5], step = 0.01, smooth = 20, vm = "fx_x", name = "Modulation X" }
+y = { type = "float", def = 0, range = [0, 1], step = 0.01, smooth = 20, vm = "fx_y", name = "Modulation Y" }
+
+[strip.comp]
+_name = "Kompressor"
+_feat = "strip.comp"
+_vm = "Comp"
+amount    = { type = "float", def = 0, range = [0, 10], step = 0.1, smooth = 20, vm = ".", name = "Kompressor (Einfach-Knopf)" }
+gain_in   = { type = "float", unit = "dB", def = 0, range = [-24, 24], hard = [-48, 48], step = 0.1, smooth = 10, vm = "GainIn", name = "Gain In" }
+ratio     = { type = "float", unit = "x", def = 1, range = [1, 8], hard = [1, 100], step = 0.1, scale = "log", vm = "Ratio", name = "Ratio", assume = true }
+threshold = { type = "float", unit = "dB", def = -20, range = [-40, -3], hard = [-80, 0], step = 0.1, vm = "Threshold", name = "Threshold", assume = true }
+attack    = { type = "float", unit = "ms", def = 10, range = [0, 200], hard = [0, 2000], step = 0.1, scale = "sqrt", vm = "Attack", name = "Attack", assume = true }
+release   = { type = "float", unit = "ms", def = 50, range = [0, 5000], hard = [0, 20000], step = 1, scale = "sqrt", vm = "Release", name = "Release", assume = true }
+knee      = { type = "float", def = 0.5, range = [0, 1], step = 0.01, vm = "Knee", name = "Knee", assume = true }
+gain_out  = { type = "float", unit = "dB", def = 0, range = [-24, 24], hard = [-48, 48], step = 0.1, smooth = 10, vm = "GainOut", name = "Gain Out" }
+makeup    = { type = "bool", def = false, vm = "MakeUp", name = "Auto-Makeup" }
+
+[strip.gate]
+_name = "Gate"
+_feat = "strip.gate"
+_vm = "Gate"
+amount       = { type = "float", def = 0, range = [0, 10], step = 0.1, smooth = 20, vm = ".", name = "Gate (Einfach-Knopf)" }
+threshold    = { type = "float", unit = "dB", def = -60, range = [-60, -10], hard = [-96, 0], step = 0.1, vm = "Threshold", name = "Threshold" }
+damping      = { type = "float", unit = "dB", def = -60, range = [-60, -10], hard = [-96, 0], step = 0.1, vm = "Damping", name = "Damping", note = "−60 dB = aus (Standard)" }
+bp_sidechain = { type = "float", unit = "Hz", def = 0, range = [100, 4000], hard = [20, 20000], step = 1, scale = "log", special = { 0 = "aus" }, vm = "BPSidechain", name = "Sidechain-Bandpass" }
+bp_width     = { type = "float", unit = "oct", def = 1.5, range = [1.5, 1.5], hard = [0.25, 6], step = 0.05, name = "Bandpass-Breite", note = "Original fest 1,5 Oktaven; im Expertenmodus frei" }
+attack       = { type = "float", unit = "ms", def = 0, range = [0, 1000], hard = [0, 5000], step = 0.1, scale = "sqrt", vm = "Attack", name = "Attack", assume = true }
+hold         = { type = "float", unit = "ms", def = 500, range = [0, 5000], hard = [0, 20000], step = 1, scale = "sqrt", vm = "Hold", name = "Hold", assume = true }
+release      = { type = "float", unit = "ms", def = 1000, range = [0, 5000], hard = [0, 20000], step = 1, scale = "sqrt", vm = "Release", name = "Release", assume = true }
+
+[strip.voice]
+_name = "Voice-Modeler"
+_feat = "strip.voice"
+on      = { type = "bool", def = false, name = "Voice-Modeler an" }
+pitch   = { type = "float", unit = "st", def = 0, range = [-12, 12], hard = [-24, 24], step = 0.1, smooth = 30, name = "Tonhöhe" }
+formant = { type = "float", unit = "st", def = 0, range = [-12, 12], hard = [-24, 24], step = 0.1, smooth = 30, name = "Formant" }
+drywet  = { type = "float", unit = "%", def = 100, range = [-100, 100], step = 1, smooth = 20, name = "Dry/Wet", assume = true }
+
+[strip.eq3]
+_name = "3-Band-EQ"
+_feat = "strip.eq3"
+bass        = { type = "float", unit = "dB", def = 0, range = [-12, 12], hard = [-24, 24], step = 0.1, smooth = 20, vm = "EQGain1", name = "Bass" }
+mid         = { type = "float", unit = "dB", def = 0, range = [-12, 12], hard = [-24, 24], step = 0.1, smooth = 20, vm = "EQGain2", name = "Mitten" }
+treble      = { type = "float", unit = "dB", def = 0, range = [-12, 12], hard = [-24, 24], step = 0.1, smooth = 20, vm = "EQGain3", name = "Höhen" }
+bass_freq   = { type = "float", unit = "Hz", def = 100, range = [100, 100], hard = [20, 500], step = 1, scale = "log", name = "Bass-Frequenz", assume = true }
+mid_freq    = { type = "float", unit = "Hz", def = 1000, range = [1000, 1000], hard = [200, 5000], step = 1, scale = "log", name = "Mitten-Frequenz", assume = true }
+treble_freq = { type = "float", unit = "Hz", def = 8000, range = [8000, 8000], hard = [2000, 20000], step = 1, scale = "log", name = "Höhen-Frequenz", assume = true }
+
+[strip.karaoke]
+_name = "Karaoke"
+_feat = "strip.karaoke"
+mode    = { type = "enum", values = { off = "aus", k_m = "K-m", k_1 = "K-1", k_2 = "K-2", k_v = "Kv" }, def = "off", vm = "Karaoke", name = "Karaoke-Modus" }
+low_hz  = { type = "float", unit = "Hz", def = 200, range = [200, 200], hard = [20, 2000], step = 1, scale = "log", name = "Kv: untere Grenze", note = "Original fest 200 Hz" }
+high_hz = { type = "float", unit = "Hz", def = 4000, range = [4000, 4000], hard = [500, 20000], step = 1, scale = "log", name = "Kv: obere Grenze", note = "Original fest 4000 Hz" }
+
+[strip.send]
+_name = "FX-Sends"
+_feat = "strip.fx_sends"
+reverb      = { type = "float", def = 0, range = [0, 10], step = 0.1, smooth = 20, feat = "fx.reverb", vm = "Reverb", name = "Send Reverb" }
+delay       = { type = "float", def = 0, range = [0, 10], step = 0.1, smooth = 20, feat = "fx.delay", vm = "Delay", name = "Send Delay" }
+fx1         = { type = "float", def = 0, range = [0, 10], step = 0.1, smooth = 20, feat = "fx.external", vm = "Fx1", name = "Send FX1" }
+fx2         = { type = "float", def = 0, range = [0, 10], step = 0.1, smooth = 20, feat = "fx.external", vm = "Fx2", name = "Send FX2" }
+reverb_post = { type = "bool", def = false, feat = "fx.reverb", vm = "PostReverb", name = "Reverb Post-Fader" }
+delay_post  = { type = "bool", def = false, feat = "fx.delay", vm = "PostDelay", name = "Delay Post-Fader" }
+fx1_post    = { type = "bool", def = false, feat = "fx.external", vm = "PostFx1", name = "FX1 Post-Fader" }
+fx2_post    = { type = "bool", def = false, feat = "fx.external", vm = "PostFx2", name = "FX2 Post-Fader" }
+
+[strip.eq]
+_name = "6-Band-EQ"
+_feat = "strip.eq6"
+_vm = "EQ"
+on   = { type = "bool", def = false, vm = "on", name = "EQ an" }
+ab   = { type = "enum", values = { a = "A", b = "B" }, def = "a", vm = "AB", name = "A/B-Speicher" }
+link = { type = "bool", def = true, name = "Kanäle gekoppelt" }
+[strip.eq.ch]
+_array = { count = "channels", max = 64, vm = "channel[]" }
+[strip.eq.ch.cell]
+_array = { count = 6, max = 16, vm = "cell[]" }
+on    = { type = "bool", def = true, vm = "on", name = "Zelle an" }
+type  = { type = "enum", values = { peak = "Peak", lshelf = "Low Shelf", hshelf = "High Shelf", lp = "Tiefpass", hp = "Hochpass", notch = "Notch", bp = "Bandpass" }, def = ["lshelf", "peak", "peak", "peak", "peak", "hshelf"], def_more = "peak", name = "Filtertyp", note = "Voicemeeter-Typcodes für den XML-Import nach Beispieldateien zuordnen" }
+slope = { type = "enum", values = { 12 = "12 dB/Okt", 24 = "24 dB/Okt", 36 = "36 dB/Okt", 48 = "48 dB/Okt" }, def = "12", name = "Flanke (Tief-/Hochpass)" }
+freq  = { type = "float", unit = "Hz", def = [80, 250, 800, 2500, 6000, 12000], def_more = "1000", range = [20, 20000], hard = [10, 24000], step = 1, scale = "log", smooth = 20, vm = "f", name = "Frequenz", assume = true }
+gain  = { type = "float", unit = "dB", def = 0, range = [-36, 18], hard = [-48, 24], step = 0.1, smooth = 20, vm = "gain", name = "Verstärkung" }
+q     = { type = "float", def = [1, 1.41, 1.41, 1.41, 1.41, 1], def_more = "1.41", range = [1, 100], hard = [0.1, 100], step = 0.01, scale = "log", smooth = 20, vm = "q", name = "Güte (Q)", assume = true }
+
+[strip.direct]
+_name = "Direct Outs"
+_feat = "ch.direct_out"
+_array = { count = 0, max = 8 }
+device = { type = "device", dir = "out", def = "", restart = "device", name = "Gerät" }
+gain   = { type = "float", unit = "dB", def = 0, range = [-60, 12], hard = [-144, 48], step = 0.1, scale = "fader", smooth = 10, name = "Pegel" }
+delay  = { type = "float", unit = "ms", def = 0, range = [0, 500], hard = [0, 10000], step = 0.1, name = "Delay" }
+tap    = { type = "enum", values = { pre_fx = "Pre-FX", post_fx = "Post-FX", post_fader = "Post-Fader" }, def = "post_fader", name = "Abgriff" }
+map    = { type = "string", def = "", name = "Kanalzuordnung", note = "z. B. \"1>3,2>4\"" }
+
+[strip.insert]
+_name = "Insert"
+_feat = "ch.insert"
+position = { type = "enum", values = { pre = "vor den Modulen", post = "nach den Modulen" }, def = "post", name = "Position" }
+plugin   = { type = "path", def = "", feat = "fx.vst3", name = "VST3-Plugin" }
+
+[strip.duck]
+_name = "Ducking"
+_feat = "strip.ducking"
+source    = { type = "string", def = "", name = "Auslöser-Kanal" }
+depth     = { type = "float", unit = "dB", def = -12, range = [-60, 0], step = 0.5, name = "Absenkung" }
+threshold = { type = "float", unit = "dB", def = -40, range = [-80, 0], step = 0.5, name = "Schwelle" }
+attack    = { type = "float", unit = "ms", def = 10, range = [0, 500], hard = [0, 5000], step = 1, scale = "sqrt", name = "Attack" }
+hold      = { type = "float", unit = "ms", def = 300, range = [0, 5000], hard = [0, 30000], step = 10, scale = "sqrt", name = "Haltezeit" }
+release   = { type = "float", unit = "ms", def = 500, range = [10, 10000], hard = [1, 60000], step = 10, scale = "sqrt", name = "Release" }
+
+[strip.ai_denoise]
+_name = "KI-Rauschfilter"
+_feat = "strip.ai_denoise"
+amount = { type = "float", unit = "%", def = 100, range = [0, 100], step = 1, smooth = 50, name = "Stärke" }
+model  = { type = "enum", values = { rnnoise = "RNNoise", deepfilter = "DeepFilterNet" }, def = "rnnoise", name = "Modell" }
+
+[strip.deesser]
+_name = "De-Esser"
+_feat = "strip.deesser"
+freq      = { type = "float", unit = "Hz", def = 6500, range = [2000, 16000], step = 10, scale = "log", name = "Frequenz" }
+threshold = { type = "float", unit = "dB", def = -30, range = [-60, 0], step = 0.5, name = "Schwelle" }
+reduction = { type = "float", unit = "dB", def = -6, range = [-24, 0], step = 0.5, name = "Max. Absenkung" }
+
+[strip.expander]
+_name = "Expander"
+_feat = "strip.expander"
+threshold = { type = "float", unit = "dB", def = -50, range = [-80, 0], step = 0.5, name = "Schwelle" }
+ratio     = { type = "float", unit = "x", def = 2, range = [1, 10], step = 0.1, scale = "log", name = "Ratio" }
+attack    = { type = "float", unit = "ms", def = 5, range = [0, 200], step = 0.1, scale = "sqrt", name = "Attack" }
+release   = { type = "float", unit = "ms", def = 200, range = [10, 5000], step = 1, scale = "sqrt", name = "Release" }
+
+[strip.exciter]
+_name = "Exciter"
+_feat = "strip.exciter"
+amount    = { type = "float", unit = "%", def = 0, range = [0, 100], step = 1, smooth = 20, name = "Anteil" }
+freq      = { type = "float", unit = "Hz", def = 3000, range = [1000, 10000], step = 10, scale = "log", name = "Ab Frequenz" }
+harmonics = { type = "enum", values = { odd = "ungerade", even = "gerade", both = "beide" }, def = "even", name = "Obertöne" }
+
+[strip.saturation]
+_name = "Sättigung"
+_feat = "strip.saturation"
+drive = { type = "float", unit = "dB", def = 0, range = [0, 24], hard = [0, 48], step = 0.1, smooth = 20, name = "Drive" }
+kind  = { type = "enum", values = { tape = "Band", tube = "Röhre", soft = "Soft-Clip" }, def = "tape", name = "Art" }
+mix   = { type = "float", unit = "%", def = 100, range = [0, 100], step = 1, smooth = 20, name = "Mischung" }
+
+[strip.loudnorm]
+_name = "Lautheits-Normalisierung"
+_feat = "strip.loudnorm"
+target   = { type = "float", unit = "LUFS", def = -16, range = [-36, -6], step = 0.5, name = "Ziel" }
+max_gain = { type = "float", unit = "dB", def = 12, range = [0, 24], step = 0.5, name = "Max. Anhebung" }
+speed    = { type = "enum", values = { slow = "langsam", medium = "mittel", fast = "schnell" }, def = "slow", name = "Regelgeschwindigkeit" }
+
+# ═════════════════════════════════════════════════════════════════════════════
+[bus]
+_name = "Ausgang (Bus)"
+_collection = true
+_vm = "Bus[]"
+type    = { type = "enum", values = { hardware = "Hardware (A)", virtual = "Virtuell (B)", shaker = "Bass-Shaker" }, def = "hardware", name = "Bus-Typ" }
+label   = { type = "string", def = "", vm = "Label", name = "Name" }
+color   = { type = "color", def = "", name = "Farbe" }
+visible = { type = "bool", def = true, name = "Sichtbar" }
+gain    = { type = "float", unit = "dB", def = 0, range = [-60, 12], hard = [-144, 48], step = 0.1, fine = 0.01, scale = "fader", smooth = 10, vm = "Gain", name = "Fader" }
+mute    = { type = "bool", def = false, vm = "Mute", name = "Mute" }
+mono    = { type = "enum", values = { off = "aus", mono = "Mono", swap = "Stereo vertauscht" }, def = "off", vm = "Mono", name = "Mono-Knopf" }
+sel     = { type = "bool", def = false, vm = "Sel", name = "SEL (Matrix-Ebene)" }
+monitor = { type = "bool", def = false, vm = "Monitor", name = "Monitor-Bus" }
+mode    = { type = "enum", values = { normal = "Normal", amix = "Mix Down A", bmix = "Mix Down B", repeat = "Stereo Repeat", composite = "Composite", tvmix = "Up Mix TV", upmix21 = "Up Mix 2.1", upmix41 = "Up Mix 4.1", upmix61 = "Up Mix 6.1", leftonly = "Left Only", rightonly = "Right Only", centeronly = "Center Only", lfeonly = "LFE Only", rearonly = "Rear Only" }, def = "normal", feat = "bus.modes", vm_each = { normal = "Mode.Normal", amix = "Mode.Amix", bmix = "Mode.Bmix", repeat = "Mode.Repeat", composite = "Mode.Composite", tvmix = "Mode.TVMix", upmix21 = "Mode.UpMix21", upmix41 = "Mode.UpMix41", upmix61 = "Mode.UpMix61", leftonly = "Mode.LeftOnly", rightonly = "Mode.RightOnly", centeronly = "Mode.CenterOnly", lfeonly = "Mode.LFEOnly", rearonly = "Mode.RearOnly" }, name = "Bus-Modus" }
+limit   = { type = "float", unit = "dB", def = 0, range = [-20, 0], hard = [-60, 6], step = 0.1, smooth = 10, feat = "bus.limiter", name = "Bus-Limiter" }
+limit_type = { type = "enum", values = { yellow = "gelb (ohne Lookahead)", green = "grün (Lookahead)" }, def = "yellow", feat = "bus.limiter", name = "Limiter-Typ", assume = true }
+peak_remover = { type = "bool", def = false, feat = "bus.peak_remover", name = "Peak-Remover" }
+delay   = { type = "float", unit = "ms", def = 0, range = [0, 500], hard = [0, 10000], step = 0.1, feat = "bus.delay", vm = "/Option.delay[]", name = "Output-Delay" }
+vaio    = { type = "bool", def = false, feat = "drv.vaio_a_buses", vm = "VAIO", restart = "device", name = "Zusätzlich als virtuelles Gerät" }
+sum64   = { type = "bool", def = false, feat = "eng.sum64", name = "64-bit-Summierung" }
+
+[bus.out]
+_name = "Ausgabegerät"
+device      = { type = "device", dir = "out", def = "", restart = "device", name = "Gerät" }
+api         = { type = "enum", values = { auto = "automatisch", mme = "MME", dsound = "DirectSound", wasapi = "WDM (WASAPI)", ks = "Kernel Streaming", asio = "ASIO" }, def = "wasapi", restart = "device", name = "Treiber-API" }
+channels    = { type = "int", unit = "ch", def = 8, range = [1, 8], hard = [1, 64], step = 1, restart = "device", name = "Bus-Kanäle" }
+sr          = { type = "int", unit = "Hz", def = 0, range = [8000, 192000], hard = [8000, 768000], step = 1, special = { 0 = "wie Engine" }, presets = [44100, 48000, 88200, 96000, 176400, 192000], restart = "device", name = "Samplerate" }
+follow_sr   = { type = "bool", def = false, feat = "eng.sr_follow", restart = "device", name = "Samplerate der Quelle folgen" }
+buffer      = { type = "int", unit = "samples", def = 0, range = [128, 2048], hard = [32, 16384], step = 1, special = { 0 = "API-Standard" }, restart = "device", name = "Puffer" }
+resampler   = { type = "enum", values = { default = "wie Engine", fast = "schnell", good = "gut", best = "sehr gut", off = "aus (bit-genau)" }, def = "default", feat = "eng.resample", name = "Resampler" }
+asio_first  = { type = "int", unit = "ch", def = 0, range = [0, 63], hard = [0, 511], step = 1, feat = "api.asio", name = "Erster ASIO-Ausgang", note = "Original: patch.OutA2[] … OutA5[]" }
+fallback    = { type = "device", dir = "out", def = "", feat = "ch.fallback", name = "Ersatzgerät" }
+
+[bus.ret]
+_name = "FX-Returns"
+reverb = { type = "float", def = 0, range = [0, 10], step = 0.1, smooth = 20, feat = "fx.reverb", vm = "ReturnReverb", name = "Return Reverb" }
+delay  = { type = "float", def = 0, range = [0, 10], step = 0.1, smooth = 20, feat = "fx.delay", vm = "ReturnDelay", name = "Return Delay" }
+fx1    = { type = "float", def = 0, range = [0, 10], step = 0.1, smooth = 20, feat = "fx.external", vm = "ReturnFx1", name = "Return FX1" }
+fx2    = { type = "float", def = 0, range = [0, 10], step = 0.1, smooth = 20, feat = "fx.external", vm = "ReturnFx2", name = "Return FX2" }
+
+[bus.eq]
+_name = "Master-EQ"
+_feat = "bus.eq"
+_vm = "EQ"
+on = { type = "bool", def = false, vm = "on", name = "EQ an" }
+ab = { type = "enum", values = { a = "A", b = "B" }, def = "a", vm = "AB", name = "A/B-Speicher" }
+[bus.eq.ch]
+_array = { count = "channels", max = 64, vm = "channel[]" }
+trim  = { type = "float", unit = "dB", def = 0, range = [-24, 24], hard = [-48, 48], step = 0.1, smooth = 10, name = "Trim" }
+delay = { type = "float", unit = "ms", def = 0, range = [0, 500], hard = [0, 10000], step = 0.01, name = "Delay" }
+[bus.eq.ch.cell]
+_array = { count = 6, max = 16, vm = "cell[]" }
+on    = { type = "bool", def = true, vm = "on", name = "Zelle an" }
+type  = { type = "enum", values = { peak = "Peak", lshelf = "Low Shelf", hshelf = "High Shelf", lp = "Tiefpass", hp = "Hochpass", notch = "Notch", bp = "Bandpass" }, def = ["lshelf", "peak", "peak", "peak", "peak", "hshelf"], def_more = "peak", name = "Filtertyp" }
+slope = { type = "enum", values = { 12 = "12 dB/Okt", 24 = "24 dB/Okt", 36 = "36 dB/Okt", 48 = "48 dB/Okt" }, def = "12", name = "Flanke (Tief-/Hochpass)", note = "Original: Weichen bis 36 dB/Okt" }
+freq  = { type = "float", unit = "Hz", def = [80, 250, 800, 2500, 6000, 12000], def_more = "1000", range = [20, 20000], hard = [10, 24000], step = 1, scale = "log", smooth = 20, vm = "f", name = "Frequenz", assume = true }
+gain  = { type = "float", unit = "dB", def = 0, range = [-36, 18], hard = [-48, 24], step = 0.1, smooth = 20, vm = "gain", name = "Verstärkung" }
+q     = { type = "float", def = [1, 1.41, 1.41, 1.41, 1.41, 1], def_more = "1.41", range = [1, 100], hard = [0.1, 100], step = 0.01, scale = "log", smooth = 20, vm = "q", name = "Güte (Q)", assume = true }
+
+[bus.shaker]
+_name = "Bass-Shaker"
+_feat = "bus.shaker"
+lowpass = { type = "float", unit = "Hz", def = 80, range = [20, 120], hard = [10, 500], step = 1, scale = "log", name = "Tiefpass" }
+slope   = { type = "enum", values = { 12 = "12 dB/Okt", 24 = "24 dB/Okt", 48 = "48 dB/Okt" }, def = "24", name = "Flanke" }
+comp    = { type = "float", def = 3, range = [0, 10], step = 0.1, name = "Kompressor" }
+delay   = { type = "float", unit = "ms", def = 0, range = [0, 200], hard = [0, 2000], step = 0.1, name = "Delay-Ausgleich" }
+
+[bus.crossfeed]
+_name = "Crossfeed"
+_feat = "bus.crossfeed"
+level  = { type = "float", unit = "%", def = 30, range = [0, 100], step = 1, smooth = 20, name = "Stärke" }
+cutoff = { type = "float", unit = "Hz", def = 700, range = [200, 2000], step = 10, scale = "log", name = "Grenzfrequenz" }
+
+[bus.hrtf]
+_name = "HRTF-Surround"
+_feat = "bus.hrtf"
+sofa  = { type = "path", def = "", name = "SOFA-Datei (leer = eingebaut)" }
+room  = { type = "float", unit = "%", def = 20, range = [0, 100], step = 1, name = "Raumanteil" }
+
+[bus.autoeq]
+_name = "AutoEQ"
+_feat = "bus.autoeq"
+file   = { type = "path", def = "", name = "AutoEQ-/Equalizer-APO-Datei" }
+preamp = { type = "float", unit = "dB", def = 0, range = [-24, 6], step = 0.1, name = "Vorverstärkung" }
+
+[bus.loudnorm]
+_name = "Lautheits-Normalisierung"
+_feat = "strip.loudnorm"
+target   = { type = "float", unit = "LUFS", def = -16, range = [-36, -6], step = 0.5, name = "Ziel" }
+max_gain = { type = "float", unit = "dB", def = 12, range = [0, 24], step = 0.5, name = "Max. Anhebung" }
+
+# ═════════════════════════════════════════════════════════════════════════════
+[vaio]
+_name = "Virtuelles Mixer-Gerät (VAIO)"
+_collection = true
+direction      = { type = "enum", values = { input = "Eingang (Wiedergabegerät)", output = "Ausgang (Aufnahmegerät)" }, def = ["input", "input", "input", "output", "output", "output"], def_more = "input", restart = "device", name = "Richtung" }
+enabled        = { type = "bool", def = true, restart = "device", name = "Aktiv" }
+name           = { type = "string", def = ["KlangWerk In 1", "KlangWerk In 2", "KlangWerk In 3", "KlangWerk B1", "KlangWerk B2", "KlangWerk B3"], def_more = "KlangWerk {n}", restart = "device", name = "Anzeigename" }
+icon           = { type = "string", def = "", restart = "device", name = "Symbol" }
+channels       = { type = "int", unit = "ch", def = 8, range = [1, 8], hard = [1, 64], step = 1, restart = "device", name = "Kanäle" }
+bits           = { type = "enum", values = { 16 = "16 bit", 24 = "24 bit", 32f = "32 bit Float" }, def = "24", restart = "device", name = "Bit-Tiefe", assume = true }
+sr_min         = { type = "int", unit = "Hz", def = 8000, range = [8000, 192000], hard = [8000, 768000], step = 1, restart = "device", name = "Kleinste Samplerate" }
+sr_max         = { type = "int", unit = "Hz", def = 192000, range = [8000, 192000], hard = [8000, 768000], step = 1, restart = "device", name = "Größte Samplerate" }
+max_latency    = { type = "int", unit = "samples", def = 7168, range = [512, 32768], hard = [64, 65536], step = 1, presets = [1024, 2048, 3072, 4096, 7168, 8192, 16384, 32768], restart = "device", name = "Max-Latenz" }
+loopback       = { type = "bool", def = true, name = "Loopback", assume = true }
+volume_control = { type = "bool", def = false, restart = "device", name = "Windows-Lautstärkeregelung" }
+asio_clients   = { type = "int", def = 4, range = [1, 4], hard = [1, 32], step = 1, feat = "drv.virtual_asio", name = "Gleichzeitige ASIO-Clients" }
+
+# ═════════════════════════════════════════════════════════════════════════════
+[cable]
+_name = "Extra-Kabel"
+_collection = true
+_feat = "drv.cables"
+enabled          = { type = "bool", def = true, restart = "device", name = "Aktiv" }
+name             = { type = "string", def = ["Cable", "Cable A", "Cable B", "Cable C", "Cable D"], def_more = "Cable {n}", restart = "device", name = "Name" }
+internal_sr      = { type = "int", unit = "Hz", def = 48000, range = [44100, 192000], hard = [8000, 768000], step = 1, presets = [44100, 48000, 88200, 96000, 176400, 192000], restart = "device", name = "Interne Samplerate" }
+io_sr_min        = { type = "int", unit = "Hz", def = 8000, range = [8000, 192000], hard = [8000, 768000], step = 1, restart = "device", name = "I/O-Samplerate min." }
+io_sr_max        = { type = "int", unit = "Hz", def = 192000, range = [8000, 192000], hard = [8000, 768000], step = 1, restart = "device", name = "I/O-Samplerate max." }
+max_latency      = { type = "int", unit = "samples", def = 7168, range = [512, 32768], hard = [64, 65536], step = 1, presets = [1024, 2048, 3072, 4096, 7168, 8192, 16384, 32768], name = "Max-Latenz", note = "Regel: ≥ 3 × größter Puffer, sonst Warnung mit Vorschlag" }
+speaker_pin      = { type = "bool", def = true, restart = "device", name = "Pin ‚Speaker‘" }
+speaker_channels = { type = "int", unit = "ch", def = 8, range = [1, 8], hard = [1, 32], step = 1, restart = "device", name = "Kanäle ‚Speaker‘" }
+line_pin         = { type = "bool", def = true, restart = "device", name = "Pin ‚Line‘" }
+line_channels    = { type = "int", unit = "ch", def = 16, range = [1, 16], hard = [1, 64], step = 1, restart = "device", name = "Kanäle ‚Line‘" }
+bits             = { type = "enum", values = { 16 = "16 bit", 24 = "24 bit", 32f = "32 bit Float" }, def = "24", restart = "device", name = "Bit-Tiefe (Standardformat)", assume = true }
+resampler        = { type = "enum", values = { fast = "schnell", good = "gut", best = "sehr gut", off = "aus (bit-genau)" }, def = "good", name = "Resampler" }
+volume_control   = { type = "bool", def = false, restart = "device", name = "Windows-Lautstärkeregelung" }
+loopback         = { type = "bool", def = true, name = "Loopback", assume = true }
+
+# ═════════════════════════════════════════════════════════════════════════════
+[hifi]
+_name = "Hi-Fi-Kabel"
+_collection = true
+_feat = "drv.hifi"
+enabled        = { type = "bool", def = true, restart = "device", name = "Aktiv" }
+name           = { type = "string", def = ["Hi-Fi Cable"], def_more = "Hi-Fi Cable {n}", restart = "device", name = "Name" }
+sr_min         = { type = "int", unit = "Hz", def = 8000, range = [8000, 384000], hard = [8000, 768000], step = 1, restart = "device", name = "Kleinste Samplerate" }
+sr_max         = { type = "int", unit = "Hz", def = 384000, range = [8000, 384000], hard = [8000, 768000], step = 1, restart = "device", name = "Größte Samplerate" }
+bits           = { type = "enum", values = { 16 = "16 bit", 24 = "24 bit", 32f = "32 bit Float" }, def = "24", restart = "device", name = "Bit-Tiefe (Standardformat)", assume = true }
+channels       = { type = "int", unit = "ch", def = 8, range = [1, 8], hard = [1, 32], step = 1, restart = "device", name = "Max. Kanäle" }
+max_latency    = { type = "int", unit = "samples", def = 7168, range = [512, 32768], hard = [64, 65536], step = 1, presets = [2048, 4096, 7168, 8192, 16384, 32768], name = "Max-Latenz", assume = true }
+volume_control = { type = "bool", def = false, restart = "device", name = "Windows-Lautstärkeregelung" }
+
+[hifi.bridge]
+_name = "ASIO-Bridge"
+_feat = "drv.asio_bridge"
+on        = { type = "bool", def = false, name = "Bridge aktiv" }
+mode      = { type = "enum", values = { pass = "Pass Through", direct = "ASIO Direct" }, def = "pass", name = "Modus" }
+device    = { type = "device", dir = "out", def = "", name = "ASIO-Gerät" }
+buffer    = { type = "int", unit = "samples", def = 0, range = [32, 2048], hard = [16, 16384], step = 1, special = { 0 = "Treiberwert" }, name = "ASIO-Puffer" }
+first_out = { type = "int", unit = "ch", def = 0, range = [0, 63], hard = [0, 511], step = 1, name = "Erster ASIO-Ausgang" }
+follow_sr = { type = "bool", def = true, name = "Samplerate vom Kabeleingang übernehmen" }
+
+# ═════════════════════════════════════════════════════════════════════════════
+[fx.reverb]
+_name = "Reverb"
+_feat = "fx.reverb"
+_vm = "/Fx.Reverb"
+on       = { type = "bool", def = true, vm = "On", name = "Reverb an" }
+ab       = { type = "enum", values = { a = "A", b = "B" }, def = "a", vm = "AB", name = "A/B-Speicher" }
+bypass   = { type = "bool", def = false, name = "Bypass" }
+preset   = { type = "int", def = 1, range = [1, 30], step = 1, name = "Preset (10 × 3)" }
+drywet   = { type = "float", unit = "%", def = 100, range = [0, 100], step = 1, smooth = 20, name = "Dry/Wet" }
+predelay = { type = "float", unit = "ms", def = 20, range = [0, 1000], hard = [0, 2000], step = 1, scale = "sqrt", name = "Pre-Delay", assume = true }
+early    = { type = "float", unit = "%", def = 50, range = [0, 100], step = 1, name = "Early Reflections", assume = true }
+decay    = { type = "float", unit = "%", def = 100, range = [50, 200], hard = [10, 400], step = 1, name = "Decay" }
+eq_low   = { type = "float", unit = "dB", def = 0, range = [-12, 12], step = 0.1, smooth = 20, name = "EQ Tiefen" }
+eq_mid   = { type = "float", unit = "dB", def = 0, range = [-12, 12], step = 0.1, smooth = 20, name = "EQ Mitten" }
+eq_high  = { type = "float", unit = "dB", def = 0, range = [-12, 12], step = 0.1, smooth = 20, name = "EQ Höhen" }
+
+[fx.delay]
+_name = "MultiTap-Delay"
+_feat = "fx.delay"
+_vm = "/Fx.Delay"
+on       = { type = "bool", def = true, vm = "On", name = "Delay an" }
+ab       = { type = "enum", values = { a = "A", b = "B" }, def = "a", vm = "AB", name = "A/B-Speicher" }
+mode     = { type = "enum", values = { multitap = "MultiTap-Delay", mbcomp = "Multiband-Kompressor" }, def = "multitap", name = "Effekt im Delay-Platz" }
+feedback = { type = "float", unit = "%", def = 30, range = [0, 100], hard = [0, 110], step = 1, smooth = 20, name = "Feedback", assume = true }
+predelay = { type = "float", unit = "ms", def = 0, range = [0, 1000], hard = [0, 4000], step = 1, name = "Pre-Delay" }
+sync     = { type = "enum", values = { free = "frei", tempo = "Tempo" }, def = "free", name = "Zeitbasis" }
+tempo    = { type = "float", unit = "bpm", def = 120, range = [20, 300], step = 0.1, name = "Tempo" }
+note     = { type = "enum", values = { "1/1" = "1/1", "1/2" = "1/2", "1/4" = "1/4", "1/8" = "1/8", "1/16" = "1/16", "1/4T" = "1/4 Triole", "1/8T" = "1/8 Triole", "1/4D" = "1/4 punktiert", "1/8D" = "1/8 punktiert" }, def = "1/4", name = "Notenwert" }
+[fx.delay.tap]
+_array = { count = 8, max = 16 }
+on   = { type = "bool", def = [true, true, false, false, false, false, false, false], def_more = "false", name = "Tap an" }
+time = { type = "float", unit = "ms", def = [250, 500, 750, 1000, 1250, 1500, 1750, 2000], def_more = "500", range = [0, 2000], hard = [0, 8000], step = 0.1, name = "Zeit", assume = true }
+gain = { type = "float", unit = "dB", def = [-6, -12, -18, -24, -30, -36, -42, -48], def_more = "-24", range = [-60, 6], step = 0.1, smooth = 20, name = "Pegel", assume = true }
+pan  = { type = "float", def = [-0.5, 0.5, -0.5, 0.5, -0.5, 0.5, -0.5, 0.5], def_more = "0", range = [-1, 1], step = 0.01, smooth = 20, name = "Pan" }
+lpf  = { type = "float", unit = "Hz", def = 20000, range = [200, 20000], step = 1, scale = "log", smooth = 20, name = "Tiefpass" }
+hpf  = { type = "float", unit = "Hz", def = 20, range = [20, 5000], step = 1, scale = "log", smooth = 20, name = "Hochpass" }
+
+[fx.mbcomp]
+_name = "Multiband-Kompressor"
+_feat = "fx.mbcomp"
+link = { type = "enum", values = { none = "keine", adjacent = "benachbarte Bänder", all = "alle Bänder" }, def = "none", name = "Link-Modus" }
+[fx.mbcomp.xover]
+_array = { count = 4, max = 4 }
+freq = { type = "float", unit = "Hz", def = [120, 500, 2000, 8000], range = [40, 16000], step = 1, scale = "log", name = "Übergangsfrequenz" }
+[fx.mbcomp.band]
+_array = { count = 5, max = 5 }
+gain_in    = { type = "float", unit = "dB", def = 0, range = [-24, 24], step = 0.1, smooth = 10, name = "Gain In" }
+threshold  = { type = "float", unit = "dB", def = -20, range = [-60, 0], step = 0.1, name = "Threshold" }
+ratio      = { type = "float", unit = "x", def = 2, range = [1, 20], step = 0.1, scale = "log", name = "Ratio" }
+attack     = { type = "float", unit = "ms", def = 10, range = [0.1, 200], step = 0.1, scale = "log", name = "Attack" }
+release    = { type = "float", unit = "ms", def = 100, range = [5, 2000], step = 1, scale = "log", name = "Release" }
+knee       = { type = "float", def = 0.5, range = [0, 1], step = 0.01, name = "Knee" }
+gain_out   = { type = "float", unit = "dB", def = 0, range = [-24, 24], step = 0.1, smooth = 10, name = "Gain Out" }
+limit      = { type = "float", unit = "dB", def = 0, range = [-24, 0], step = 0.1, name = "Limit" }
+distortion = { type = "float", unit = "%", def = 0, range = [0, 100], step = 1, smooth = 20, name = "Distortion" }
+
+[fx.ext]
+_name = "Externe Effekte"
+_feat = "fx.external"
+[fx.ext.slot]
+_array = { count = 2, max = 8 }
+send_device    = { type = "device", dir = "out", def = "", name = "Send-Gerät" }
+send_first     = { type = "int", unit = "ch", def = 0, range = [0, 63], hard = [0, 511], step = 1, name = "Erster Send-Kanal" }
+return_device  = { type = "device", dir = "in", def = "", name = "Return-Gerät" }
+return_first   = { type = "int", unit = "ch", def = 0, range = [0, 63], hard = [0, 511], step = 1, name = "Erster Return-Kanal" }
+channels       = { type = "int", unit = "ch", def = 2, range = [1, 8], hard = [1, 64], step = 1, name = "Kanäle" }
+latency_comp   = { type = "float", unit = "ms", def = 0, range = [0, 100], hard = [0, 1000], step = 0.01, name = "Latenzausgleich" }
+
+# ═════════════════════════════════════════════════════════════════════════════
+[recorder]
+_name = "Recorder / Player"
+_feat = "rec.recorder"
+_vm = "/Recorder"
+format       = { type = "enum", values = { wav = "WAV", bwf = "BWF", aiff = "AIFF", mp3 = "MP3", flac = "FLAC" }, def = "wav", name = "Format", assume = true }
+bits         = { type = "enum", values = { 16 = "16 bit", 24 = "24 bit", 32f = "32 bit Float" }, def = "24", name = "Bit-Tiefe", assume = true }
+sr           = { type = "int", unit = "Hz", def = 0, range = [8000, 192000], hard = [8000, 768000], step = 1, special = { 0 = "wie Engine" }, name = "Samplerate" }
+channels     = { type = "int", unit = "ch", def = 2, range = [1, 8], hard = [1, 64], step = 1, vm = "Channel", name = "Kanäle" }
+mp3_kbps     = { type = "int", unit = "kbps", def = 192, range = [32, 320], step = 1, presets = [32, 64, 96, 128, 160, 192, 224, 256, 320], vm = "kbps", name = "MP3-Bitrate", assume = true }
+source       = { type = "enum", values = { bus = "Post-Fader-Bus", strips = "Pre-Fader-Eingänge", composite = "Composite (mehrkanalig)" }, def = "bus", name = "Quelle" }
+bus          = { type = "int", def = 0, range = [0, 63], step = 1, name = "Quell-Bus (Index)" }
+arm          = { type = "bool", def = false, array = "strip", vm = "ArmStrip[]", name = "Eingang scharf" }
+multitrack   = { type = "bool", def = false, vm = "mode.MultiTrack", name = "Mehrspur" }
+prerec       = { type = "bool", def = false, feat = "rec.prerecord", name = "Pre-Recording" }
+prerec_s     = { type = "int", unit = "s", def = 20, range = [10, 60], hard = [1, 3600], step = 1, feat = "rec.prerecord", name = "Pre-Recording-Dauer" }
+stop_after_s = { type = "int", unit = "s", def = 0, range = [1, 86400], step = 1, special = { 0 = "aus" }, name = "Stopp nach" }
+folder       = { type = "path", def = "", name = "Zielordner", note = "leer = Dokumente\\KlangWerk\\Aufnahmen" }
+pattern      = { type = "string", def = "KlangWerk_{datum}_{zeit}", name = "Dateiname-Schema" }
+play_on_load = { type = "bool", def = false, feat = "rec.player", vm = "mode.PlayOnLoad", name = "Abspielen nach Laden" }
+loop         = { type = "bool", def = false, feat = "rec.player", vm = "mode.Loop", name = "Schleife" }
+play_gain    = { type = "float", unit = "dB", def = 0, range = [-60, 12], hard = [-144, 24], step = 0.1, scale = "fader", smooth = 10, feat = "rec.player", vm = "Gain", name = "Wiedergabe-Pegel" }
+play_route   = { type = "bool", def = [true, false, false, false, false, false, false, false], def_more = "false", array = "bus", vm_index = ["A1", "A2", "A3", "A4", "A5", "B1", "B2", "B3"], feat = "rec.player", name = "Wiedergabe auf Bus" }
+
+[replay]
+_name = "Replay-Puffer"
+_feat = "rec.replay"
+length_s = { type = "int", unit = "s", def = 120, range = [30, 600], hard = [5, 7200], step = 5, name = "Länge" }
+format   = { type = "enum", values = { wav = "WAV", flac = "FLAC", mp3 = "MP3" }, def = "flac", name = "Format" }
+buses    = { type = "bool", def = false, array = "bus", name = "Bus mitschneiden" }
+
+# Soundboard-App (kw.soundboard). Der Ton läuft über einen Kanal vom Typ Player
+# mit Quelle "soundboard", den die App bei der Installation anlegt (Routing A1 + B1).
+[soundboard]
+_name = "Soundboard"
+_feat = "rec.soundboard"
+pages         = { type = "int", def = 1, range = [1, 16], hard = [1, 64], step = 1, name = "Seiten" }
+pads          = { type = "int", def = 16, range = [1, 64], step = 1, name = "Pads pro Seite" }
+columns       = { type = "int", def = 4, range = [1, 16], step = 1, name = "Spalten" }
+current_page  = { type = "int", def = 0, range = [0, 15], hard = [0, 63], step = 1, name = "Aktive Seite (Index)" }
+gain          = { type = "float", unit = "dB", def = 0, range = [-60, 12], hard = [-144, 24], step = 0.1, fine = 0.01, scale = "fader", smooth = 10, name = "Gesamtpegel" }
+voices        = { type = "int", def = 8, range = [1, 32], hard = [1, 256], step = 1, name = "Gleichzeitige Sounds" }
+voice_steal   = { type = "enum", values = { oldest = "ältesten ausblenden", ignore = "neuen ignorieren" }, def = "oldest", name = "Wenn alle belegt" }
+normalize     = { type = "enum", values = { off = "aus", peak = "Spitzenpegel", lufs = "Lautheit (LUFS)" }, def = "lufs", name = "Pegel angleichen", note = "beim Laden gemessen; die Datei bleibt unverändert" }
+target_lufs   = { type = "float", unit = "LUFS", def = -20, range = [-36, -6], step = 0.5, name = "Ziel-Lautheit" }
+target_peak   = { type = "float", unit = "dB", def = -3, range = [-24, 0], step = 0.5, name = "Ziel-Spitzenpegel" }
+preload_s     = { type = "int", unit = "s", def = 60, range = [5, 600], hard = [1, 3600], step = 1, name = "Im Speicher halten bis", note = "längere Dateien werden von der Platte gestreamt" }
+copy_files    = { type = "bool", def = true, name = "Dateien in die Bibliothek kopieren" }
+library       = { type = "path", def = "", name = "Bibliotheksordner", note = "leer = Dokumente\\KlangWerk\\Soundboard" }
+cue_bus       = { type = "int", def = 0, range = [0, 63], hard = [0, 511], step = 1, feat = "rec.soundboard_cue", name = "Abhör-Bus (Index)", note = "0 = A1" }
+rec_source    = { type = "string", def = "strip[0]", feat = "rec.soundboard_rec", name = "Aufnahmequelle", note = "Kanal oder Bus, z. B. \"strip[3]\" oder \"bus[5]\"" }
+rec_preroll_s = { type = "int", unit = "s", def = 0, range = [0, 30], hard = [0, 300], step = 1, feat = "rec.soundboard_rec", name = "Vorlauf", note = "so viele Sekunden vor dem Druck kommen mit aufs Pad" }
+rec_max_s     = { type = "int", unit = "s", def = 30, range = [1, 600], hard = [1, 3600], step = 1, feat = "rec.soundboard_rec", name = "Max. Länge" }
+rec_trim      = { type = "bool", def = true, feat = "rec.soundboard_rec", name = "Stille am Anfang und Ende entfernen" }
+rec_trim_db   = { type = "float", unit = "dB", def = -50, range = [-80, -20], step = 1, feat = "rec.soundboard_rec", name = "Stille-Schwelle" }
+rec_format    = { type = "enum", values = { flac = "FLAC", wav = "WAV" }, def = "flac", feat = "rec.soundboard_rec", name = "Aufnahmeformat" }
+
+[soundboard.page]
+_name = "Seite"
+_array = { count = 1, max = 64 }
+name = { type = "string", def = "Seite {n}", name = "Name" }
+
+[soundboard.page.pad]
+_name = "Pad"
+_array = { count = 16, max = 64 }
+file     = { type = "path", def = "", name = "Sounddatei", note = "WAV, FLAC, MP3, OGG Vorbis" }
+label    = { type = "string", def = "", name = "Beschriftung", note = "leer = Dateiname" }
+color    = { type = "color", def = "", name = "Farbe" }
+mode     = { type = "enum", values = { restart = "einmal, neu starten", overlap = "einmal, überlagern", toggle = "Start/Stopp", hold = "solange gedrückt", loop = "Schleife" }, def = "restart", name = "Abspielart" }
+gain     = { type = "float", unit = "dB", def = 0, range = [-60, 12], hard = [-144, 24], step = 0.1, fine = 0.01, scale = "fader", smooth = 10, name = "Pegel" }
+fade_in  = { type = "int", unit = "ms", def = 0, range = [0, 5000], hard = [0, 60000], step = 10, scale = "sqrt", name = "Einblenden" }
+fade_out = { type = "int", unit = "ms", def = 30, range = [0, 5000], hard = [0, 60000], step = 10, scale = "sqrt", name = "Ausblenden beim Stoppen" }
+start_ms = { type = "int", unit = "ms", def = 0, range = [0, 600000], hard = [0, 86400000], step = 10, name = "Startpunkt" }
+end_ms   = { type = "int", unit = "ms", def = 0, range = [1, 600000], hard = [1, 86400000], step = 10, special = { 0 = "Dateiende" }, name = "Endpunkt" }
+choke    = { type = "int", def = 0, range = [1, 16], hard = [1, 256], step = 1, special = { 0 = "keine" }, name = "Choke-Gruppe", note = "Pads einer Gruppe stoppen sich gegenseitig" }
+target   = { type = "enum", values = { main = "Soundboard-Kanal", cue = "nur Vorhören" }, def = "main", feat = "rec.soundboard_cue", name = "Ziel" }
+hotkey   = { type = "string", def = "", feat = "rec.soundboard_keys", name = "Tastenkürzel", note = "z. B. \"Strg+Alt+1\"; Konflikte zeigt die Hotkey-Übersicht" }
+
+# ═════════════════════════════════════════════════════════════════════════════
+[vban]
+_name = "Netzwerk (VBAN)"
+_feat = "net.vban"
+_vm = "vban"
+enable = { type = "bool", def = false, vm = "Enable", name = "VBAN aktiv" }
+
+[vban.in]
+_name = "Eingangsstreams"
+_feat = "net.vban_audio"
+_array = { count = 8, max = 256, vm = "instream[]" }
+on      = { type = "bool", def = false, vm = "on", name = "Aktiv" }
+name    = { type = "string", def = "Stream{n}", vm = "name", name = "Streamname" }
+ip      = { type = "string", def = "", vm = "ip", name = "Quell-IP", note = "leer = jede Quelle" }
+port    = { type = "int", def = 6980, range = [1024, 65535], hard = [1, 65535], step = 1, vm = "port", name = "UDP-Port" }
+route   = { type = "int", def = [0, 1, 2, 3, 4, 5, 6, 7], def_more = "0", range = [0, 63], hard = [0, 511], step = 1, vm = "route", name = "Ziel-Kanal (Index)" }
+quality = { type = "enum", values = { 0 = "optimal", 1 = "schnell", 2 = "mittel", 3 = "langsam", 4 = "sehr langsam" }, def = "0", vm = "quality", name = "Netzqualität" }
+jitter  = { type = "float", unit = "ms", def = 0, range = [1, 500], hard = [1, 5000], step = 1, special = { 0 = "aus Netzqualität" }, name = "Jitter-Puffer" }
+
+[vban.out]
+_name = "Ausgangsstreams"
+_feat = "net.vban_audio"
+_array = { count = 8, max = 256, vm = "outstream[]" }
+on       = { type = "bool", def = false, vm = "on", name = "Aktiv" }
+name     = { type = "string", def = "Stream{n}", vm = "name", name = "Streamname" }
+ip       = { type = "string", def = "", vm = "ip", name = "Ziel-IP oder Hostname" }
+port     = { type = "int", def = 6980, range = [1024, 65535], hard = [1, 65535], step = 1, vm = "port", name = "UDP-Port" }
+sr       = { type = "int", unit = "Hz", def = 48000, range = [11025, 96000], hard = [6000, 705600], step = 1, allowed = [6000, 8000, 11025, 12000, 16000, 22050, 24000, 32000, 44100, 48000, 64000, 88200, 96000, 128000, 176400, 192000, 256000, 352800, 384000, 512000, 705600], presets = [11025, 16000, 22050, 24000, 32000, 44100, 48000, 64000, 88200, 96000], vm = "sr", name = "Samplerate", note = "nur Werte der VBAN-Ratentabelle" }
+channels = { type = "int", unit = "ch", def = 2, range = [1, 8], hard = [1, 256], step = 1, vm = "channel", name = "Kanäle" }
+bits     = { type = "enum", values = { 16 = "16 bit PCM", 24 = "24 bit PCM", 32f = "32 bit Float" }, def = "16", name = "Format", assume = true }
+quality  = { type = "enum", values = { 0 = "optimal", 1 = "schnell", 2 = "mittel", 3 = "langsam", 4 = "sehr langsam" }, def = "0", vm = "quality", name = "Netzqualität" }
+route    = { type = "int", def = [0, 1, 2, 3, 4, 5, 6, 7], def_more = "0", range = [0, 63], hard = [0, 511], step = 1, vm = "route", name = "Quell-Bus (Index)" }
+
+[vban.text]
+_name = "VBAN-Text"
+_feat = "net.vban_text"
+on        = { type = "bool", def = false, name = "Befehle annehmen" }
+stream    = { type = "string", def = "Command1", name = "Streamname" }
+allow_ips = { type = "string", def = "", name = "Erlaubte IP-Adressen", note = "leer = keine (sicherer Standard)" }
+
+[vban.midi]
+_name = "VBAN-MIDI"
+_feat = "net.vban_midi"
+on     = { type = "bool", def = false, name = "Aktiv" }
+stream = { type = "string", def = "MIDI1", name = "Streamname" }
+ip     = { type = "string", def = "", name = "Ziel-IP" }
+
+[vban.serial]
+_name = "VBAN-Serial"
+_feat = "net.vban_serial"
+on     = { type = "bool", def = false, name = "Aktiv" }
+com    = { type = "string", def = "", name = "COM-Port" }
+baud   = { type = "int", def = 9600, range = [300, 921600], step = 1, presets = [9600, 19200, 38400, 57600, 115200, 230400], name = "Baudrate" }
+stream = { type = "string", def = "Serial1", name = "Streamname" }
+ip     = { type = "string", def = "", name = "Ziel-IP" }
+
+[vban.video]
+_name = "VBAN-Video"
+_feat = "net.vban_video"
+on      = { type = "bool", def = false, name = "Aktiv" }
+fps     = { type = "int", unit = "fps", def = 10, range = [1, 30], hard = [1, 60], step = 1, name = "Bildrate", assume = true }
+format  = { type = "enum", values = { png = "PNG", jpg = "JPG" }, def = "jpg", name = "Bildformat", assume = true }
+quality = { type = "int", unit = "%", def = 75, range = [1, 100], step = 1, name = "JPG-Qualität", assume = true }
+stream  = { type = "string", def = "Video1", name = "Streamname" }
+ip      = { type = "string", def = "", name = "Ziel-IP" }
+
+# ═════════════════════════════════════════════════════════════════════════════
+[midi]
+_name = "MIDI-Mapping"
+_feat = "ctl.midi"
+in_device     = { type = "string", def = "", name = "MIDI-Eingang" }
+out_device    = { type = "string", def = "", name = "MIDI-Ausgang (Feedback)" }
+feedback      = { type = "enum", values = { off = "aus", single = "einfach", double = "doppelt" }, def = "single", name = "Feedback-Modus", assume = true }
+fb_on         = { type = "int", def = 127, range = [0, 127], step = 1, name = "Feedback-Wert an" }
+fb_off        = { type = "int", def = 0, range = [0, 127], step = 1, name = "Feedback-Wert aus" }
+learn_timeout = { type = "int", unit = "s", def = 10, range = [2, 60], step = 1, name = "Learn-Zeitlimit" }
+
+[macro]
+_name = "Macro-Buttons"
+_feat = "ctl.macro"
+buttons    = { type = "int", def = 4, range = [4, 80], hard = [1, 1024], step = 1, name = "Anzahl Knöpfe", assume = true }
+columns    = { type = "int", def = 4, range = [1, 16], hard = [1, 64], step = 1, name = "Spalten" }
+midi_out1  = { type = "string", def = "", name = "MIDI-Ausgang 1" }
+midi_out2  = { type = "string", def = "", name = "MIDI-Ausgang 2" }
+gamepads   = { type = "int", def = 4, range = [0, 4], step = 1, feat = "ctl.gamepad", name = "XInput-Gamepads" }
+trigger_hold = { type = "int", unit = "ms", def = 200, range = [0, 5000], step = 10, feat = "ctl.audio_trigger", name = "Audio-Trigger Haltezeit" }
+dmx_port   = { type = "string", def = "", feat = "ctl.dmx", name = "DMX: COM-Port" }
+dmx_proto  = { type = "enum", values = { enttec_pro = "Enttec USB Pro", open_dmx = "Open DMX" }, def = "enttec_pro", feat = "ctl.dmx", name = "DMX: Protokoll" }
+
+[volkeys]
+_name = "Windows-Lautstärketasten"
+_feat = "ctl.volume_keys"
+on   = { type = "bool", def = false, name = "Tasten an Bus koppeln" }
+bus  = { type = "int", def = 0, range = [0, 63], step = 1, name = "Bus (Index)" }
+step = { type = "float", unit = "dB", def = 2, range = [0.5, 6], step = 0.5, name = "Schritt pro Tastendruck" }
+
+[remote]
+_name = "Fernsteuerung"
+_feat = "ctl.remote_api"
+pipe        = { type = "bool", def = true, name = "Named Pipe (lokal)" }
+ws          = { type = "bool", def = false, name = "WebSocket (lokal)" }
+ws_port     = { type = "int", def = 38610, range = [1024, 65535], step = 1, name = "WebSocket-Port" }
+cb_deadline = { type = "int", unit = "%", def = 50, range = [10, 90], step = 5, name = "Audio-Callback-Frist (Anteil des Zyklus)" }
+
+[remote.web]
+_name = "Web-Fernsteuerung"
+_feat = "net.web_remote"
+on         = { type = "bool", def = false, name = "Aktiv" }
+port       = { type = "int", def = 38611, range = [1024, 65535], step = 1, name = "HTTP-Port" }
+bind       = { type = "enum", values = { localhost = "nur dieser PC", lan = "Heimnetz (LAN/WLAN)" }, def = "localhost", name = "Erreichbar aus" }
+pin_digits = { type = "int", def = 6, range = [4, 10], step = 1, name = "PIN-Stellen" }
+tls        = { type = "bool", def = false, name = "TLS (selbstsigniert)" }
+token_days = { type = "int", def = 90, range = [1, 3650], step = 1, name = "Gültigkeit Geräte-Token (Tage)" }
+
+[remote.mqtt]
+_name = "MQTT"
+_feat = "net.mqtt"
+on           = { type = "bool", def = false, name = "Aktiv" }
+host         = { type = "string", def = "", name = "Broker" }
+port         = { type = "int", def = 1883, range = [1, 65535], step = 1, name = "Port" }
+tls          = { type = "bool", def = false, name = "TLS" }
+user         = { type = "string", def = "", name = "Benutzer" }
+topic        = { type = "string", def = "klangwerk", name = "Themen-Präfix" }
+ha_discovery = { type = "bool", def = true, name = "Home-Assistant-Discovery" }
+
+# ═════════════════════════════════════════════════════════════════════════════
+[scene]
+_name = "Szenen"
+_feat = "cmf.scenes"
+fade_ms        = { type = "int", unit = "ms", def = 500, range = [0, 10000], hard = [0, 120000], step = 10, name = "Überblendzeit" }
+store_features = { type = "bool", def = false, name = "Funktionsschalter mitspeichern" }
+
+[update]
+_name = "Updates"
+_feat = "upd.auto"
+repo         = { type = "string", def = "Kuschel-code/KlangWerk", name = "GitHub-Repository" }
+channel      = { type = "enum", values = { stable = "Stabil", beta = "Beta", nightly = "Nightly" }, def = "stable", feat = "upd.channel", name = "Kanal" }
+mode         = { type = "enum", values = { auto = "automatisch installieren", download = "herunterladen und fragen", notify = "nur benachrichtigen", off = "aus" }, def = "download", name = "Modus" }
+interval_h   = { type = "int", unit = "h", def = 6, range = [1, 168], hard = [1, 720], step = 1, name = "Prüfintervall" }
+skip         = { type = "string", def = "", name = "Übersprungene Version" }
+wifi_only    = { type = "bool", def = false, name = "Nur über WLAN/LAN ohne Volumentarif" }
+window       = { type = "string", def = "", name = "Zeitfenster", note = "z. B. \"02:00-05:00\"; leer = jederzeit" }
+proxy        = { type = "string", def = "", name = "Proxy", note = "leer = Windows-Einstellung" }
+restart      = { type = "enum", values = { now = "sofort", exit = "beim nächsten Beenden" }, def = "exit", name = "Neustart" }
+delta        = { type = "bool", def = true, feat = "upd.delta", name = "Delta-Updates" }
+driver       = { type = "bool", def = true, feat = "upd.driver", name = "Treiber aktualisieren" }
+rollback     = { type = "bool", def = true, feat = "upd.rollback", name = "Automatischer Rollback" }
+health_s     = { type = "int", unit = "s", def = 30, range = [10, 300], step = 5, feat = "upd.rollback", name = "Gesund nach" }
+max_attempts = { type = "int", def = 2, range = [1, 5], step = 1, feat = "upd.rollback", name = "Startversuche" }
+
+[analysis]
+_name = "Analyse"
+fft_size      = { type = "int", def = 4096, range = [512, 32768], step = 1, allowed = [512, 1024, 2048, 4096, 8192, 16384, 32768], feat = "ui.spectrum", name = "FFT-Größe" }
+spectrum_avg  = { type = "int", unit = "ms", def = 200, range = [0, 2000], step = 10, feat = "ui.spectrum", name = "Spektrum-Mittelung" }
+spectrogram_s = { type = "int", unit = "s", def = 10, range = [2, 60], step = 1, feat = "ui.spectrogram", name = "Spektrogramm-Länge" }
+lufs_target   = { type = "float", unit = "LUFS", def = -23, range = [-36, -6], step = 0.5, feat = "ui.loudness", name = "Ziel-Markierung" }
+true_peak     = { type = "bool", def = true, feat = "ui.loudness", name = "True-Peak messen" }
+
+[diag]
+_name = "Diagnose"
+_feat = "cmf.diagnostics"
+dropouts  = { type = "bool", def = true, name = "Aussetzer protokollieren" }
+level     = { type = "enum", values = { error = "Fehler", warn = "Warnung", info = "Info", debug = "Debug" }, def = "info", name = "Protokoll-Stufe" }
+keep_days = { type = "int", def = 14, range = [1, 365], step = 1, name = "Aufbewahrung (Tage)" }
+dpc_etw   = { type = "bool", def = false, name = "DPC-Latenz messen (Admin)" }
+
+[undo]
+_name = "Undo/Redo"
+_feat = "cmf.undo"
+depth = { type = "int", def = 200, range = [10, 10000], step = 10, name = "Schritte" }
+
+[devices]
+_name = "Geräte-Wiedererkennung"
+_feat = "cmf.device_recognition"
+auto_bind = { type = "int", unit = "%", def = 80, range = [50, 100], step = 1, name = "Automatisch verbinden ab Übereinstimmung" }
+
+[group]
+_name = "Gruppe"
+_collection = true
+kind        = { type = "enum", values = { folder = "Ordner", link = "Link", vca = "VCA/DCA", submix = "Submix" }, def = "folder", name = "Art" }
+name        = { type = "string", def = "", name = "Name" }
+color       = { type = "color", def = "", name = "Farbe" }
+collapsed   = { type = "bool", def = false, feat = "grp.folder", name = "Eingeklappt" }
+link_mode   = { type = "enum", values = { relative = "relativ", absolute = "absolut" }, def = "relative", feat = "grp.link", name = "Link-Modus" }
+link_scope  = { type = "enum", values = { level = "Pegel, Mute, Solo", all = "inkl. EQ und Effekte" }, def = "level", feat = "grp.link", name = "Link umfasst" }
+gain        = { type = "float", unit = "dB", def = 0, range = [-60, 12], hard = [-144, 48], step = 0.1, scale = "fader", smooth = 10, feat = "grp.vca", name = "Gruppenfader" }
+mute        = { type = "bool", def = false, name = "Gruppen-Mute" }
+solo        = { type = "bool", def = false, name = "Gruppen-Solo" }

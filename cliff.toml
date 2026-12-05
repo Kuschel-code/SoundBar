@@ -1,0 +1,37 @@
+# git-cliff: Änderungsliste je Release aus Conventional Commits (feat:, fix:, docs: …).
+# Der Release-Workflow nimmt den Abschnitt der neuen Version als Release-Text.
+# App-Releases (Tags app-…) zählen nicht mit; sie haben eigene CHANGELOG.md-Dateien.
+
+[changelog]
+header = ""
+body = """
+{% if version %}## {{ version | trim_start_matches(pat="v") }} – {{ timestamp | date(format="%d.%m.%Y") }}{% else %}## Unveröffentlicht{% endif %}
+{% for group, commits in commits | group_by(attribute="group") %}
+### {{ group | striptags | trim }}
+{% for commit in commits %}
+- {% if commit.scope %}**{{ commit.scope }}:** {% endif %}{{ commit.message | split(pat="\n") | first | upper_first }}\
+{% endfor %}
+{% endfor %}
+"""
+trim = true
+footer = ""
+
+[git]
+conventional_commits = true
+filter_unconventional = false
+split_commits = false
+protect_breaking_commits = true
+tag_pattern = "v[0-9].*"
+sort_commits = "oldest"
+commit_parsers = [
+  { message = "^feat", group = "<!-- 0 -->Neu" },
+  { message = "^fix", group = "<!-- 1 -->Behoben" },
+  { message = "^perf", group = "<!-- 2 -->Schneller" },
+  { message = "^refactor", group = "<!-- 3 -->Umgebaut" },
+  { message = "^docs", group = "<!-- 4 -->Dokumentation" },
+  { message = "^test", group = "<!-- 5 -->Tests" },
+  { message = "^(build|ci)", group = "<!-- 6 -->Build und CI" },
+  { message = "^chore\\(release\\)", skip = true },
+  { message = "^chore", group = "<!-- 7 -->Sonstiges" },
+  { message = ".*", group = "<!-- 8 -->Weitere Änderungen" },
+]
