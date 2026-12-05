@@ -120,6 +120,7 @@ int code_of(const nlohmann::json& r) {
     const std::string e = r.value("error", std::string());
     if (e == "not connected") return SB_REMOTE_NOT_CONNECTED;
     if (e.rfind("unknown parameter", 0) == 0) return SB_REMOTE_UNKNOWN_PARAMETER;
+    if (r.contains("unknown") && !r["unknown"].empty()) return SB_REMOTE_UNKNOWN_PARAMETER;  // get with unknown names
     return SB_REMOTE_REFUSED;
 }
 
@@ -197,7 +198,7 @@ int sb_remote_set_float(const char* name, float value) {
 int sb_remote_get_float(const char* name, float* value) {
     if (name == nullptr || value == nullptr) return SB_REMOTE_UNKNOWN_PARAMETER;
     const auto r = request({{"op", "get"}, {"paths", {name}}});
-    if (!r.value("ok", false) || !r.contains("values") || r["values"].empty()) return code_of(r) == 0 ? SB_REMOTE_UNKNOWN_PARAMETER : code_of(r);
+    if (!r.value("ok", false) || !r.contains("values") || r["values"].empty()) return code_of(r) == SB_REMOTE_OK ? SB_REMOTE_UNKNOWN_PARAMETER : code_of(r);
     const auto& v = r["values"].begin().value();
     if (v.is_boolean()) *value = v.get<bool>() ? 1.0f : 0.0f;
     else if (v.is_number()) *value = v.get<float>();
