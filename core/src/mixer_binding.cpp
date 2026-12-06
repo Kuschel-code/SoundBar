@@ -50,6 +50,10 @@ bool apply_strip_dsp(dsp::StripDspParams& d, const std::string& pattern, const s
     else if (rest == "send.delay") d.send_delay.store(num(v));
     else if (rest == "send.reverb_post") d.post_reverb.store(flag(v));
     else if (rest == "send.delay_post") d.post_delay.store(flag(v));
+    else if (rest == "send.fx1") d.send_ext[0].store(num(v));
+    else if (rest == "send.fx2") d.send_ext[1].store(num(v));
+    else if (rest == "send.fx1_post") d.post_ext[0].store(flag(v));
+    else if (rest == "send.fx2_post") d.post_ext[1].store(flag(v));
     else if (rest == "in.trim") d.trim.store(num(v));
     else if (rest == "in.phase") d.phase.store(flag(v));
     else if (rest == "pan.x") d.pan_x.store(num(v));
@@ -100,6 +104,8 @@ bool apply_bus_dsp(dsp::BusDspParams& d, const std::string& pattern, const std::
     if (rest == "limit") d.limit.store(num(v));
     else if (rest == "ret.reverb") d.ret_reverb.store(num(v));
     else if (rest == "ret.delay") d.ret_delay.store(num(v));
+    else if (rest == "ret.fx1") d.ret_ext[0].store(num(v));
+    else if (rest == "ret.fx2") d.ret_ext[1].store(num(v));
     else if (rest == "delay") d.delay_ms.store(num(v));
     else if (rest == "mode") d.mode.store(static_cast<int>(dsp::bus_mode_from(v.is_string() ? v.get<std::string>().c_str() : "normal")));
     else if (rest == "eq.on") d.eq.on.store(flag(v));
@@ -112,13 +118,14 @@ const char* const kStripKeys[] = {"gain", "mute", "solo", "mono", "in.trim", "in
                                   "comp.amount", "comp.ratio", "comp.threshold", "comp.attack", "comp.release", "comp.knee",
                                   "comp.gain_in", "comp.gain_out", "comp.makeup", "gate.amount", "gate.threshold",
                                   "gate.damping", "gate.attack", "gate.hold", "gate.release", "eq.on", "eq.link",
-                                  "send.reverb", "send.delay", "send.reverb_post", "send.delay_post",
+                                  "send.reverb", "send.delay", "send.reverb_post", "send.delay_post", "send.fx1", "send.fx2",
+                                  "send.fx1_post", "send.fx2_post",
                                   "ip_color.x", "ip_color.y", "ip_mod.x", "ip_mod.y", "voice.on", "voice.pitch", "voice.formant",
                                   "voice.drywet", "eq3.bass", "eq3.mid", "eq3.treble", "eq3.bass_freq", "eq3.mid_freq",
                                   "eq3.treble_freq", "karaoke.mode", "karaoke.low_hz", "karaoke.high_hz"};
 const char* const kEqCellKeys[] = {"on", "type", "slope", "freq", "gain", "q"};
 const char* const kStripBusKeys[] = {"route", "layer", "layer_post"};
-const char* const kBusKeys[] = {"gain", "mute", "mono", "limit", "delay", "eq.on", "ret.reverb", "ret.delay", "mode"};
+const char* const kBusKeys[] = {"gain", "mute", "mono", "limit", "delay", "eq.on", "ret.reverb", "ret.delay", "mode", "ret.fx1", "ret.fx2"};
 
 bool apply_fx(dsp::FxParams& f, const std::string& pattern, const std::vector<int>& idx, const nlohmann::json& v) {
     if (pattern == "fx.reverb.on") f.rev_on.store(flag(v));

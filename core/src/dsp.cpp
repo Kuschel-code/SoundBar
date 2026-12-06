@@ -80,6 +80,7 @@ void StripDspParams::copy_from(const StripDspParams& o) {
     send_delay.store(o.send_delay.load());
     post_reverb.store(o.post_reverb.load());
     post_delay.store(o.post_delay.load());
+    for (std::size_t i = 0; i < 2; ++i) send_ext[i].store(o.send_ext[i].load()), post_ext[i].store(o.post_ext[i].load());
     trim.store(o.trim.load());
     phase.store(o.phase.load());
     pan_x.store(o.pan_x.load());
@@ -103,6 +104,7 @@ void StripDspParams::copy_from(const StripDspParams& o) {
 void BusDspParams::copy_from(const BusDspParams& o) {
     ret_reverb.store(o.ret_reverb.load());
     ret_delay.store(o.ret_delay.load());
+    for (std::size_t i = 0; i < 2; ++i) ret_ext[i].store(o.ret_ext[i].load());
     limit.store(o.limit.load());
     delay_ms.store(o.delay_ms.load());
     mode.store(o.mode.load());

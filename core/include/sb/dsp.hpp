@@ -77,6 +77,8 @@ struct ToneParams {
 struct StripDspParams {
     std::atomic<float> send_reverb{0}, send_delay{0};       // 0 … 10
     std::atomic<bool> post_reverb{false}, post_delay{false};
+    std::array<std::atomic<float>, 2> send_ext{{0.0f, 0.0f}};  // FX1/FX2 (external effects), 0 … 10
+    std::array<std::atomic<bool>, 2> post_ext{{false, false}};
     std::atomic<float> trim{0};
     std::atomic<bool> phase{false};
     std::atomic<float> pan_x{0};
@@ -93,6 +95,7 @@ BusMode bus_mode_from(const char* key);
 
 struct BusDspParams {
     std::atomic<float> ret_reverb{0}, ret_delay{0};         // 0 … 10
+    std::array<std::atomic<float>, 2> ret_ext{{0.0f, 0.0f}};
     std::atomic<float> limit{0};    // dB below full scale; ≥ 0 = off
     std::atomic<float> delay_ms{0};
     std::atomic<int> mode{0};       // BusMode

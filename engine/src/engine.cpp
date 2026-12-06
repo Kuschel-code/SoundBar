@@ -355,6 +355,7 @@ bool Engine::open_devices(std::string& error) {
     }
 
     open_vban();
+    open_ext();
     devices_ready_.store(true);
     if (!master_->start([this](float* data, int frames, int channels) { mix_cycle(data, frames, channels); }, err)) {
         error = "master device: " + err;
@@ -362,6 +363,50 @@ bool Engine::open_devices(std::string& error) {
         return false;
     }
     return true;
+}
+
+void Engine::open_ext() {
+    for (int x = 0; x < 2; ++x) {
+        ExtSlot& e = ext_[static_cast<std::size_t>(x)];
+        e = ExtSlot{};
+        const std::string base = "fx.ext.slot[" + std::to_string(x) + "].";
+        std::string err;
+        DeviceConfig sc;
+        sc.id = as_str(store_->get(base + "send_device"));
+        if (!sc.id.empty()) {
+            if (auto dev = api_->open(Direction::output, sc, err)) {
+                e.send = std::make_unique<OutputPort>();
+                e.send->prepare(engine_rate_, dev->sample_rate(), dev->channels(), std::max(dev->buffer_frames(), 1024));
+                OutputPort* port = e.send.get();
+                if (dev->start([port](float* data, int frames, int) { port->pull(data, frames); }, err)) {
+                    e.send_ch = dev->channels();
+                    e.send_first = std::clamp(as_int(store_->get(base + "send_first"), 0), 0, std::max(0, e.send_ch - 1));
+                    e.send_buf.assign(static_cast<std::size_t>(max_block_ * e.send_ch), 0.0f);
+                    e.send_dev = std::move(dev);
+                } else {
+                    e.send.reset();
+                }
+            }
+        }
+        DeviceConfig rc;
+        rc.id = as_str(store_->get(base + "return_device"));
+        if (!rc.id.empty()) {
+            if (auto dev = api_->open(Direction::input, rc, err)) {
+                e.ret = std::make_unique<InputPort>();
+                e.ret->prepare(dev->sample_rate(), engine_rate_, dev->channels(), max_block_);
+                InputPort* port = e.ret.get();
+                if (dev->start([port](float* data, int frames, int) { port->push(data, frames); }, err)) {
+                    e.ret_ch = dev->channels();
+                    e.ret_first = std::clamp(as_int(store_->get(base + "return_first"), 0), 0, std::max(0, e.ret_ch - 1));
+                    e.ret_buf.assign(static_cast<std::size_t>(max_block_ * e.ret_ch), 0.0f);
+                    e.ret_stereo.assign(static_cast<std::size_t>(max_block_ * 2), 0.0f);
+                    e.ret_dev = std::move(dev);
+                } else {
+                    e.ret.reset();
+                }
+            }
+        }
+    }
 }
 
 void Engine::open_vban() {
@@ -444,6 +489,11 @@ void Engine::close_devices() {
         if (in.dev) in.dev->stop();
     for (auto& out : outputs_)
         if (out.dev) out.dev->stop();
+    for (auto& e : ext_) {
+        if (e.send_dev) e.send_dev->stop();
+        if (e.ret_dev) e.ret_dev->stop();
+        e = ExtSlot{};
+    }
     master_.reset();
     inputs_.clear();
     outputs_.clear();
@@ -462,7 +512,33 @@ void Engine::mix_cycle(float* master_out, int frames, int channels) {
         const int n = std::min(frames - done, max_block_);
         for (std::size_t s = 0; s < strip_port_.size(); ++s)
             if (strip_port_[s] != nullptr) strip_port_[s]->pull(strip_buf_[s].data(), n, layout.strip_channels[s]);
+        for (int x = 0; x < 2; ++x) {
+            ExtSlot& e = ext_[static_cast<std::size_t>(x)];
+            if (!e.ret) {
+                mixer_.set_ext_return(x, nullptr, n);
+                continue;
+            }
+            e.ret->pull(e.ret_buf.data(), n, e.ret_ch);
+            const int r = std::min(e.ret_first + 1, e.ret_ch - 1);
+            for (int i = 0; i < n; ++i) {
+                e.ret_stereo[static_cast<std::size_t>(2 * i)] = e.ret_buf[static_cast<std::size_t>(i * e.ret_ch + e.ret_first)];
+                e.ret_stereo[static_cast<std::size_t>(2 * i + 1)] = e.ret_buf[static_cast<std::size_t>(i * e.ret_ch + r)];
+            }
+            mixer_.set_ext_return(x, e.ret_stereo.data(), n);
+        }
         mixer_.process(strip_ptr_.data(), bus_ptr_.data(), n);
+        for (int x = 0; x < 2; ++x) {
+            ExtSlot& e = ext_[static_cast<std::size_t>(x)];
+            const float* s = mixer_.ext_send(x);
+            if (!e.send || s == nullptr) continue;
+            std::fill(e.send_buf.begin(), e.send_buf.begin() + n * e.send_ch, 0.0f);
+            const int r = std::min(e.send_first + 1, e.send_ch - 1);
+            for (int i = 0; i < n; ++i) {
+                e.send_buf[static_cast<std::size_t>(i * e.send_ch + e.send_first)] += s[2 * i];
+                e.send_buf[static_cast<std::size_t>(i * e.send_ch + r)] += s[2 * i + 1];
+            }
+            e.send->push(e.send_buf.data(), n, e.send_ch);
+        }
         map_channels(bus_buf_[0].data(), layout.bus_channels[0], master_out + static_cast<std::ptrdiff_t>(done) * channels, channels, n);
         for (std::size_t b = 1; b < bus_port_.size(); ++b)
             if (bus_port_[b] != nullptr) bus_port_[b]->push(bus_buf_[b].data(), n, layout.bus_channels[b]);
@@ -482,7 +558,7 @@ void Engine::on_param_change(const std::string& key, const nlohmann::json& value
         const std::string restart = r->param->spec.value("restart", std::string());
         if (restart == "device" || restart == "engine") reopen_.store(true);
     }
-    if (key.rfind("vban.", 0) == 0) reopen_.store(true);
+    if (key.rfind("vban.", 0) == 0 || key.rfind("fx.ext.", 0) == 0) reopen_.store(true);
     if (key == "midi.in_device" || key == "midi.out_device") midi_reopen_.store(true);
     if (key == "volkeys.on") hotkeys_.set_volume_keys(value.is_boolean() && value.get<bool>());
     if (key.rfind("remote.mqtt.", 0) == 0) mqtt_restart_.store(true);

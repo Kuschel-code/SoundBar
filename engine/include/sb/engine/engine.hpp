@@ -3,6 +3,7 @@
 // The device on bus A1 is the master clock; every other device runs through a ring buffer with an
 // adaptive resampler. Parameters live in a ParamStore; the control protocol changes them.
 
+#include <array>
 #include <atomic>
 #include <condition_variable>
 #include <filesystem>
@@ -143,6 +144,15 @@ private:
     std::vector<std::vector<float>> strip_buf_, bus_buf_;
     std::vector<const float*> strip_ptr_;
     std::vector<float*> bus_ptr_;
+    struct ExtSlot {  // FX1/FX2: external effect device chain
+        std::unique_ptr<AudioDevice> send_dev, ret_dev;
+        std::unique_ptr<OutputPort> send;
+        std::unique_ptr<InputPort> ret;
+        int send_ch = 0, send_first = 0, ret_ch = 0, ret_first = 0;
+        std::vector<float> send_buf, ret_buf, ret_stereo;
+    };
+    std::array<ExtSlot, 2> ext_;
+    void open_ext();
     std::vector<InputPort*> strip_port_;    // per strip, nullptr = no device (read by the mix thread)
     std::vector<OutputPort*> bus_port_;     // per bus, nullptr = no device or master
     std::atomic<bool> devices_ready_{false};
