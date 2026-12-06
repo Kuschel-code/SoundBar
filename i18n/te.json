@@ -209,6 +209,7 @@
   "ui.kind.microphone": "మైక్రోఫోన్",
   "ui.kind.onboard": "అంతర్నిర్మిత",
   "ui.kind.speakers": "స్పీకర్లు",
+  "ui.latency.suggestion": "సూచించిన బఫర్: {size} నమూనాలు",
   "ui.macros.add": "బటన్ జోడించు",
   "ui.macros.button": "బటన్",
   "ui.macros.color": "రంగు",

@@ -181,10 +181,10 @@ phase       = 6
 [[app]]
 id          = "sb.replay"
 name        = "Replay Buffer"
-summary     = "The last seconds of every bus are kept in memory and can be saved with a key press."
+summary     = "The last seconds of a bus are kept in memory and can be saved to a file with one click."
 category    = "media"
-components  = ["engine", "ui"]
-permissions = ["audio.process", "files.user"]
+components  = ["ui"]
+permissions = ["files.user"]
 features    = ["rec.replay"]
 phase       = 5
 
@@ -234,8 +234,8 @@ id          = "sb.auto-latency"
 name        = "Auto Latency"
 summary     = "Test run that finds and suggests the smallest stable buffer per device."
 category    = "tools"
-components  = ["service", "ui"]
-permissions = ["control.read", "control.write", "control.commands"]
+components  = ["ui"]
+permissions = ["control.read", "control.write"]
 features    = ["eng.auto_latency"]
 phase       = 7
 

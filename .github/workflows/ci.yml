@@ -107,6 +107,35 @@ jobs:
           minisign -S -s tests/data/test.key -m "$RUNNER_TEMP/c.txt" -t "test key"
           minisign -Vm "$RUNNER_TEMP/c.txt" -p tests/data/test.pub
 
+  cpp-sanitizers:
+    name: C++ core (Linux, AddressSanitizer + UBSan)
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+
+      - name: Configure
+        run: |
+          cmake -S . -B build-asan -DCMAKE_BUILD_TYPE=Debug \
+            -DCMAKE_CXX_FLAGS="-fsanitize=address,undefined -fno-omit-frame-pointer -fno-sanitize-recover=undefined" \
+            -DCMAKE_C_FLAGS="-fsanitize=address,undefined -fno-omit-frame-pointer" \
+            -DCMAKE_EXE_LINKER_FLAGS="-fsanitize=address,undefined"
+
+      - name: Build
+        run: cmake --build build-asan --parallel
+
+      - name: Tests (3 runs, finds memory errors that only crash now and then on Windows)
+        env:
+          ASAN_OPTIONS: detect_leaks=0:halt_on_error=1
+        run: |
+          for i in 1 2 3; do
+            echo "=== run $i"
+            ctest --test-dir build-asan --output-on-failure
+          done
+
   cpp-linux:
     name: C++ core (Linux, GCC)
     runs-on: ubuntu-24.04

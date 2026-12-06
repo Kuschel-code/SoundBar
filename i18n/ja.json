@@ -1295,6 +1295,7 @@
   "ui.kind.microphone": "マイク",
   "ui.kind.onboard": "内蔵",
   "ui.kind.speakers": "スピーカー",
+  "ui.latency.suggestion": "推奨バッファー：{size} サンプル",
   "ui.macros.add": "ボタンを追加",
   "ui.macros.button": "ボタン",
   "ui.macros.color": "色",

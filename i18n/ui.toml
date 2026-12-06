@@ -266,6 +266,9 @@ toggle = "Toggle"
 momentary = "Momentary"
 push_to_talk = "Push to talk"
 
+[ui.latency]
+suggestion = "Suggested buffer: {size} samples"
+
 [ui.update]
 available = "SoundBar {version} is available"
 downloading = "Downloading the update …"

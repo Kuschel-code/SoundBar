@@ -217,6 +217,7 @@
   "ui.kind.microphone": "ميكروفون",
   "ui.kind.onboard": "مدمج",
   "ui.kind.speakers": "مكبرات الصوت",
+  "ui.latency.suggestion": "المخزن المؤقت المقترح: {size} عينة",
   "ui.macros.add": "إضافة زر",
   "ui.macros.button": "زر",
   "ui.macros.color": "اللون",

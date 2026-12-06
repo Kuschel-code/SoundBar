@@ -209,6 +209,7 @@
   "ui.kind.microphone": "Mikrofon",
   "ui.kind.onboard": "Dahili",
   "ui.kind.speakers": "Hoparlörler",
+  "ui.latency.suggestion": "Önerilen arabellek: {size} örnek",
   "ui.macros.add": "Düğme ekle",
   "ui.macros.button": "Düğme",
   "ui.macros.color": "Renk",

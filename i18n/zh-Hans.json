@@ -1295,6 +1295,7 @@
   "ui.kind.microphone": "麦克风",
   "ui.kind.onboard": "内置",
   "ui.kind.speakers": "扬声器",
+  "ui.latency.suggestion": "建议缓冲区：{size} 个采样",
   "ui.macros.add": "添加按钮",
   "ui.macros.button": "按钮",
   "ui.macros.color": "颜色",

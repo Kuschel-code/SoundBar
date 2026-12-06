@@ -209,6 +209,7 @@
   "ui.kind.microphone": "Makirufo",
   "ui.kind.onboard": "Na ciki",
   "ui.kind.speakers": "Lasifika",
+  "ui.latency.suggestion": "Buffer da aka shawarta: samfura {size}",
   "ui.macros.add": "Ƙara maɓalli",
   "ui.macros.button": "Maɓalli",
   "ui.macros.color": "Launi",

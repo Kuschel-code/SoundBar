@@ -209,6 +209,7 @@
   "ui.kind.microphone": "माइक्रोफ़ोन",
   "ui.kind.onboard": "इनबिल्ट",
   "ui.kind.speakers": "स्पीकर",
+  "ui.latency.suggestion": "सुझाया गया बफ़र: {size} सैंपल",
   "ui.macros.add": "बटन जोड़ें",
   "ui.macros.button": "बटन",
   "ui.macros.color": "रंग",

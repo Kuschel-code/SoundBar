@@ -222,6 +222,30 @@ function mqttGroup(scope, ctx) {
   return group(t('ui.settings.mqtt'), h('p', { class: 'sb-hint' }, t('ui.settings.mqtt_hint')), paramRows(scope, ctx, ['remote.mqtt']), state);
 }
 
+// Auto Latency app: tries smaller and larger buffers on a bus's device and suggests the smallest stable one.
+function latencyGroup(scope, ctx, buses) {
+  const { conn, store } = ctx;
+  const hw = buses.filter((b) => b.type !== 'virtual');
+  const sel = h('select', { class: 'sb-sel', 'aria-label': t('app.sb.auto-latency') }, hw.map((b) => h('option', { value: String(b.index) }, busName(store, b))));
+  const out = h('ul', { class: 'sb-perms' });
+  const info = h('p', { role: 'status' });
+  const apply = h('button', { type: 'button', class: 'sb-btn', hidden: true }, t('ui.action.apply'));
+  let timer = null;
+  const draw = (s) => {
+    out.replaceChildren(...(s.results || []).map((r) => h('li', { class: 'sb-mono' }, `${r.buffer} smp · ${r.dropouts} ${r.ok ? '✓' : '✗'}`)));
+    info.textContent = s.error || (s.done ? (s.suggestion ? t('ui.latency.suggestion', { size: s.suggestion }) : '') : s.running ? '…' : '');
+    apply.hidden = !(s.done && s.suggestion);
+    apply.onclick = () => store.set(`bus[${sel.value}].out.buffer`, s.suggestion);
+  };
+  const poll = async () => { const s = await conn.request('auto_latency', { action: 'status' }); draw(s); if (s.running) timer = setTimeout(poll, 800); };
+  scope.add(() => clearTimeout(timer));
+  const start = h('button', { type: 'button', class: 'sb-btn', onclick: async () => {
+    await conn.request('auto_latency', { action: 'start', dir: 'out', device: store.get(`bus[${sel.value}].out.device`, '') });
+    poll();
+  } }, t('ui.checker.start'));
+  return group(t('app.sb.auto-latency'), paramRows(scope, ctx, ['engine.auto_latency']), row(t('ui.settings.devices'), sel), h('div', { class: 'sb-row-3' }, start, apply), info, out);
+}
+
 // App Routing app: pick a running program for a channel from a list.
 function appRoutingGroup(scope, ctx, strips) {
   const { store } = ctx;
@@ -394,6 +418,7 @@ export function renderSettings(scope, ctx) {
         devRows(sc),
         row(paramLabel('engine.mute_app_source'), checkbox(sc, store, 'engine.mute_app_source'))),
       hasApp(ctx, 'sb.app-routing') ? appRoutingGroup(sc, ctx, strips) : null,
+      hasApp(ctx, 'sb.auto-latency') ? latencyGroup(sc, ctx, buses) : null,
       deviceChecker(sc, ctx)],
     engine: (sc) => [
       h('section', { class: 'sb-set-group' }, h('h2', null, t('ui.settings.engine')),
@@ -407,7 +432,7 @@ export function renderSettings(scope, ctx) {
         })())),
       busesGroup(sc, ctx, buses), busToolsGroup(sc, ctx, buses)],
     effects: (sc) => [effects(sc, ctx)],
-    recorder: (sc) => [recorderGroup(sc, ctx, strips, buses)],
+    recorder: (sc) => [recorderGroup(sc, ctx, strips, buses), hasApp(ctx, 'sb.replay') ? group(t('app.sb.replay'), paramRows(sc, ctx, ['replay'], { arrays: true })) : null],
     network: (sc) => [network(sc, ctx), webRemote(sc, ctx), mqttGroup(sc, ctx)],
     control: (sc) => [midiGroup(sc, ctx, strips, buses), group(t('ui.settings.keys'), paramRows(sc, ctx, ['volkeys', 'macro.columns']))],
     updates: (sc) => [updatesGroup(sc, ctx)],

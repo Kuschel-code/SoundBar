@@ -105,6 +105,8 @@ public:
     nlohmann::json vban_video(const nlohmann::json& req);
     nlohmann::json autoeq(const nlohmann::json& req);
     nlohmann::json spectrum(const nlohmann::json& req);
+    nlohmann::json replay(const nlohmann::json& req);
+    nlohmann::json auto_latency(const nlohmann::json& req);
     std::uint64_t cycles() const { return cycles_.load(); }
 
 private:
@@ -142,8 +144,18 @@ private:
     std::atomic<int> driver_endpoints_{0};
     NowPlaying now_playing_;
     std::vector<std::unique_ptr<SampleRing>> analyzer_;  // newest samples of the first 16 buses (Analyzer app); on the heap: 128 KB each
-    std::atomic<long long> analyzer_asked_ms_{0};       // fed only while the interface asks for it
+    std::atomic<long long> analyzer_asked_ms_{0};
+    // Replay Buffer app: the last seconds of one bus (stereo) in memory; "save" writes them to a file.
+    std::unique_ptr<std::atomic<float>[]> replay_data_;
+    std::size_t replay_frames_ = 0;
+    std::atomic<std::size_t> replay_pos_{0};
+    std::atomic<int> replay_bus_{0};
+    std::atomic<bool> replay_on_{false};       // fed only while the interface asks for it
     std::thread scene_fade_;
+    std::thread latency_thread_;                  // Auto Latency app: test run on its own thread
+    std::atomic<bool> latency_running_{false}, latency_cancel_{false};
+    std::mutex latency_mutex_;
+    nlohmann::json latency_state_;
     std::atomic<bool> scene_cancel_{false};
     std::unique_ptr<Updater> updater_;
     std::string recordings_dir_;            // cached default recordings folder (status)

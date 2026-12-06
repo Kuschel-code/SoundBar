@@ -247,7 +247,9 @@ void Engine::stop() {
     }
     saver_cv_.notify_all();
     scene_cancel_.store(true);
+    latency_cancel_.store(true);
     if (scene_fade_.joinable()) scene_fade_.join();
+    if (latency_thread_.joinable()) latency_thread_.join();
     if (updater_) updater_->stop();  // its thread reads parameters under lock_
     if (saver_.joinable()) saver_.join();
     hotkeys_.stop();
@@ -733,6 +735,20 @@ void Engine::mix_cycle(float* master_out, int frames, int channels) {
             if (asked != 0 && now - asked < 2500)
                 for (std::size_t b = 0; b < bus_buf_.size() && b < analyzer_.size(); ++b) analyzer_[b]->push(bus_buf_[b].data(), n, layout.bus_channels[b]);
         }
+        if (replay_on_.load(std::memory_order_relaxed)) {
+            const auto qb = static_cast<std::size_t>(replay_bus_.load(std::memory_order_relaxed));
+            if (qb < bus_buf_.size() && replay_frames_ > 0) {
+                const int qc = layout.bus_channels[qb];
+                const float* src = bus_buf_[qb].data();
+                std::size_t p = replay_pos_.load(std::memory_order_relaxed);
+                for (int i = 0; i < n; ++i, ++p) {
+                    const std::size_t at = (p % replay_frames_) * 2;
+                    replay_data_[at].store(src[i * qc], std::memory_order_relaxed);
+                    replay_data_[at + 1].store(qc > 1 ? src[i * qc + 1] : src[i * qc], std::memory_order_relaxed);
+                }
+                replay_pos_.store(p, std::memory_order_release);
+            }
+        }
         const auto rb = static_cast<std::size_t>(rec_bus_.load(std::memory_order_relaxed));
         if (rb < bus_buf_.size()) recorder_.push(bus_buf_[rb].data(), n, layout.bus_channels[rb]);
         done += n;
@@ -795,6 +811,8 @@ bool Engine::extra_op(const nlohmann::json& req, nlohmann::json& reply, ControlC
     else if (op == "devices") r = devices();
     else if (op == "autoeq") r = autoeq(req);
     else if (op == "spectrum") r = spectrum(req);
+    else if (op == "replay") r = replay(req);
+    else if (op == "auto_latency") r = auto_latency(req);
     else if (op == "now_playing") {
         now_playing_.start();  // the thread only runs once an interface asks what is playing
         r = now_playing_.json(req.value("thumb", false));
@@ -963,6 +981,67 @@ nlohmann::json Engine::autoeq(const nlohmann::json& req) {
     control_->set(base + "autoeq.preamp", std::clamp(eq.preamp_db, -24.0, 6.0), "autoeq");
     control_->set(base + "eq.on", true, "autoeq");
     return {{"ok", true}, {"filters", n}, {"preamp", eq.preamp_db}};
+}
+
+// Replay Buffer app: "start" keeps the last seconds of a bus in memory, "save" writes them to a file, "stop" ends it.
+nlohmann::json Engine::replay(const nlohmann::json& req) {
+    const std::string action = req.value("action", std::string("status"));
+    if (action == "start") {
+        const int seconds = std::clamp(as_int(store_->get("replay.length_s"), 120), 5, 600);
+        const std::size_t frames = static_cast<std::size_t>(seconds) * static_cast<std::size_t>(engine_rate_);
+        int bus = 0;
+        for (int b = 0; b < mixer_.buses(); ++b)
+            if (const auto v = store_->get("replay.buses[" + std::to_string(b) + "]"); v && v->is_boolean() && v->get<bool>()) {
+                bus = b;
+                break;
+            }
+        if (!replay_data_ || replay_frames_ != frames) {
+            replay_on_.store(false);
+            std::this_thread::sleep_for(std::chrono::milliseconds(60));  // the mix thread leaves the old buffer
+            replay_data_ = std::make_unique<std::atomic<float>[]>(frames * 2);
+            for (std::size_t i = 0; i < frames * 2; ++i) replay_data_[i].store(0.0f, std::memory_order_relaxed);
+            replay_frames_ = frames;
+            replay_pos_.store(0);
+        }
+        replay_bus_.store(bus);
+        replay_on_.store(true);
+    } else if (action == "stop") {
+        replay_on_.store(false);
+    } else if (action == "save") {
+        if (!replay_data_ || replay_frames_ == 0 || replay_pos_.load(std::memory_order_acquire) == 0)
+            return {{"ok", false}, {"error", "the replay buffer is empty"}};
+        const std::string format = as_str(store_->get("replay.format"));
+        std::unique_ptr<AudioFileWriter> writer =
+            format == "mp3" ? make_mp3_writer(as_int(store_->get("recorder.mp3_kbps"), 192)) : make_audio_writer(format.empty() ? "flac" : format);
+        if (!writer) return {{"ok", false}, {"error", "the format " + format + " is not available on this system"}};
+        std::string folder = as_str(store_->get("recorder.folder"));
+        const std::filesystem::path dir = folder.empty() ? default_recordings_dir(opt_.install_dir) : path_from_utf8(folder);
+        std::error_code ec;
+        std::filesystem::create_directories(dir, ec);
+        const std::string name = "Replay_" + expand_file_pattern("{date}_{time}") + writer->extension();
+        const std::filesystem::path file = dir / path_from_utf8(name);
+        std::string err;
+        if (!writer->open(file, engine_rate_, 2, SampleFormat::pcm24, err)) return {{"ok", false}, {"error", err}};
+        const std::size_t end = replay_pos_.load(std::memory_order_acquire);
+        const std::size_t have = std::min(end, replay_frames_);
+        std::vector<float> chunk(8192 * 2);
+        for (std::size_t done = 0; done < have;) {
+            const std::size_t n = std::min<std::size_t>(8192, have - done);
+            for (std::size_t i = 0; i < n; ++i) {
+                const std::size_t at = ((end - have + done + i) % replay_frames_) * 2;
+                chunk[i * 2] = replay_data_[at].load(std::memory_order_relaxed);
+                chunk[i * 2 + 1] = replay_data_[at + 1].load(std::memory_order_relaxed);
+            }
+            writer->write(chunk.data(), n);
+            done += n;
+        }
+        writer->close();
+        return {{"ok", true}, {"file", path_to_utf8(file)}, {"seconds", round1(static_cast<double>(have) / engine_rate_)}};
+    } else if (action != "status") {
+        return {{"ok", false}, {"error", "unknown replay action: " + action}};
+    }
+    return {{"ok", true}, {"on", replay_on_.load()},
+            {"seconds", round1(replay_frames_ ? static_cast<double>(std::min(replay_pos_.load(), replay_frames_)) / engine_rate_ : 0.0)}};
 }
 
 // Spectrum of one bus for the Analyzer app: log-spaced bands in dBFS from the newest samples.

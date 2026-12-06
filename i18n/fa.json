@@ -209,6 +209,7 @@
   "ui.kind.microphone": "میکروفون",
   "ui.kind.onboard": "داخلی",
   "ui.kind.speakers": "بلندگوها",
+  "ui.latency.suggestion": "بافر پیشنهادی: {size} نمونه",
   "ui.macros.add": "افزودن دکمه",
   "ui.macros.button": "دکمه",
   "ui.macros.color": "رنگ",

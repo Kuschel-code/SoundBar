@@ -209,6 +209,7 @@
   "ui.kind.microphone": "Maikrofoni",
   "ui.kind.onboard": "Vilivyojengewa ndani",
   "ui.kind.speakers": "Spika",
+  "ui.latency.suggestion": "Bafa inayopendekezwa: sampuli {size}",
   "ui.macros.add": "Ongeza kitufe",
   "ui.macros.button": "Kitufe",
   "ui.macros.color": "Rangi",

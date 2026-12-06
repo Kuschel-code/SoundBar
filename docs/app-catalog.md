@@ -15,7 +15,7 @@
 | **Ducking**<br>`sb.ducking` | Audio modules | UI part | 1 | 7 | S |  | 4 |
 | **Voice Tools**<br>`sb.voice-tools` | Voice | UI part | 4 | 15 | S |  | 4 |
 | **Loudness (LUFS)**<br>`sb.loudness` | Analysis | UI part | 2 | 8 | S |  | 5 |
-| **Replay Buffer**<br>`sb.replay` | Recording & playback | Audio module, UI part | 1 | 3 | S |  | 5 |
+| **Replay Buffer**<br>`sb.replay` | Recording & playback | UI part | 1 | 3 | S |  | 5 |
 | **VBAN Video**<br>`sb.vban-video` | Network | Service, UI part | 1 | 6 | – |  | 5 |
 | **Macro Buttons**<br>`sb.macro-buttons` | Control | Service, UI part | 6 | 8 | PS | yes | 6 |
 | **MQTT / Home Assistant**<br>`sb.mqtt` | Network | Service, UI part | 1 | 8 | – |  | 6 |
@@ -25,7 +25,7 @@
 | **A/B Compare**<br>`sb.ab-compare` | Comfort | UI part | 1 | 0 | – |  | 7 |
 | **AI Noise Filter**<br>`sb.ai-denoise` | Voice | Audio module, UI part | 1 | 2 | S |  | 7 |
 | **App Routing**<br>`sb.app-routing` | Comfort | UI part | 1 | 0 | S |  | 7 |
-| **Auto Latency**<br>`sb.auto-latency` | Tools | Service, UI part | 1 | 3 | – |  | 7 |
+| **Auto Latency**<br>`sb.auto-latency` | Tools | UI part | 1 | 3 | – |  | 7 |
 | **Bass Shaker**<br>`sb.bass-shaker` | Audio modules | UI part | 1 | 4 | – |  | 7 |
 | **Headphones**<br>`sb.headphones` | Headphones & room | UI part | 2 | 5 | – |  | 7 |
 | **Voicemeeter Import**<br>`sb.vm-import` | Tools | UI part | 1 | 0 | P | yes | 7 |
@@ -156,12 +156,12 @@ Save complete mixer states, recall them with a crossfade and switch automaticall
 
 ### Replay Buffer (`sb.replay`)
 
-The last seconds of every bus are kept in memory and can be saved with a key press.
+The last seconds of a bus are kept in memory and can be saved to a file with one click.
 
 - **Category:** Recording & playback · **Phase:** 5
-- **Components:** Audio module, UI part
+- **Components:** UI part
 - **Features:** Replay buffer (`rec.replay`)
-- **Permissions:** Process audio inside the engine process; Read and write files in Documents/Recordings
+- **Permissions:** Read and write files in Documents/Recordings
 - **Parameter scopes:** `replay`
 - **Needs:** –
 
@@ -214,9 +214,9 @@ Assign running apps to a channel from a list without opening the Windows setting
 Test run that finds and suggests the smallest stable buffer per device.
 
 - **Category:** Tools · **Phase:** 7
-- **Components:** Service, UI part
+- **Components:** UI part
 - **Features:** Auto latency (`eng.auto_latency`)
-- **Permissions:** Read the mixer state; Change mixer settings; Run commands (load profiles, restart the engine)
+- **Permissions:** Read the mixer state; Change mixer settings
 - **Parameter scopes:** `engine.auto_latency`
 - **Needs:** –
 

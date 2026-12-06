@@ -1297,6 +1297,7 @@
   "ui.kind.microphone": "Microfone",
   "ui.kind.onboard": "Integrado",
   "ui.kind.speakers": "Alto-falantes",
+  "ui.latency.suggestion": "Buffer sugerido: {size} amostras",
   "ui.macros.add": "Adicionar botão",
   "ui.macros.button": "Botão",
   "ui.macros.color": "Cor",

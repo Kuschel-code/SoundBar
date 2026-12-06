@@ -209,6 +209,7 @@
   "ui.kind.microphone": "মাইক্রোফোন",
   "ui.kind.onboard": "বিল্ট-ইন",
   "ui.kind.speakers": "স্পিকার",
+  "ui.latency.suggestion": "প্রস্তাবিত বাফার: {size} স্যাম্পল",
   "ui.macros.add": "বোতাম যোগ করুন",
   "ui.macros.button": "বোতাম",
   "ui.macros.color": "রং",

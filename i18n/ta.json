@@ -209,6 +209,7 @@
   "ui.kind.microphone": "மைக்ரோஃபோன்",
   "ui.kind.onboard": "உள்ளமைந்த",
   "ui.kind.speakers": "ஸ்பீக்கர்கள்",
+  "ui.latency.suggestion": "பரிந்துரைக்கப்பட்ட பஃபர்: {size} மாதிரிகள்",
   "ui.macros.add": "பொத்தானைச் சேர்",
   "ui.macros.button": "பொத்தான்",
   "ui.macros.color": "நிறம்",
