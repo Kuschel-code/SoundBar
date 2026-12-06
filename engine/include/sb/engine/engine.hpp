@@ -5,8 +5,10 @@
 
 #include <array>
 #include <atomic>
+#include <chrono>
 #include <condition_variable>
 #include <filesystem>
+#include <map>
 #include <memory>
 #include <mutex>
 #include <string>
@@ -25,6 +27,7 @@
 #include "sb/engine/ports.hpp"
 #include "sb/engine/serial_bridge.hpp"
 #include "sb/engine/vban_io.hpp"
+#include "sb/engine/vban_video.hpp"
 #include "sb/mixer.hpp"
 #include "sb/model.hpp"
 #include "sb/param_store.hpp"
@@ -94,6 +97,7 @@ public:
     nlohmann::json profiles(const nlohmann::json& req);
     nlohmann::json macro(const nlohmann::json& req);
     nlohmann::json device_test(const nlohmann::json& req);
+    nlohmann::json vban_video(const nlohmann::json& req);
     std::uint64_t cycles() const { return cycles_.load(); }
 
 private:
@@ -146,6 +150,14 @@ private:
     void open_midi();
     void on_midi(const MidiMessage& m, bool from_vban = false);
     SerialBridge serial_;
+    VideoSender video_;
+    struct ReceivedFrame {
+        std::string data, from;
+        std::uint64_t count = 0;
+        std::chrono::steady_clock::time_point at{};
+    };
+    std::map<std::string, ReceivedFrame> video_in_;
+    std::mutex video_mutex_;
     MidiParser vban_midi_parser_;
     // VBAN MIDI/serial settings, copied when VBAN opens (read on MIDI and network threads)
     struct VbanSerialSettings {

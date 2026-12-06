@@ -221,3 +221,7 @@ h3 { margin: 12px 0 4px; }
 .sb-more { margin-top: 8px; border-top: 1px solid var(--line); padding-top: 6px; }
 .sb-more summary { cursor: pointer; color: var(--text2); font-size: 12px; }
 .sb-more .sb-set-row { grid-template-columns: 1fr; gap: 2px; padding: 4px 0; }
+
+.sb-video { display: flex; flex-wrap: wrap; gap: 8px; }
+.sb-video figure { margin: 0; max-width: 100%; }
+.sb-video img { display: block; max-width: min(480px, 100%); border: 1px solid var(--line); border-radius: 2px; }

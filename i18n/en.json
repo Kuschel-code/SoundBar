@@ -1371,6 +1371,8 @@
   "ui.settings.vban_out": "Outgoing streams",
   "ui.settings.vban_text": "Remote commands (VBAN text)",
   "ui.settings.vban_text_hint": "Only addresses in the list may send commands.",
+  "ui.settings.vban_video": "VBAN video",
+  "ui.settings.video_none": "No incoming video stream.",
   "ui.settings.web_remote": "Web remote",
   "ui.soundboard.cue": "Cue",
   "ui.soundboard.empty": "Empty",

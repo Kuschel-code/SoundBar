@@ -104,7 +104,7 @@ bool VbanIo::start(int engine_rate, int max_block, std::vector<VbanOutConfig> ou
     }
     std::set<int> ports;
     for (const auto& in : ins_) ports.insert(in->cfg.port);
-    if (text_.on || on_serial_) ports.insert(ins_.empty() ? 6980 : ins_.front()->cfg.port);
+    if (text_.on || on_serial_ || on_frame_) ports.insert(ins_.empty() ? 6980 : ins_.front()->cfg.port);
     for (int port : ports) {
         sock_t s = ::socket(AF_INET, SOCK_DGRAM, IPPROTO_UDP);
         if (s == kBad) continue;
@@ -140,6 +140,24 @@ void VbanIo::stop() {
     std::lock_guard<std::mutex> lk(serial_mutex_);
     if (serial_sock_ != -1) SB_CLOSESOCK(static_cast<sock_t>(serial_sock_));
     serial_sock_ = -1;
+}
+
+bool VbanIo::send_frame(const std::string& stream, const std::string& host, std::string_view data, int port) {
+    if (!running_.load() || host.empty()) return false;
+    unsigned long addr = 0;
+    if (!resolve_ipv4(host, addr)) return false;
+    std::lock_guard<std::mutex> lk(serial_mutex_);
+    if (serial_sock_ == -1) serial_sock_ = static_cast<std::intptr_t>(::socket(AF_INET, SOCK_DGRAM, IPPROTO_UDP));
+    if (serial_sock_ == -1) return false;
+    sockaddr_in a{};
+    a.sin_family = AF_INET;
+    a.sin_port = htons(static_cast<unsigned short>(port));
+    a.sin_addr.s_addr = static_cast<decltype(a.sin_addr.s_addr)>(addr);
+    for (const auto& pkt : vban::frame_packets(stream, frame_out_++, data)) {
+        ::sendto(static_cast<sock_t>(serial_sock_), pkt.data(), static_cast<int>(pkt.size()), 0, reinterpret_cast<sockaddr*>(&a), sizeof a);
+        packets_out_.fetch_add(1, std::memory_order_relaxed);
+    }
+    return true;
 }
 
 bool VbanIo::send_serial(const std::string& stream, const std::string& host, std::string_view bytes, int baud, bool midi, int port) {
@@ -207,6 +225,17 @@ void VbanIo::recv_loop(std::intptr_t sock, int port) {
         char ip[INET_ADDRSTRLEN] = {};
         inet_ntop(AF_INET, &from.sin_addr, ip, sizeof ip);
         audio.clear();
+        if (n >= 5 && (static_cast<unsigned char>(buf[4]) & 0xE0) == static_cast<int>(vban::Protocol::frame)) {
+            std::string stream, frame;
+            bool done = false;
+            {
+                std::lock_guard<std::mutex> lk(frames_mutex_);
+                done = frames_in_.feed(buf, static_cast<std::size_t>(n), stream, frame);
+            }
+            if (done && on_frame_) on_frame_(stream, std::move(frame), ip);
+            packets_in_.fetch_add(1, std::memory_order_relaxed);
+            continue;
+        }
         const auto h = vban::parse(buf, static_cast<std::size_t>(n), &audio, &text, &serial);
         if (!h) continue;
         packets_in_.fetch_add(1, std::memory_order_relaxed);
