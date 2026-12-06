@@ -1,6 +1,6 @@
 // Device Checker (architecture.md, app catalog "Device Checker"): opens one device on its own, next to the
 // mix, and plays a test tone (output) or measures the level per channel (input).
-//   {"op":"device_test","action":"start","dir":"out","id":"…","tone_hz":1000,"level_db":-20,"channel":-1}
+//   {"op":"device_test","action":"start","dir":"out","device":"…","tone_hz":1000,"level_db":-20,"channel":-1}
 //   {"op":"device_test","action":"status"}  → running, device, sample_rate, channels, peaks (dBFS, input)
 //   {"op":"device_test","action":"stop"}
 #include <array>
@@ -24,7 +24,10 @@ nlohmann::json Engine::device_test(const nlohmann::json& req) {
         auto t = std::make_unique<DeviceTest>();
         t->dir = req.value("dir", std::string("out")) == "in" ? Direction::input : Direction::output;
         DeviceConfig cfg;
-        cfg.id = req.value("id", std::string());
+        // "id" is the request id in the control protocol, so the device has its own field; a string "id" is
+        // still accepted for direct callers.
+        if (req.contains("device")) cfg.id = req.value("device", std::string());
+        else if (req.contains("id") && req["id"].is_string()) cfg.id = req["id"].get<std::string>();
         std::string err;
         t->dev = api_->open(t->dir, cfg, err);
         if (!t->dev) return {{"ok", false}, {"error", err.empty() ? "cannot open the device" : err}};

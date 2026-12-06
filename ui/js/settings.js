@@ -244,7 +244,7 @@ function deviceChecker(scope, ctx) {
   const run = h('button', { type: 'button', class: 'sb-btn', 'aria-pressed': 'false', onclick: async () => {
     if (timer) { stop(); return; }
     const [dir, ...rest] = sel.value.split('|');
-    const r = await conn.request('device_test', { action: 'start', dir, id: rest.join('|'), tone_hz: Number(tone.value) || 1000, level_db: -20 });
+    const r = await conn.request('device_test', { action: 'start', dir, device: rest.join('|'), tone_hz: Number(tone.value) || 1000, level_db: -20 });
     if (!r.ok) { status.textContent = r.error || ''; return; }
     run.textContent = t('ui.checker.stop');
     run.setAttribute('aria-pressed', 'true');
