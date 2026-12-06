@@ -247,6 +247,7 @@ void Engine::stop() {
     saver_cv_.notify_all();
     scene_cancel_.store(true);
     if (scene_fade_.joinable()) scene_fade_.join();
+    if (updater_) updater_->stop();  // its thread reads parameters under lock_
     if (saver_.joinable()) saver_.join();
     hotkeys_.stop();
     stop_device_test();
