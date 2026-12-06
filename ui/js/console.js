@@ -369,8 +369,17 @@ function recorderBar(scope, ctx) {
     try { localStorage.setItem('sb-details', e.target.checked ? '1' : '0'); } catch { /* storage unavailable */ }
     window.dispatchEvent(new Event('sb-rerender'));
   });
+  // Replay Buffer app: keeps the last seconds of a bus; the button writes them to a file.
+  let replayBtn = null;
+  if (hasApp(ctx, 'sb.replay')) {
+    conn.request('replay', { action: 'start' });
+    replayBtn = h('button', { type: 'button', class: 'sb-btn', onclick: async () => {
+      const r = await conn.request('replay', { action: 'save' });
+      state.textContent = r.ok ? r.file : (r.error || '');
+    } }, `${t('app.sb.replay')}: ${t('ui.action.save')}`);
+  }
   return h('div', { class: 'sb-toolbar', role: 'toolbar', 'aria-label': t('ui.recorder.title') },
-    h('span', { class: 'sb-label' }, t('ui.recorder.title')), rec, stop, time, src, state, details);
+    h('span', { class: 'sb-label' }, t('ui.recorder.title')), rec, stop, time, src, replayBtn, state, details);
 }
 
 // Simple view: only what is in use – channels with a device, the first buses, no processing bars.

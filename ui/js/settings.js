@@ -407,7 +407,7 @@ export function renderSettings(scope, ctx) {
         })())),
       busesGroup(sc, ctx, buses), busToolsGroup(sc, ctx, buses)],
     effects: (sc) => [effects(sc, ctx)],
-    recorder: (sc) => [recorderGroup(sc, ctx, strips, buses)],
+    recorder: (sc) => [recorderGroup(sc, ctx, strips, buses), hasApp(ctx, 'sb.replay') ? group(t('app.sb.replay'), paramRows(sc, ctx, ['replay'], { arrays: true })) : null],
     network: (sc) => [network(sc, ctx), webRemote(sc, ctx), mqttGroup(sc, ctx)],
     control: (sc) => [midiGroup(sc, ctx, strips, buses), group(t('ui.settings.keys'), paramRows(sc, ctx, ['volkeys', 'macro.columns']))],
     updates: (sc) => [updatesGroup(sc, ctx)],
