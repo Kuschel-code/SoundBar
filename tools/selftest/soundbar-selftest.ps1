@@ -78,14 +78,14 @@ else {
     foreach ($d in $dev.devices) { Note ("  [{0} {1}] {2}" -f $d.api, $d.dir, $d.name) }
 
     Write-Host "`nTest tone: 2 seconds, 1 kHz at -20 dB on the default output."
-    $r = Req @{ op = 'device_test'; action = 'start'; dir = 'out'; id = ''; tone_hz = 1000; level_db = -20 }
+    $r = Req @{ op = 'device_test'; action = 'start'; dir = 'out'; device = ''; tone_hz = 1000; level_db = -20 }
     Note "Tone start: ok=$($r.ok) $($r.device) $($r.error)"
     Start-Sleep 2
     $null = Req @{ op = 'device_test'; action = 'stop' }
     $null = Ask 'Did you hear the test tone?'
 
     Write-Host "`nMicrophone: please speak for 3 seconds."
-    $r = Req @{ op = 'device_test'; action = 'start'; dir = 'in'; id = '' }
+    $r = Req @{ op = 'device_test'; action = 'start'; dir = 'in'; device = '' }
     Note "Microphone start: ok=$($r.ok) $($r.device) $($r.error)"
     $peak = -144
     for ($i = 0; $i -lt 15; $i++) {

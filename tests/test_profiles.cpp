@@ -154,6 +154,9 @@ TEST_CASE("Engine: device checker with null devices") {
     r = engine.handle({{"op", "device_test"}, {"action", "start"}, {"dir", "out"}, {"id", ""}, {"tone_hz", 440}}, c);
     CHECK(r["ok"] == true);
     CHECK(r["dir"] == "out");
+    // Over the control protocol "id" is the request id (a number); the device travels in "device".
+    r = engine.handle({{"op", "device_test"}, {"action", "start"}, {"dir", "in"}, {"id", 7}, {"device", "null:in:0"}}, c);
+    CHECK_MESSAGE(r["ok"] == true, r.dump());
     r = engine.handle({{"op", "device_test"}, {"action", "stop"}}, c);
     CHECK(r["running"] == false);
     engine.stop();
