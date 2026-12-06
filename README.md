@@ -2,9 +2,9 @@
 
 Virtual audio mixer for Windows 10/11 with its own virtual drivers – the feature set of Voicemeeter Potato + VB-Cable A–D + Hi-Fi Cable, but every count, every range and every feature can be set freely and switched off. Extra features come as **apps** from GitHub and are installed, updated and configured with one button in the **App Manager**. The interface is in English; the **language pack** app adds 30 more languages. A complete rewrite with no code from the old version.
 
-## Status: 1.0.0-alpha.15
+## Status: 1.0.0-alpha.16
 
-Download: **SoundBar-Setup-1.0.0-alpha.15.exe** under [Releases](https://github.com/Kuschel-code/SoundBar/releases) (Windows 10 2004+ / 11, x64).
+Download: **SoundBar-Setup-1.0.0-alpha.16.exe** under [Releases](https://github.com/Kuschel-code/SoundBar/releases) (Windows 10 2004+ / 11, x64).
 The first start shows a welcome screen: language (the Language Pack is downloaded), and a look at your PC (which connector has which device). No driver is needed: SoundBar captures the sound of programs directly, and for a virtual microphone (Discord, OBS …) it uses the free **VB-CABLE** (vb-audio.com) automatically. The own driver `sbaudio.sys` is optional and runs only in Windows test mode.
 
 | Phase | Content | State |

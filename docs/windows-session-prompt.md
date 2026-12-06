@@ -68,3 +68,9 @@ Important rules: never touch or print the private release key; no downloads with
 
 19. **One console design:** every track is a row from left to right: picture on the left (cover and title of what plays when the track is fed from a program such as Spotify, otherwise a letter badge), name, horizontal level bar with the fader on it, M/S. Clicking a row shows its settings on the right. The design choice is gone from the welcome screen and the settings.
 20. **Search in the device picker:** the device list of a track has a search box; typing "spot" finds Spotify among the programs.
+
+## Checklist for 1.0.0-alpha.16
+
+21. **What plays sits next to the track:** the bottom-left widget is gone. A track that is fed from a program (device "Spotify (App)" …) shows that program's cover, title, artist and a progress line on its left while it plays; otherwise the program or device name.
+22. **Equalizer:** large curve with a numbered handle per band (drag = frequency/gain, wheel = Q, double-click = band on/off), a strip with the six bands, and big sliders for frequency, gain and Q of the selected band.
+23. **Search list:** the device search list shows every entry in full (no dots, nothing on top of each other), programs grouped below the devices.
