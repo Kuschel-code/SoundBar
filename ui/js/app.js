@@ -10,6 +10,8 @@ import { renderSettings } from './settings.js';
 import { renderApps } from './apps.js';
 import { renderMacros } from './macros.js';
 import { renderEq } from './eq.js';
+import { renderAnalyzer } from './analyzer.js';
+import { hasApp } from './features.js';
 import { applyTheme } from './theme.js';
 import { enableDrag, windowButtons, host } from './winchrome.js';
 import { showWelcome } from './welcome.js';
@@ -29,14 +31,15 @@ const hub = new MeterHub();
 const ctx = { conn, store, hub, counts: { strips: 0, buses: 0 }, devices: [], status: {}, stripChannels: () => 2 };
 
 const root = document.getElementById('app');
-const pages = ['console', 'eq', 'macros', 'apps', 'settings'];
+const pages = ['console', 'eq', 'analyzer', 'macros', 'apps', 'settings'];
+const visiblePages = () => pages.filter((p) => p !== 'analyzer' || hasApp(ctx, 'sb.analyzer'));
 let page = pages.includes(location.hash.slice(1)) ? location.hash.slice(1) : 'console';
 let scope = new Scope();
 let rendered = false;
 
 function header() {
   const nav = h('nav', { class: 'sb-navs', 'aria-label': 'SoundBar' },
-    pages.map((p) => h('a', { class: 'sb-nav', href: '#' + p, 'aria-current': p === page ? 'page' : null }, t('ui.nav.' + p))));
+    visiblePages().map((p) => h('a', { class: 'sb-nav', href: '#' + p, 'aria-current': p === page ? 'page' : null }, p === 'analyzer' ? t('app.sb.analyzer') : t('ui.nav.' + p))));
   const state = h('span', { class: 'sb-conn sb-mono', role: 'status' });
   const badge = updateLatest ? h('a', { class: 'sb-update-badge', href: '#settings', title: t('ui.update.available', { version: updateLatest }), onclick: () => { try { sessionStorage.setItem('sb-settings-tab', 'updates'); } catch { /* storage unavailable */ } } }, '↑ ' + updateLatest) : null;
   scope.add(conn.onState((s) => {
@@ -66,6 +69,7 @@ function render() {
   else if (page === 'apps') body = renderApps(scope, ctx);
   else if (page === 'macros') body = renderMacros(scope, ctx);
   else if (page === 'eq') body = renderEq(scope, ctx);
+  else if (page === 'analyzer' && hasApp(ctx, 'sb.analyzer')) body = renderAnalyzer(scope, ctx);
   else body = renderConsole(scope, ctx);
   root.append(header(), h('main', { class: 'sb-main', id: 'main' }, body), footer());
   rendered = true;

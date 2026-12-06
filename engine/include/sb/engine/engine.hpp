@@ -31,6 +31,7 @@
 #include "sb/engine/vban_io.hpp"
 #include "sb/engine/vban_video.hpp"
 #include "sb/engine/virtual_asio_link.hpp"
+#include "sb/fft.hpp"
 #include "sb/mixer.hpp"
 #include "sb/model.hpp"
 #include "sb/param_store.hpp"
@@ -103,6 +104,7 @@ public:
     nlohmann::json device_test(const nlohmann::json& req);
     nlohmann::json vban_video(const nlohmann::json& req);
     nlohmann::json autoeq(const nlohmann::json& req);
+    nlohmann::json spectrum(const nlohmann::json& req);
     std::uint64_t cycles() const { return cycles_.load(); }
 
 private:
@@ -139,6 +141,8 @@ private:
     void open_vban();
     std::atomic<int> driver_endpoints_{0};
     NowPlaying now_playing_;
+    std::vector<std::unique_ptr<SampleRing>> analyzer_;  // newest samples of the first 16 buses (Analyzer app); on the heap: 128 KB each
+    std::atomic<long long> analyzer_asked_ms_{0};       // fed only while the interface asks for it
     std::thread scene_fade_;
     std::atomic<bool> scene_cancel_{false};
     std::unique_ptr<Updater> updater_;

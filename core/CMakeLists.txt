@@ -28,7 +28,8 @@ add_library(sb_core STATIC
   src/mqtt.cpp
   src/audio_file.cpp
   src/dsp_tone.cpp
-  src/dsp_tools.cpp)
+  src/dsp_tools.cpp
+  src/fft.cpp)
 
 if(WIN32)
   target_sources(sb_core PRIVATE src/platform_win.cpp)
