@@ -1,4 +1,4 @@
-# SoundBar self-test – run on the Windows PC (Start menu → "SoundBar Self-test").
+﻿# SoundBar self-test - run on the Windows PC (Start menu -> "SoundBar Self-test").
 # Checks the installation, the engine, the devices, the virtual driver and ASIO, plays a short test tone
 # and listens to the default microphone. Writes SoundBar-Selftest-<date>.txt to the desktop; send that
 # file to the developers. Nothing is changed on the system; the engine is started if it is not running.
@@ -8,7 +8,7 @@ function Note([string]$t) { $report.Add($t); Write-Host $t }
 function Ask([string]$q) {
   $a = Read-Host "$q [y/n]"
   $ok = $a -match '^(y|j|yes|ja)$'
-  Note ("  {0} → {1}" -f $q, $(if ($ok) { 'yes' } else { 'no' }))
+  Note ("  {0} -> {1}" -f $q, $(if ($ok) { 'yes' } else { 'no' }))
   return $ok
 }
 
@@ -17,35 +17,35 @@ Note ("Windows: {0} build {1}" -f (Get-CimInstance Win32_OperatingSystem).Captio
 Note ("Secure Boot: {0}  Test mode: {1}" -f $(try { Confirm-SecureBootUEFI } catch { 'unknown' }),
   $((bcdedit /enum '{current}' 2>$null | Select-String -Quiet 'testsigning\s+Yes')))
 
-# ─── Installation ────────────────────────────────────────────────────────────
+# --- Installation ------------------------------------------------------------
 $app = Split-Path -Parent $PSScriptRoot
 if (-not (Test-Path "$app\bin\soundbar-engine.exe")) { $app = Join-Path $env:ProgramFiles 'SoundBar' }
 $engineExe = "$app\bin\soundbar-engine.exe"
 Note "Installed in: $app (engine present: $(Test-Path $engineExe))"
 if (Test-Path "$app\driver\signed.txt") { Note "Driver package: $(Get-Content "$app\driver\signed.txt")" }
 
-# ─── Driver ──────────────────────────────────────────────────────────────────
+# --- Driver ------------------------------------------------------------------
 if (Test-Path "$app\bin\soundbar-helper.exe") {
   $out = & "$app\bin\soundbar-helper.exe" driver-status 2>&1
   Note "Driver status (exit $LASTEXITCODE): $out"
 }
 $eps = Get-CimInstance Win32_PnPEntity -Filter "Name LIKE 'SoundBar%'" -ErrorAction SilentlyContinue
 Note "SoundBar devices in Windows: $(@($eps).Count)"
-foreach ($e in $eps) { Note ("  {0} – status {1}, problem {2}" -f $e.Name, $e.Status, $e.ConfigManagerErrorCode) }
+foreach ($e in $eps) { Note ("  {0} - status {1}, problem {2}" -f $e.Name, $e.Status, $e.ConfigManagerErrorCode) }
 
-# ─── ASIO ────────────────────────────────────────────────────────────────────
+# --- ASIO --------------------------------------------------------------------
 $asio = Get-ChildItem 'HKLM:\SOFTWARE\ASIO' -ErrorAction SilentlyContinue
 Note "ASIO drivers: $(@($asio).Count)"
 foreach ($k in $asio) { Note "  $($k.PSChildName)" }
 
-# ─── Engine ──────────────────────────────────────────────────────────────────
+# --- Engine ------------------------------------------------------------------
 $state = Join-Path $env:LOCALAPPDATA 'SoundBar\state'
 $info = Join-Path $state 'control.json'
 if (-not (Get-Process soundbar-engine -ErrorAction SilentlyContinue)) {
-  Note "Engine not running – starting it."
+  Note "Engine not running - starting it."
   if (Test-Path $engineExe) { Start-Process $engineExe -WindowStyle Hidden; Start-Sleep 4 }
 }
-if (-not (Test-Path $info)) { Note "ERROR: $info missing – the engine did not start."; }
+if (-not (Test-Path $info)) { Note "ERROR: $info missing - the engine did not start."; }
 else {
   $ctl = Get-Content $info -Raw | ConvertFrom-Json
   try {
@@ -97,7 +97,7 @@ else {
     Note "Microphone peak: $peak dBFS"
 
     $m = Req @{ op = 'meters' }
-    Note ("Meters now – buses: {0}" -f (($m.buses | ForEach-Object { ($_ -join '/') }) -join ' | '))
+    Note ("Meters now - buses: {0}" -f (($m.buses | ForEach-Object { ($_ -join '/') }) -join ' | '))
     $null = Ask 'Do you hear your normal Windows sound through SoundBar (A1)?'
     $tcp.Close()
   } catch { Note "ERROR talking to the engine: $($_.Exception.Message)" }
