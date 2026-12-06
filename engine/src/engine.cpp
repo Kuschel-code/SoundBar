@@ -177,7 +177,8 @@ bool Engine::start(std::string& error) {
         return false;
     }
     capture_set_mute_source(as_bool(store_->get("engine.mute_app_source"), true));
-    now_playing_.start();
+    if (analyzer_.empty())
+        for (int i = 0; i < 16; ++i) analyzer_.push_back(std::make_unique<SampleRing>());
     if (!open_devices(error)) return false;
     if (!opt_.apps_root.empty()) {
         AppManagerOptions ao;
@@ -730,7 +731,7 @@ void Engine::mix_cycle(float* master_out, int frames, int channels) {
             const long long asked = analyzer_asked_ms_.load(std::memory_order_relaxed);
             const long long now = std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now().time_since_epoch()).count();
             if (asked != 0 && now - asked < 2500)
-                for (std::size_t b = 0; b < bus_buf_.size() && b < analyzer_.size(); ++b) analyzer_[b].push(bus_buf_[b].data(), n, layout.bus_channels[b]);
+                for (std::size_t b = 0; b < bus_buf_.size() && b < analyzer_.size(); ++b) analyzer_[b]->push(bus_buf_[b].data(), n, layout.bus_channels[b]);
         }
         const auto rb = static_cast<std::size_t>(rec_bus_.load(std::memory_order_relaxed));
         if (rb < bus_buf_.size()) recorder_.push(bus_buf_[rb].data(), n, layout.bus_channels[rb]);
@@ -794,7 +795,10 @@ bool Engine::extra_op(const nlohmann::json& req, nlohmann::json& reply, ControlC
     else if (op == "devices") r = devices();
     else if (op == "autoeq") r = autoeq(req);
     else if (op == "spectrum") r = spectrum(req);
-    else if (op == "now_playing") r = now_playing_.json(req.value("thumb", false));
+    else if (op == "now_playing") {
+        now_playing_.start();  // the thread only runs once an interface asks what is playing
+        r = now_playing_.json(req.value("thumb", false));
+    }
     else if (op == "update") {
         if (!updater_) {
             r = {{"ok", false}, {"error", "updates are not enabled"}, {"current", opt_.version}};
@@ -971,7 +975,7 @@ nlohmann::json Engine::spectrum(const nlohmann::json& req) {
     const int want = req.value("size", 4096);
     for (std::size_t s : {512u, 1024u, 2048u, 4096u, 8192u, 16384u, 32768u}) if (static_cast<int>(s) == want) n = s;
     std::vector<float> x(n);
-    analyzer_[static_cast<std::size_t>(bus)].newest(x.data(), n);
+    analyzer_[static_cast<std::size_t>(bus)]->newest(x.data(), n);
     const auto db = spectrum_bands_db(x.data(), n, engine_rate_, std::clamp(req.value("bands", 96), 8, 512));
     nlohmann::json bands = nlohmann::json::array();
     for (float v : db) bands.push_back(std::round(v * 10.0f) / 10.0f);

@@ -141,7 +141,7 @@ private:
     void open_vban();
     std::atomic<int> driver_endpoints_{0};
     NowPlaying now_playing_;
-    std::array<SampleRing, 16> analyzer_;               // newest samples of the first 16 buses (Analyzer app)
+    std::vector<std::unique_ptr<SampleRing>> analyzer_;  // newest samples of the first 16 buses (Analyzer app); on the heap: 128 KB each
     std::atomic<long long> analyzer_asked_ms_{0};       // fed only while the interface asks for it
     std::thread scene_fade_;
     std::atomic<bool> scene_cancel_{false};
