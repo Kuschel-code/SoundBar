@@ -222,6 +222,13 @@ jobs:
           $v = (Get-Content version.json | ConvertFrom-Json).driver
           ./driver/make_cab.ps1 -PackageDir "$env:RUNNER_TEMP\sbaudio" -PdbDir "$env:RUNNER_TEMP" -Out "$env:RUNNER_TEMP\cab\sbaudio-$v.cab"
 
+      - name: Self-test script parses (Windows PowerShell 5.1)
+        shell: powershell
+        run: |
+          $errors = $null
+          [System.Management.Automation.Language.Parser]::ParseFile("$PWD\tools\selftest\soundbar-selftest.ps1", [ref]$null, [ref]$errors) | Out-Null
+          if ($errors) { $errors | Format-List; exit 1 }
+
       - name: Helper builds
         shell: pwsh
         run: |

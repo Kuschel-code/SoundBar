@@ -34,6 +34,7 @@ target_compile_definitions(soundbar-engine PRIVATE SB_MODEL_DIR="${SB_MODEL_DIR}
 sb_warnings(soundbar-engine)
 install(TARGETS soundbar-engine RUNTIME DESTINATION bin)
 install(DIRECTORY "${PROJECT_SOURCE_DIR}/ui/" DESTINATION ui OPTIONAL)
+install(FILES "${PROJECT_SOURCE_DIR}/tools/selftest/soundbar-selftest.ps1" DESTINATION bin)
 
 if(SB_WITH_ASIO)
   target_compile_definitions(sb_engine PUBLIC SB_WITH_ASIO=1)

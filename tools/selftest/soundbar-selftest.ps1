@@ -1,0 +1,112 @@
+﻿# SoundBar self-test - run on the Windows PC (Start menu -> "SoundBar Self-test").
+# Checks the installation, the engine, the devices, the virtual driver and ASIO, plays a short test tone
+# and listens to the default microphone. Writes SoundBar-Selftest-<date>.txt to the desktop; send that
+# file to the developers. Nothing is changed on the system; the engine is started if it is not running.
+$ErrorActionPreference = 'Continue'
+$report = New-Object System.Collections.Generic.List[string]
+function Note([string]$t) { $report.Add($t); Write-Host $t }
+function Ask([string]$q) {
+  $a = Read-Host "$q [y/n]"
+  $ok = $a -match '^(y|j|yes|ja)$'
+  Note ("  {0} -> {1}" -f $q, $(if ($ok) { 'yes' } else { 'no' }))
+  return $ok
+}
+
+Note "SoundBar self-test $(Get-Date -Format s)"
+Note ("Windows: {0} build {1}" -f (Get-CimInstance Win32_OperatingSystem).Caption, [Environment]::OSVersion.Version.Build)
+Note ("Secure Boot: {0}  Test mode: {1}" -f $(try { Confirm-SecureBootUEFI } catch { 'unknown' }),
+  $((bcdedit /enum '{current}' 2>$null | Select-String -Quiet 'testsigning\s+Yes')))
+
+# --- Installation ------------------------------------------------------------
+$app = Split-Path -Parent $PSScriptRoot
+if (-not (Test-Path "$app\bin\soundbar-engine.exe")) { $app = Join-Path $env:ProgramFiles 'SoundBar' }
+$engineExe = "$app\bin\soundbar-engine.exe"
+Note "Installed in: $app (engine present: $(Test-Path $engineExe))"
+if (Test-Path "$app\driver\signed.txt") { Note "Driver package: $(Get-Content "$app\driver\signed.txt")" }
+
+# --- Driver ------------------------------------------------------------------
+if (Test-Path "$app\bin\soundbar-helper.exe") {
+  $out = & "$app\bin\soundbar-helper.exe" driver-status 2>&1
+  Note "Driver status (exit $LASTEXITCODE): $out"
+}
+$eps = Get-CimInstance Win32_PnPEntity -Filter "Name LIKE 'SoundBar%'" -ErrorAction SilentlyContinue
+Note "SoundBar devices in Windows: $(@($eps).Count)"
+foreach ($e in $eps) { Note ("  {0} - status {1}, problem {2}" -f $e.Name, $e.Status, $e.ConfigManagerErrorCode) }
+
+# --- ASIO --------------------------------------------------------------------
+$asio = Get-ChildItem 'HKLM:\SOFTWARE\ASIO' -ErrorAction SilentlyContinue
+Note "ASIO drivers: $(@($asio).Count)"
+foreach ($k in $asio) { Note "  $($k.PSChildName)" }
+
+# --- Engine ------------------------------------------------------------------
+$state = Join-Path $env:LOCALAPPDATA 'SoundBar\state'
+$info = Join-Path $state 'control.json'
+if (-not (Get-Process soundbar-engine -ErrorAction SilentlyContinue)) {
+  Note "Engine not running - starting it."
+  if (Test-Path $engineExe) { Start-Process $engineExe -WindowStyle Hidden; Start-Sleep 4 }
+}
+if (-not (Test-Path $info)) { Note "ERROR: $info missing - the engine did not start."; }
+else {
+  $ctl = Get-Content $info -Raw | ConvertFrom-Json
+  try {
+    $tcp = New-Object System.Net.Sockets.TcpClient('127.0.0.1', [int]$ctl.port)
+    $stream = $tcp.GetStream()
+    $reader = New-Object System.IO.StreamReader($stream, [Text.Encoding]::UTF8)
+    $writer = New-Object System.IO.StreamWriter($stream, (New-Object Text.UTF8Encoding($false)))
+    $writer.NewLine = "`n"; $writer.AutoFlush = $true
+    $writer.WriteLine("SBCP/1 $($ctl.token)")
+    $null = $reader.ReadLine()
+    $script:id = 0
+    function Req($obj) {
+      $script:id++
+      $obj['id'] = $script:id
+      $writer.WriteLine(($obj | ConvertTo-Json -Compress -Depth 6))
+      while ($true) {
+        $line = $reader.ReadLine()
+        if ($null -eq $line) { return $null }
+        $j = $line | ConvertFrom-Json
+        if (-not $j.ev) { return $j }
+      }
+    }
+    $st = Req @{ op = 'status' }
+    Note ("Engine: api {0}, {1} Hz, master {2} ({3} samples), strips {4}, buses {5}" -f $st.api, $st.sample_rate, $st.master.device, $st.master.buffer, $st.strips, $st.buses)
+    Note ("Virtual driver endpoints seen by the engine: {0}; ASIO in this build: {1}" -f $st.driver.endpoints, $st.asio.available)
+    foreach ($i in $st.inputs) { Note ("  input strip {0}: {1} {2} Hz, underruns {3}, drift {4} ppm" -f $i.strip, $i.device, $i.sample_rate, $i.underruns, $i.drift_ppm) }
+    foreach ($o in $st.outputs) { Note ("  output bus {0}: {1} {2} Hz, underruns {3}" -f $o.bus, $o.device, $o.sample_rate, $o.underruns) }
+    $dev = Req @{ op = 'devices' }
+    Note "Devices: $(@($dev.devices).Count)"
+    foreach ($d in $dev.devices) { Note ("  [{0} {1}] {2}" -f $d.api, $d.dir, $d.name) }
+
+    Write-Host "`nTest tone: 2 seconds, 1 kHz at -20 dB on the default output."
+    $r = Req @{ op = 'device_test'; action = 'start'; dir = 'out'; id = ''; tone_hz = 1000; level_db = -20 }
+    Note "Tone start: ok=$($r.ok) $($r.device) $($r.error)"
+    Start-Sleep 2
+    $null = Req @{ op = 'device_test'; action = 'stop' }
+    $null = Ask 'Did you hear the test tone?'
+
+    Write-Host "`nMicrophone: please speak for 3 seconds."
+    $r = Req @{ op = 'device_test'; action = 'start'; dir = 'in'; id = '' }
+    Note "Microphone start: ok=$($r.ok) $($r.device) $($r.error)"
+    $peak = -144
+    for ($i = 0; $i -lt 15; $i++) {
+      Start-Sleep -Milliseconds 200
+      $s = Req @{ op = 'device_test'; action = 'status' }
+      foreach ($p in $s.peaks) { if ($p -gt $peak) { $peak = $p } }
+    }
+    $null = Req @{ op = 'device_test'; action = 'stop' }
+    Note "Microphone peak: $peak dBFS"
+
+    $m = Req @{ op = 'meters' }
+    Note ("Meters now - buses: {0}" -f (($m.buses | ForEach-Object { ($_ -join '/') }) -join ' | '))
+    $null = Ask 'Do you hear your normal Windows sound through SoundBar (A1)?'
+    $tcp.Close()
+  } catch { Note "ERROR talking to the engine: $($_.Exception.Message)" }
+}
+$log = Join-Path $state 'engine.log'
+if (Test-Path $log) { Note "`n--- last engine log lines ---"; Get-Content $log -Tail 40 | ForEach-Object { Note $_ } }
+
+$file = Join-Path ([Environment]::GetFolderPath('Desktop')) ("SoundBar-Selftest-{0}.txt" -f (Get-Date -Format 'yyyy-MM-dd_HH-mm'))
+$report | Set-Content -Encoding UTF8 $file
+Write-Host "`nReport saved: $file"
+Write-Host 'Please send this file to the SoundBar developers.'
+Read-Host 'Press Enter to close'
