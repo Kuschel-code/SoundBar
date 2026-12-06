@@ -864,7 +864,7 @@
 |---|---|---|---|---|---|---|---|---|---|
 | `update.repo` | GitHub repository | “Kuschel-code/SoundBar” | text | = |  |  |  | `upd.auto` |  |
 | `update.channel` | Channel | `stable` | `stable` · `beta` · `nightly` | = |  |  |  | `upd.channel` |  |
-| `update.mode` | Mode | `download` | `auto` · `download` · `notify` · `off` | = |  |  |  | `upd.auto` |  |
+| `update.mode` | Mode<br><sub>auto: SoundBar looks for a new version at every start and installs it at once (settings stay)</sub> | `auto` | `auto` · `download` · `notify` · `off` | = |  |  |  | `upd.auto` |  |
 | `update.interval_h` | Check interval | 6 | 1 … 168 | 1 … 720 | 1 | h |  | `upd.auto` |  |
 | `update.skip` | Skipped version | empty | text | = |  |  |  | `upd.auto` |  |
 | `update.wifi_only` | Only on unmetered Wi-Fi/LAN | off | on/off | = |  |  |  | `upd.auto` |  |

@@ -2,9 +2,9 @@
 
 Virtual audio mixer for Windows 10/11 with its own virtual drivers – the feature set of Voicemeeter Potato + VB-Cable A–D + Hi-Fi Cable, but every count, every range and every feature can be set freely and switched off. Extra features come as **apps** from GitHub and are installed, updated and configured with one button in the **App Manager**. The interface is in English; the **language pack** app adds 30 more languages. A complete rewrite with no code from the old version.
 
-## Status: 1.0.0-alpha.13
+## Status: 1.0.0-alpha.14
 
-Download: **SoundBar-Setup-1.0.0-alpha.13.exe** under [Releases](https://github.com/Kuschel-code/SoundBar/releases) (Windows 10 2004+ / 11, x64).
+Download: **SoundBar-Setup-1.0.0-alpha.14.exe** under [Releases](https://github.com/Kuschel-code/SoundBar/releases) (Windows 10 2004+ / 11, x64).
 The first start shows a welcome screen: language (the Language Pack is downloaded), console design (A channel strips, B matrix, C focus) and a look at your PC (which connector has which device). No driver is needed: SoundBar captures the sound of programs directly, and for a virtual microphone (Discord, OBS …) it uses the free **VB-CABLE** (vb-audio.com) automatically. The own driver `sbaudio.sys` is optional and runs only in Windows test mode.
 
 | Phase | Content | State |
@@ -28,7 +28,7 @@ The catalog plans 22 apps ([docs/app-catalog.md](docs/app-catalog.md)). Nothing 
 | Macro Buttons, Device Checker, ASIO Bridge, Web Remote, MQTT, VBAN Video | built into SoundBar (shown as "Built in") |
 | VST3 Plug-ins (needs a plug-in host with its own windows – not started) |
 
-**Updates:** Settings → Updates → "Download and install" replaces SoundBar in place (the installer runs silently, asks once for administrator approval, and SoundBar starts again). Your settings, recordings folder choice, installed apps and the welcome screen choice stay: they live in your user profile, not in the program folder.
+**Updates:** At every start SoundBar looks for a newer version and, in the default mode "install automatically", installs it at once (once per version; Settings → Updates → Mode changes this). Settings → Updates → "Download and install" replaces SoundBar in place (the installer runs silently, asks once for administrator approval, and SoundBar starts again). Your settings, recordings folder choice, installed apps and the welcome screen choice stay: they live in your user profile, not in the program folder.
 
 **Testing on Windows:** Start menu → *SoundBar Self-test* checks the installation, driver, ASIO and engine, plays a test tone, listens to the microphone and writes `SoundBar-Selftest-<date>.txt` to the desktop – please attach that file to bug reports.
 

@@ -48,17 +48,47 @@ void Updater::stop() {
 
 void Updater::loop() {
     std::uint64_t last = 0;
-    std::this_thread::sleep_for(std::chrono::seconds(20));  // not while SoundBar is still starting
+    bool startup = true;
+    for (int i = 0; i < 40 && run_.load(); ++i) std::this_thread::sleep_for(std::chrono::milliseconds(100));  // let SoundBar finish starting
     while (run_.load()) {
         const UpdateSettings s = settings_();
         const bool due = s.mode != "off" && (last == 0 || now_s() - last >= static_cast<std::uint64_t>(std::max(1, s.interval_h)) * 3600);
         if (due || check_now_.exchange(false)) {
             last = now_s();
             check();
+            // At every start: when a newer version exists and the mode is "install automatically", install it right away
+            // (once per version, so a failing installer does not come back at every start).
+            if (startup && s.mode == "auto") {
+                std::string version;
+                bool available = false;
+                {
+                    std::lock_guard<std::mutex> lk(mutex_);
+                    available = available_;
+                    version = latest_;
+                }
+                if (available && !version.empty() && !tried_before(version)) {
+                    remember_tried(version);
+                    install_async();
+                }
+            }
+            startup = false;
         }
         std::unique_lock<std::mutex> lk(mutex_);
         cv_.wait_for(lk, std::chrono::seconds(30), [this] { return !run_.load() || check_now_.load(); });
     }
+}
+
+bool Updater::tried_before(const std::string& version) const {
+    std::ifstream in(dir_ / "auto-update-tried.txt");
+    std::string line;
+    return in && std::getline(in, line) && line == version;
+}
+
+void Updater::remember_tried(const std::string& version) const {
+    std::error_code ec;
+    fs::create_directories(dir_, ec);
+    std::ofstream out(dir_ / "auto-update-tried.txt", std::ios::trunc);
+    out << version << "\n";
 }
 
 void Updater::check_async() {
