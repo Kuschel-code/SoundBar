@@ -6,7 +6,9 @@ Drafts for approval before the interface is built (brief 0c). All drafts are on 
 |---|---|---|
 | [App Manager](https://claude.ai/artifact/YM792vcg2nikRZDs52T3wQ#artboard-Main) | "Apps" page: filters, categories, list with install/update/progress, detail area with per-channel settings, feature switches, changes, permissions; "Built in" view with all 88 built-in switches. Contains the soundboard app (category "Recording & playback") and the language pack. | look approved (2026-12-05) as the basis for all pages |
 
-**Decision (2026-12-05):** all three console designs are built. The user picks one on the welcome screen at the first start (setting `ui.console_design`, default A) and can switch at any time in the settings. The App Manager look applies to all of them.
+**Decision (2026-12-06, supersedes the one below): there is ONE console design.** Every track is a row from left to right (picture of what plays on it, name, horizontal level bar with the fader on it, M/S); a click on a track opens its settings on the right. The three designs A/B/C and the design choice on the welcome screen were removed. The text below is kept as history.
+
+**Decision (2026-12-05, history):** all three console designs are built. The user picks one on the welcome screen at the first start (setting `ui.console_design`, default A) and can switch at any time in the settings. The App Manager look applies to all of them.
 
 | Draft | Content | Status |
 |---|---|---|

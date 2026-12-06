@@ -121,3 +121,46 @@ export function meter() {
     },
   };
 }
+
+// Horizontal fader (left → right) bound to a store key (dB); the cap sits on the level bar of a track.
+export function hfader(store, key, { min = -60, max = 12, def = 0, label = paramLabel(key) } = {}) {
+  const cap = h('div', { class: 'sb-hcap' });
+  const input = h('input', {
+    class: 'sb-hfader-in', type: 'range', min: 0, max: 1000, step: 1, 'aria-label': label,
+    title: `${label} · ${t('ui.console.hint_default')} · ${t('ui.console.hint_value')}`,
+  });
+  const valueEl = h('span', { class: 'sb-mono sb-hval' });
+  const el = h('div', { class: 'sb-hfader' }, h('div', { class: 'sb-hzero', style: { left: (dbToPos(0, min, max) * 100).toFixed(1) + '%' } }), input, cap);
+  const show = (db) => {
+    const p = dbToPos(db, min, max);
+    cap.style.left = `calc(${p} * (100% - 6px))`;
+    input.value = String(Math.round(p * 1000));
+    input.setAttribute('aria-valuetext', fmtDb(db) + ' dB');
+    valueEl.textContent = fmtDb(db) + ' dB';
+  };
+  const setDb = (db) => store.set(key, Math.round(Math.max(-144, Math.min(48, db)) * 10) / 10);
+  input.addEventListener('input', () => setDb(posToDb(Number(input.value) / 1000, min, max)));
+  input.addEventListener('dblclick', () => setDb(def));
+  input.addEventListener('contextmenu', (e) => { e.preventDefault(); editValue(el, store.get(key, def), setDb); });
+  input.addEventListener('wheel', (e) => { e.preventDefault(); setDb(store.get(key, def) + (e.deltaY < 0 ? (e.shiftKey ? 0.1 : 1) : (e.shiftKey ? -0.1 : -1))); }, { passive: false });
+  const unwatch = store.watch(key, (v) => show(Number(v)));
+  return { el, valueEl, dispose: unwatch };
+}
+
+// Horizontal meter with peak hold: the level runs from left to right.
+export function hmeter() {
+  const fill = h('div', { class: 'sb-hmeter-fill' });
+  const peak = h('div', { class: 'sb-hpeak' });
+  const el = h('div', { class: 'sb-hmeter', 'aria-hidden': 'true' }, fill, peak);
+  let held = -144, heldAt = 0;
+  const toPos = (db) => Math.max(0, Math.min(1, (db + 60) / 66));
+  return {
+    el,
+    update(db, now = performance.now()) {
+      if (db >= held || now - heldAt > 1500) { held = db; heldAt = now; }
+      fill.style.clipPath = `inset(0 ${((1 - toPos(db)) * 100).toFixed(1)}% 0 0)`;
+      peak.style.left = `calc(${toPos(held)} * (100% - 2px))`;
+      el.classList.toggle('sb-clipped', held >= 0);
+    },
+  };
+}

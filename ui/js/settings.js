@@ -402,8 +402,7 @@ export function renderSettings(scope, ctx) {
   const sections = {
     general: (sc) => [
       h('section', { class: 'sb-set-group' }, h('h2', null, t('ui.settings.general')),
-        row(t('ui.settings.language'), lang, t('ui.settings.language_hint')),
-        row(paramLabel('ui.console_design'), enumSelect(sc, store, 'ui.console_design', ['strips', 'matrix', 'focus']))),
+        row(t('ui.settings.language'), lang, t('ui.settings.language_hint'))),
       h('section', { class: 'sb-set-group' }, h('h2', null, t('ui.settings.appearance')),
         row(t('ui.settings.theme'), enumSelect(sc, store, 'ui.theme', ['dark', 'light', 'contrast'])),
         row(t('ui.settings.accent_color'), accent),

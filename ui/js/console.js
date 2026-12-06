@@ -1,10 +1,11 @@
-// The three console designs (docs/design/README.md): A channel strips, B matrix, C focus.
-// Chosen on the welcome screen and in the settings (ui.console_design); all share the same controls.
+// The console: every track is a row from left to right (picture of what plays on it, name, level bar); a click on a
+// track opens its settings on the right. One design (decision 2026-12-06).
 
 import { paramRows } from './forms.js';
 import { h, Scope } from './dom.js';
 import { t, tp, enumLabel, paramLabel } from './i18n.js';
-import { fader, levelBar, toggle, meter, fmtDb } from './controls.js';
+import { levelBar, toggle, hfader, hmeter, fmtDb } from './controls.js';
+import { onMedia } from './nowplaying.js';
 import { deviceLabel } from './devicelabels.js';
 import { hasApp } from './features.js';
 
@@ -145,51 +146,145 @@ function triggerRow(scope, ctx, key, self) {
   return h('div', { class: 'sb-set-row' }, h('div', { class: 'sb-set-label' }, paramLabel(key.replace(/^strip\[\d+\]/, 'strip[]'))), h('div', { class: 'sb-set-ctl' }, sel));
 }
 
+// Device picker with a search field (a PC has dozens of devices and programs): a button that shows the choice and
+// opens a list with a filter box; running programs come first, then everything installed.
 export function deviceSelect(scope, store, key, devices, dir, { allowDefault = false } = {}) {
-  const sel = h('select', { class: 'sb-sel', 'aria-label': t('ui.console.device') });
-  const fill = () => {
-    sel.replaceChildren(h('option', { value: '' }, allowDefault ? t('ui.console.default_device') : t('ui.console.no_device')));
+  const wrap = h('div', { class: 'sb-combo' });
+  const button = h('button', { type: 'button', class: 'sb-sel sb-combo-btn', 'aria-haspopup': 'listbox', 'aria-expanded': 'false', 'aria-label': t('ui.console.device') });
+  wrap.append(button);
+  const entries = () => {
     const list = devices.filter((x) => x.dir === dir);
-    const option = (d) => h('option', { value: d.id }, deviceLabel(d) + (d.default ? ' *' : ''));
     const programs = list.filter((d) => d.kind === 'program');
     const hardware = list.filter((d) => d.kind !== 'program');
-    // Running programs first, then everything else that is installed on this PC.
     const ordered = [...programs.filter((d) => d.bus === 'running'), ...programs.filter((d) => d.bus !== 'running')];
-    if (programs.length === 0) sel.append(...hardware.map(option));
-    else sel.append(h('optgroup', { label: t('ui.console.group_devices') }, hardware.map(option)), h('optgroup', { label: t('ui.console.group_programs') }, ordered.map(option)));
-    const cur = store.get(key, '');
-    if (cur && ![...sel.options].some((o) => o.value === cur)) sel.append(h('option', { value: cur }, cur));
-    sel.value = cur;
+    return [
+      { id: '', label: allowDefault ? t('ui.console.default_device') : t('ui.console.no_device'), group: '' },
+      ...hardware.map((d) => ({ id: d.id, label: deviceLabel(d) + (d.default ? ' *' : ''), group: programs.length ? t('ui.console.group_devices') : '' })),
+      ...ordered.map((d) => ({ id: d.id, label: deviceLabel(d), group: t('ui.console.group_programs') })),
+    ];
   };
-  fill();
-  sel.addEventListener('change', () => store.set(key, sel.value));
-  scope.add(store.watch(key, () => { sel.value = store.get(key, ''); }));
-  return sel;
+  const labelOf = (id) => entries().find((e) => e.id === id)?.label || id;
+  const showCurrent = () => { button.textContent = labelOf(store.get(key, '') || ''); };
+  showCurrent();
+  scope.add(store.watch(key, showCurrent));
+
+  let pop = null;
+  const close = () => {
+    if (!pop) return;
+    pop.remove();
+    pop = null;
+    button.setAttribute('aria-expanded', 'false');
+    document.removeEventListener('pointerdown', outside, true);
+  };
+  const outside = (e) => { if (pop && !pop.contains(e.target) && e.target !== button) close(); };
+  scope.add(close);
+  button.addEventListener('click', () => {
+    if (pop) { close(); return; }
+    const all = entries();
+    const search = h('input', { type: 'search', class: 'sb-search', placeholder: t('ui.action.search'), 'aria-label': t('ui.action.search'), autocomplete: 'off' });
+    const list = h('div', { class: 'sb-combo-list', role: 'listbox' });
+    let active = 0;
+    let shown = [];
+    const draw = () => {
+      const q = search.value.trim().toLowerCase();
+      shown = all.filter((e) => !q || (e.label + ' ' + e.id).toLowerCase().includes(q));
+      active = Math.min(active, Math.max(0, shown.length - 1));
+      let group = null;
+      list.replaceChildren(...shown.flatMap((e, i) => {
+        const out = [];
+        if (e.group !== group) { group = e.group; if (group) out.push(h('div', { class: 'sb-combo-group' }, group)); }
+        out.push(h('div', { class: 'sb-combo-item' + (i === active ? ' on' : '') + (e.id === (store.get(key, '') || '') ? ' cur' : ''), role: 'option', 'data-i': String(i),
+          onclick: () => { store.set(key, e.id); close(); button.focus(); } }, e.label));
+        return out;
+      }));
+      if (shown.length === 0) list.append(h('div', { class: 'sb-hint sb-combo-group' }, t('ui.apps.none')));
+      list.querySelector('.on')?.scrollIntoView({ block: 'nearest' });
+    };
+    search.addEventListener('input', () => { active = 0; draw(); });
+    search.addEventListener('keydown', (e) => {
+      if (e.key === 'ArrowDown') { active = Math.min(shown.length - 1, active + 1); draw(); e.preventDefault(); }
+      else if (e.key === 'ArrowUp') { active = Math.max(0, active - 1); draw(); e.preventDefault(); }
+      else if (e.key === 'Enter' && shown[active]) { store.set(key, shown[active].id); close(); button.focus(); }
+      else if (e.key === 'Escape') { close(); button.focus(); }
+    });
+    pop = h('div', { class: 'sb-combo-pop' }, search, list);
+    const r = button.getBoundingClientRect();
+    const below = window.innerHeight - r.bottom;
+    pop.style.left = `${Math.max(8, Math.min(r.left, window.innerWidth - 340))}px`;
+    pop.style.width = `${Math.max(r.width, 320)}px`;
+    if (below > 260 || below > r.top) pop.style.top = `${r.bottom + 4}px`;
+    else pop.style.bottom = `${window.innerHeight - r.top + 4}px`;
+    document.body.append(pop);
+    button.setAttribute('aria-expanded', 'true');
+    document.addEventListener('pointerdown', outside, true);
+    draw();
+    search.focus();
+  });
+  return wrap;
 }
 
-// ─── A: channel strips side by side, click one to set it up ─────────────────
+// ─── The console: tracks from left to right, click one to set it up ─────────
 
-// Compact card: name, level meter + fader, mute/solo. A click anywhere on the card selects it.
-function stripCard(scope, ctx, kind, item, select) {
+const initialOf = (text) => (String(text || '?').replace(/\(.*$/, '').trim()[0] || '?').toUpperCase();
+
+// What a track shows on the left: the cover of what plays on it, else the program or device it is fed from.
+function artFor(ctx, kind, item) {
+  const { store } = ctx;
+  const el = h('div', { class: 'sb-track-art' });
+  const sub = h('div', { class: 'sb-track-sub sb-ellipsis' });
+  let media = { playing: false };
+  const device = () => (kind === 'strip' ? store.get(`strip[${item.index}].in.device`, '') : store.get(`bus[${item.index}].out.device`, ''));
+  const exeStem = () => {
+    const d = String(device() || '');
+    if (!d.startsWith('app:')) return '';
+    return d.slice(4).replace(/\.exe$/i, '').toLowerCase();
+  };
+  const redraw = () => {
+    const d = String(device() || '');
+    const label = d ? (ctx.devices.find((x) => x.id === d)?.name || d.replace(/^app:/, '')) : '';
+    const stem = exeStem();
+    const matches = media.playing && stem && String(media.app || '').toLowerCase().includes(stem);
+    el.replaceChildren();
+    el.classList.toggle('has-cover', !!(matches && media.cover));
+    if (matches && media.cover) el.append(h('img', { src: media.cover, alt: '', draggable: 'false' }));
+    else el.append(h('span', null, kind === 'strip' ? (label ? initialOf(label) : '·') : item.short));
+    sub.textContent = matches ? [media.title, media.artist].filter(Boolean).join(' – ') : (label || (kind === 'strip' ? t('ui.console.no_device') : ''));
+    sub.classList.toggle('playing', !!matches);
+  };
+  redraw();
+  return { el, sub, redraw, setMedia: (m) => { media = m; redraw(); }, deviceKey: () => (kind === 'strip' ? `strip[${item.index}].in.device` : `bus[${item.index}].out.device`) };
+}
+
+function trackRow(scope, ctx, kind, item, select) {
   const { store, hub } = ctx;
   const isStrip = kind === 'strip';
   const k = (p) => `${kind}[${item.index}].${p}`;
   const name = isStrip ? stripName(store, item) : busName(store, item);
-  const f = fader(store, k('gain'), { label: `${name} · ${t('ui.console.fader')}` });
+  const art = artFor(ctx, kind, item);
+  scope.add(store.watch(art.deviceKey(), art.redraw));
+  scope.add(onMedia(art.setMedia));
+  const f = hfader(store, k('gain'), { label: `${name} · ${t('ui.console.fader')}` });
   scope.add(f.dispose);
-  const lufs = !isStrip && hasApp(ctx, 'sb.loudness') ? h('div', { class: 'sb-mono sb-lufs', title: 'LUFS' }, '– LUFS') : null;
-  if (lufs) scope.add(hub.onData((d) => { const v = d.lufs?.buses?.[item.index]; lufs.textContent = v > -100 ? `${v.toFixed(1)} LUFS` : '– LUFS'; }));
-  const card = h('section', { class: 'sb-strip ' + (isStrip ? 'sb-in' : 'sb-bus'), 'aria-label': name, tabindex: 0 },
-    h('button', { type: 'button', class: 'sb-strip-name sb-ellipsis', title: name, onclick: () => select(kind, item.index) }, name),
-    h('div', { class: 'sb-fader-row' }, f.el, meters(scope, hub, kind, item.index, isStrip ? ctx.stripChannels(item.index) : 2)),
-    f.valueEl,
-    lufs,
-    h('div', { class: 'sb-row-3' },
+  const channels = isStrip ? ctx.stripChannels(item.index) : 2;
+  const meterBox = h('div', { class: 'sb-hmeters' });
+  for (let c = 0; c < Math.min(2, channels); c++) {
+    const m = hmeter();
+    meterBox.append(m.el);
+    scope.add(hub.add(kind, item.index, c, m));
+  }
+  const lufs = !isStrip && hasApp(ctx, 'sb.loudness') ? h('span', { class: 'sb-mono sb-lufs', title: 'LUFS' }, '') : null;
+  if (lufs) scope.add(hub.onData((d) => { const v = d.lufs?.buses?.[item.index]; lufs.textContent = v > -100 ? `${v.toFixed(1)} LUFS` : ''; }));
+  const row = h('section', { class: 'sb-track ' + (isStrip ? 'is-in' : 'is-out'), 'aria-label': name, tabindex: 0, role: 'group' },
+    art.el,
+    h('div', { class: 'sb-track-main' },
+      h('div', { class: 'sb-track-head' }, h('span', { class: 'sb-track-name sb-ellipsis' }, name), art.sub, lufs, f.valueEl),
+      h('div', { class: 'sb-track-bar' }, meterBox, f.el)),
+    h('div', { class: 'sb-track-btns' },
       bind(scope, toggle(store, k('mute'), 'M', { cls: 'sb-m', title: t('ui.console.mute') })),
       isStrip ? bind(scope, toggle(store, k('solo'), 'S', { cls: 'sb-s', title: t('ui.console.solo') })) : null));
-  card.addEventListener('pointerdown', () => select(kind, item.index), true);
-  card.addEventListener('keydown', (e) => { if (e.key === 'Enter' && e.target === card) select(kind, item.index); });
-  return card;
+  row.addEventListener('pointerdown', () => select(kind, item.index), true);
+  row.addEventListener('keydown', (e) => { if ((e.key === 'Enter' || e.key === ' ') && e.target === row) { select(kind, item.index); e.preventDefault(); } });
+  return row;
 }
 
 // Everything about one input channel: device, where it goes, level and modules.
@@ -221,7 +316,7 @@ function busInspector(scope, ctx, b) {
   mono.value = store.get(k('mono'), 'off');
   mono.addEventListener('change', () => store.set(k('mono'), mono.value));
   scope.add(store.watch(k('mono'), (v) => { mono.value = v; }));
-  const out = [
+  return [
     h('h2', { class: 'sb-insp-title' }, busName(store, b)),
     b.type !== 'virtual'
       ? h('label', { class: 'sb-field' }, h('span', { class: 'sb-label' }, t('ui.console.device')),
@@ -232,21 +327,20 @@ function busInspector(scope, ctx, b) {
     h('div', { class: 'sb-row-3' }, bind(scope, toggle(store, k('mute'), 'M', { cls: 'sb-m', title: t('ui.console.mute') }))),
     paramRows(scope, ctx, [k('mode'), k('limit'), k('delay')]),
   ];
-  return out;
 }
 
-function groupA(title, items) {
+function groupTracks(title, items) {
   if (items.length === 0) return null;
-  return h('section', { class: 'sb-group', 'aria-label': title }, h('div', { class: 'sb-label sb-group-title' }, title), h('div', { class: 'sb-group-items' }, items));
+  return h('section', { class: 'sb-group', 'aria-label': title }, h('div', { class: 'sb-label sb-group-title' }, title), h('div', { class: 'sb-tracks' }, items));
 }
 
-function designA(scope, ctx) {
+function designTracks(scope, ctx) {
   const { strips, buses } = ctx;
   let sel = strips.length ? { kind: 'strip', index: strips[0].index } : buses.length ? { kind: 'bus', index: buses[0].index } : null;
   const inspector = h('aside', { class: 'sb-inspector sb-scroll', 'aria-label': t('ui.console.inspector') });
   const inspScope = new Scope();
   scope.add(() => inspScope.dispose());
-  const cards = new Map();
+  const rows = new Map();
   const drawInspector = () => {
     inspScope.dispose();
     inspector.replaceChildren();
@@ -257,146 +351,23 @@ function designA(scope, ctx) {
   const select = (kind, index) => {
     if (sel && sel.kind === kind && sel.index === index) return;
     sel = { kind, index };
-    for (const [key, el] of cards) el.classList.toggle('sel', key === `${kind}:${index}`);
+    for (const [key, el] of rows) el.classList.toggle('sel', key === `${kind}:${index}`);
     drawInspector();
   };
   const make = (kind, item) => {
-    const el = stripCard(scope, ctx, kind, item, select);
-    cards.set(`${kind}:${item.index}`, el);
+    const el = trackRow(scope, ctx, kind, item, select);
+    rows.set(`${kind}:${item.index}`, el);
     if (sel && sel.kind === kind && sel.index === item.index) el.classList.add('sel');
     return el;
   };
   drawInspector();
-  return h('div', { class: 'sb-console sb-design-a' },
-    h('div', { class: 'sb-strips-row sb-scroll' },
-      groupA(t('ui.console.hardware_inputs'), strips.filter((s) => !s.virtual).map((s) => make('strip', s))),
-      groupA(t('ui.console.virtual_inputs'), strips.filter((s) => s.virtual).map((s) => make('strip', s))),
-      h('div', { class: 'sb-group-sep', 'aria-hidden': 'true' }),
-      groupA(t('ui.console.outputs_a'), buses.filter((b) => b.type !== 'virtual').map((b) => make('bus', b))),
-      groupA(t('ui.console.virtual_outputs_b'), buses.filter((b) => b.type === 'virtual').map((b) => make('bus', b)))),
+  return h('div', { class: 'sb-console sb-design-tracks' },
+    h('div', { class: 'sb-tracklist sb-scroll' },
+      groupTracks(t('ui.console.hardware_inputs'), strips.filter((s) => !s.virtual).map((s) => make('strip', s))),
+      groupTracks(t('ui.console.virtual_inputs'), strips.filter((s) => s.virtual).map((s) => make('strip', s))),
+      groupTracks(t('ui.console.outputs_a'), buses.filter((b) => b.type !== 'virtual').map((b) => make('bus', b))),
+      groupTracks(t('ui.console.virtual_outputs_b'), buses.filter((b) => b.type === 'virtual').map((b) => make('bus', b)))),
     inspector);
-}
-
-// ─── B: matrix ───────────────────────────────────────────────────────────────
-
-function designB(scope, ctx) {
-  const { store, hub, strips, buses } = ctx;
-  let selected = 0;
-  const inspector = h('aside', { class: 'sb-inspector sb-scroll', 'aria-label': t('ui.console.inspector') });
-  const inspScope = new Scope();
-  scope.add(() => inspScope.dispose());
-
-  const renderInspector = () => {
-    inspScope.dispose();
-    const s = strips[selected];
-    if (!s) return;
-    const k = (p) => `strip[${s.index}].${p}`;
-    inspector.replaceChildren(
-      h('div', { class: 'sb-label' }, t('ui.console.inspector')),
-      h('h2', { class: 'sb-insp-title' }, stripName(store, s)),
-      h('label', { class: 'sb-field' }, h('span', { class: 'sb-label' }, t('ui.console.device')),
-        deviceSelect(inspScope, store, k('in.device'), ctx.devices, 'in')),
-      bind(inspScope, levelBar(store, k('gain'), { label: t('ui.console.fader') })),
-      h('div', { class: 'sb-label' }, t('ui.console.matrix_level')),
-      ...buses.map((b) => bind(inspScope, levelBar(store, `${k('layer')}[${b.index}]`, { label: busName(store, b) }))),
-      h('div', { class: 'sb-label' }, t('ui.console.modules')),
-      dspPanel(inspScope, store, s, ctx),
-      h('div', { class: 'sb-row-3' },
-        bind(inspScope, toggle(store, k('mute'), 'M', { cls: 'sb-m', title: t('ui.console.mute') })),
-        bind(inspScope, toggle(store, k('solo'), 'S', { cls: 'sb-s', title: t('ui.console.solo') })),
-        bind(inspScope, toggle(store, k('mono'), 'Mo', { title: t('ui.console.mono') }))));
-  };
-
-  const head = h('tr', null, h('th', { scope: 'col', class: 'sb-label' }, t('ui.console.channels')),
-    buses.map((b) => h('th', { scope: 'col', class: 'sb-mono' }, b.short)));
-  const rows = strips.map((s, i) => {
-    const name = h('button', { type: 'button', class: 'sb-row-name sb-ellipsis', onclick: () => { selected = i; renderInspector(); },
-      'aria-label': `${stripName(store, s)} – ${t('ui.console.inspector')}` }, stripName(store, s));
-    const cells = buses.map((b) => {
-      const routeKey = `strip[${s.index}].route[${b.index}]`;
-      const layerKey = `strip[${s.index}].layer[${b.index}]`;
-      const cell = h('button', { type: 'button', class: 'sb-cell sb-mono', 'aria-pressed': 'false',
-        title: `${stripName(store, s)} → ${busName(store, b)} · ${t('ui.console.hint_value')}` });
-      const show = () => {
-        const on = !!store.get(routeKey, false);
-        const layer = Number(store.get(layerKey, 0));
-        cell.setAttribute('aria-pressed', on ? 'true' : 'false');
-        cell.textContent = on ? (layer === 0 ? '●' : fmtDb(layer)) : '';
-      };
-      cell.addEventListener('click', () => store.set(routeKey, !store.get(routeKey, false)));
-      cell.addEventListener('contextmenu', (e) => {
-        e.preventDefault();
-        const v = prompt(t('ui.console.enter_value') + ' (dB)', String(store.get(layerKey, 0)));
-        if (v !== null && Number.isFinite(parseFloat(v))) store.set(layerKey, parseFloat(v.replace(',', '.')));
-      });
-      scope.add(store.watch(routeKey, show));
-      scope.add(store.watch(layerKey, show));
-      return h('td', null, cell);
-    });
-    return h('tr', null, h('th', { scope: 'row' }, h('div', { class: 'sb-row-head' }, name, meters(scope, hub, 'strip', s.index, 2))), cells);
-  });
-  const sums = h('tr', { class: 'sb-sums' }, h('th', { scope: 'row', class: 'sb-label' }, t('ui.console.bus_sums')),
-    buses.map((b) => h('td', null, h('div', { class: 'sb-sum' },
-      meters(scope, hub, 'bus', b.index, 2),
-      bind(scope, toggle(store, `bus[${b.index}].mute`, 'M', { cls: 'sb-m', title: `${busName(store, b)} ${t('ui.console.mute')}` }))))));
-  const faders = h('tr', null, h('th', { scope: 'row', class: 'sb-label' }, t('ui.console.fader')),
-    buses.map((b) => h('td', null, bind(scope, levelBar(store, `bus[${b.index}].gain`, { label: b.short })))));
-  renderInspector();
-  return h('div', { class: 'sb-console sb-design-b' },
-    h('div', { class: 'sb-matrix-wrap sb-scroll' }, h('table', { class: 'sb-matrix' }, h('thead', null, head), h('tbody', null, rows, sums, faders))),
-    inspector);
-}
-
-// ─── C: focus ────────────────────────────────────────────────────────────────
-
-function designC(scope, ctx) {
-  const { store, hub, strips, buses } = ctx;
-  let selected = 0;
-  const focus = h('div', { class: 'sb-focus' });
-  const focusScope = new Scope();
-  scope.add(() => focusScope.dispose());
-  const tabs = h('div', { class: 'sb-focus-tabs sb-scroll', role: 'tablist', 'aria-label': t('ui.console.channels') });
-
-  const renderFocus = () => {
-    focusScope.dispose();
-    for (const [i, tab] of [...tabs.children].entries()) tab.setAttribute('aria-selected', i === selected ? 'true' : 'false');
-    const s = strips[selected];
-    const k = (p) => `strip[${s.index}].${p}`;
-    const f = fader(store, k('gain'), { label: `${stripName(store, s)} · ${t('ui.console.fader')}`, height: 260 });
-    focusScope.add(f.dispose);
-    focus.replaceChildren(
-      h('div', { class: 'sb-focus-main' },
-        h('div', { class: 'sb-focus-fader' }, h('div', { class: 'sb-fader-row' }, f.el, meters(focusScope, hub, 'strip', s.index, 2)), f.valueEl),
-        h('div', { class: 'sb-focus-detail' },
-          h('h2', { class: 'sb-insp-title' }, stripName(store, s)),
-          h('label', { class: 'sb-field' }, h('span', { class: 'sb-label' }, t('ui.console.device')),
-            deviceSelect(focusScope, store, k('in.device'), ctx.devices, 'in')),
-          h('div', { class: 'sb-label' }, t('ui.console.bus_assignment')),
-          routeButtons(focusScope, store, s, buses),
-          h('div', { class: 'sb-label' }, t('ui.console.matrix_level')),
-          buses.map((b) => bind(focusScope, levelBar(store, `${k('layer')}[${b.index}]`, { label: busName(store, b) }))),
-          h('div', { class: 'sb-label' }, t('ui.console.modules')),
-          dspPanel(focusScope, store, s, ctx),
-          h('div', { class: 'sb-row-3' },
-            bind(focusScope, toggle(store, k('mute'), 'M', { cls: 'sb-m', title: t('ui.console.mute') })),
-            bind(focusScope, toggle(store, k('solo'), 'S', { cls: 'sb-s', title: t('ui.console.solo') })),
-            bind(focusScope, toggle(store, k('mono'), 'Mo', { title: t('ui.console.mono') }))))));
-  };
-
-  strips.forEach((s, i) => {
-    const tab = h('button', { type: 'button', role: 'tab', class: 'sb-focus-tab', 'aria-selected': 'false',
-      onclick: () => { selected = i; renderFocus(); } },
-      h('span', { class: 'sb-ellipsis' }, stripName(store, s)), meters(scope, hub, 'strip', s.index, 2));
-    tabs.append(tab);
-  });
-  const side = h('aside', { class: 'sb-focus-buses sb-scroll', 'aria-label': t('ui.console.outputs_a') },
-    buses.map((b) => h('div', { class: 'sb-focus-bus' },
-      h('div', { class: 'sb-row-3' }, h('span', { class: 'sb-mono sb-strip-name' }, busName(store, b)),
-        bind(scope, toggle(store, `bus[${b.index}].mute`, 'M', { cls: 'sb-m', title: t('ui.console.mute') })),
-        meters(scope, hub, 'bus', b.index, 2)),
-      bind(scope, levelBar(store, `bus[${b.index}].gain`, { label: t('ui.console.fader') })))));
-  renderFocus();
-  return h('div', { class: 'sb-console sb-design-c' }, tabs, h('div', { class: 'sb-focus-body' }, focus, side));
 }
 
 function recorderBar(scope, ctx) {
@@ -486,9 +457,8 @@ export function renderConsole(scope, ctx) {
   try { details = localStorage.getItem('sb-details') === '1'; } catch { /* storage unavailable */ }
   if (!details) ctx = { ...ctx, ...simplify(ctx) };
   ctx = { ...ctx, details };
-  const design = ctx.store.get('ui.console_design', 'strips');
   const scenes = hasApp(ctx, 'sb.scenes') ? scenesBar(scope, ctx) : null;
-  const body = design === 'matrix' ? designB(scope, ctx) : design === 'focus' ? designC(scope, ctx) : designA(scope, ctx);
+  const body = designTracks(scope, ctx);
   return h('div', { class: 'sb-console-wrap' }, recorderBar(scope, ctx), scenes, body);
 }
 
