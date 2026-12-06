@@ -804,7 +804,7 @@ _name = "Updates"
 _feat = "upd.auto"
 repo         = { type = "string", def = "Kuschel-code/SoundBar", name = "GitHub repository" }
 channel      = { type = "enum", values = { stable = "Stable", beta = "Beta", nightly = "Nightly" }, def = "stable", feat = "upd.channel", name = "Channel" }
-mode         = { type = "enum", values = { auto = "install automatically", download = "download and ask", notify = "notify only", off = "off" }, def = "download", name = "Mode" }
+mode         = { type = "enum", values = { auto = "install automatically", download = "download and ask", notify = "notify only", off = "off" }, def = "auto", name = "Mode", note = "auto: SoundBar looks for a new version at every start and installs it at once (settings stay)" }
 interval_h   = { type = "int", unit = "h", def = 6, range = [1, 168], hard = [1, 720], step = 1, name = "Check interval" }
 skip         = { type = "string", def = "", name = "Skipped version" }
 wifi_only    = { type = "bool", def = false, name = "Only on unmetered Wi-Fi/LAN" }

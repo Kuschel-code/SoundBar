@@ -40,6 +40,8 @@ public:
     nlohmann::json status();     // {ok, current, checking, installing, available, latest, notes, size, error, checked_at, stage}
 
 private:
+    bool tried_before(const std::string& version) const;
+    void remember_tried(const std::string& version) const;
     void loop();
     void check();
     void install();

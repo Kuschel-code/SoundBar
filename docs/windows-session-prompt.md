@@ -59,3 +59,7 @@ Important rules: never touch or print the private release key; no downloads with
 
 16. **Console:** the channels stand side by side from left to right (inputs, then outputs); clicking a channel opens its settings on the right (device, output assignment, level, pan, gate/compressor, EQ, tools). Clicking an output opens device, level, mono, mode, limit, delay.
 17. **In-place update:** from alpha.12 or later, Settings → Updates → "Check now" → "Download and install": one Windows approval prompt, no wizard, SoundBar restarts by itself and keeps all settings (check `%LOCALAPPDATA%\SoundBar\state` is untouched and the welcome screen does not come back). The silent run and the `/update=1` restart are in `installer/soundbar.iss` and `engine/src/updater.cpp`.
+
+## Checklist for 1.0.0-alpha.14
+
+18. **Update at every start:** with a newer release on GitHub, starting SoundBar (about 4 s after the engine starts) downloads, verifies and runs the installer silently (one Windows approval), SoundBar restarts on the new version and keeps its settings. It tries each version only once (`%LOCALAPPDATA%\SoundBar\downloads\auto-update-tried.txt`); Settings → Updates → Mode = notify/off turns it off.
