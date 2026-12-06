@@ -177,14 +177,14 @@ jobs:
       - name: Build
         run: cmake --build build --config Debug --parallel
 
-      - name: Tests
-        run: ctest --test-dir build -C Debug --output-on-failure
-
-      - name: On failure – which test case (durations show the last finished one)
-        if: failure()
+      - name: Tests (three runs; durations show the last finished test case if one crashes)
         shell: bash
         run: |
-          for i in 1 2 3; do build/tests/Debug/sb_tests.exe --duration=true --no-colors=true 2>&1 | tail -n 15 || true; done
+          set -o pipefail
+          for i in 1 2 3; do
+            echo "=== run $i"
+            build/tests/Debug/sb_tests.exe --duration=true --no-colors=true 2>&1 | grep -vE "^\s*$" | tail -n 120
+          done
 
       - name: Try sbtool
         shell: bash
