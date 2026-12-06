@@ -23,6 +23,8 @@
 #include "sb/engine/audio_device.hpp"
 #include "sb/engine/hotkeys.hpp"
 #include "sb/engine/midi_io.hpp"
+#include "sb/engine/now_playing.hpp"
+#include "sb/engine/updater.hpp"
 #include "sb/engine/mqtt_client.hpp"
 #include "sb/engine/ports.hpp"
 #include "sb/engine/serial_bridge.hpp"
@@ -52,7 +54,8 @@ struct EngineOptions {
     std::filesystem::path lang_base;               // en.json (English base strings)
     std::vector<std::filesystem::path> lang_dirs;  // folders with languages.json + <code>.json (language pack, dev i18n/)
     std::filesystem::path apps_root;               // installed apps; empty = App Manager off
-    std::filesystem::path bundled_apps;            // packages shipped with the installer
+    std::filesystem::path bundled_apps;            // packages shipped with the installer (offline fallback, never installed on their own)
+    std::filesystem::path install_dir;             // where SoundBar is installed; default folder of the recordings
     std::string release_pubkey;                    // minisign key for the app catalog
     bool fetch_catalog = true;                     // download the catalog at start
 };
@@ -134,6 +137,9 @@ private:
     VbanIo vban_;
     void open_vban();
     std::atomic<int> driver_endpoints_{0};
+    NowPlaying now_playing_;
+    std::unique_ptr<Updater> updater_;
+    std::string recordings_dir_;            // cached default recordings folder (status)
     std::atomic<int> cable_endpoints_{0};   // VB-CABLE endpoints (virtual output without our driver)
     std::filesystem::path profile_dir() const;
     std::filesystem::path macro_file() const;
@@ -226,6 +232,7 @@ private:
 
 std::filesystem::path default_state_dir();
 std::string system_language();
-std::filesystem::path default_recordings_dir();
+// <install dir>\Recordings when that folder is writable, otherwise Documents\SoundBar\Recordings.
+std::filesystem::path default_recordings_dir(const std::filesystem::path& install_dir = {});
 
 }  // namespace sb::engine

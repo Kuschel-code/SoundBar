@@ -13,6 +13,7 @@
 #include <wrl/client.h>
 
 #include <atomic>
+#include <cctype>
 #include <cstdio>
 #include <cstring>
 #include <string>
@@ -28,6 +29,25 @@ namespace {
 
 // PKEY_Device_FriendlyName (functiondiscoverykeys_devpkey.h does not build with WIN32_LEAN_AND_MEAN).
 const PROPERTYKEY kFriendlyName = {{0xa45c254e, 0xdf1c, 0x4efd, {0x80, 0x20, 0x67, 0xd1, 0x46, 0xa8, 0x50, 0xe0}}, 14};
+
+// PKEY_AudioEndpoint_FormFactor and PKEY_Device_EnumeratorName: what kind of connector/bus the endpoint sits on.
+const PROPERTYKEY kFormFactor = {{0x1da5d803, 0xd492, 0x4edd, {0x8c, 0x23, 0xe0, 0xc0, 0xff, 0xee, 0x7f, 0x0e}}, 0};
+const PROPERTYKEY kEnumeratorName = {{0xa45c254e, 0xdf1c, 0x4efd, {0x80, 0x20, 0x67, 0xd1, 0x46, 0xa8, 0x50, 0xe0}}, 24};
+
+const char* kind_from_form_factor(unsigned f) {
+    switch (f) {
+        case 1: return "speakers";
+        case 2: return "line";
+        case 3: return "headphones";
+        case 4: return "microphone";
+        case 5: return "headset";
+        case 6: return "handset";
+        case 7: return "digital";
+        case 8: return "spdif";
+        case 9: return "display";  // HDMI / DisplayPort
+        default: return "other";
+    }
+}
 
 std::string narrow(const wchar_t* w) {
     if (w == nullptr) return {};
@@ -92,7 +112,18 @@ DeviceInfo describe(IMMDevice* dev, Direction dir, const std::wstring& default_i
         PropVariantInit(&v);
         if (SUCCEEDED(props->GetValue(kFriendlyName, &v)) && v.vt == VT_LPWSTR) info.name = narrow(v.pwszVal);
         PropVariantClear(&v);
+        PropVariantInit(&v);
+        if (SUCCEEDED(props->GetValue(kFormFactor, &v)) && v.vt == VT_UI4) info.kind = kind_from_form_factor(v.ulVal);
+        PropVariantClear(&v);
+        PropVariantInit(&v);
+        if (SUCCEEDED(props->GetValue(kEnumeratorName, &v)) && v.vt == VT_LPWSTR) {
+            std::string e = narrow(v.pwszVal);
+            for (auto& c : e) c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
+            info.bus = e == "usb" ? "usb" : e == "hdaudio" ? "onboard" : e.rfind("bth", 0) == 0 ? "bluetooth" : e == "swd" || e == "root" ? "virtual" : "other";
+        }
+        PropVariantClear(&v);
     }
+    if (info.kind == "display") info.bus = "hdmi";
     ComPtr<IAudioClient> client;
     if (SUCCEEDED(dev->Activate(__uuidof(IAudioClient), CLSCTX_ALL, nullptr, reinterpret_cast<void**>(client.GetAddressOf())))) {
         WAVEFORMATEX* mix = nullptr;

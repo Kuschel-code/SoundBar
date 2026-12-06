@@ -10,6 +10,7 @@
 
 #include <dwmapi.h>
 #include <shellapi.h>
+#include <shobjidl.h>
 #include <wrl.h>
 
 #include <WebView2.h>
@@ -149,13 +150,35 @@ void style_frame(HWND hwnd) {
     DwmExtendFrameIntoClientArea(hwnd, &shadow);
 }
 
-// Messages from the interface (window.chrome.webview.postMessage): "drag", "minimize", "close".
+// Windows folder dialog; the answer goes back to the interface as "folder:<path>" ("folder:" = cancelled).
+void pick_folder() {
+    std::wstring result;
+    ComPtr<IFileOpenDialog> dialog;
+    if (SUCCEEDED(CoCreateInstance(CLSID_FileOpenDialog, nullptr, CLSCTX_INPROC_SERVER, IID_PPV_ARGS(&dialog)))) {
+        DWORD options = 0;
+        dialog->GetOptions(&options);
+        dialog->SetOptions(options | FOS_PICKFOLDERS | FOS_FORCEFILESYSTEM | FOS_PATHMUSTEXIST);
+        if (SUCCEEDED(dialog->Show(g_window))) {
+            ComPtr<IShellItem> item;
+            PWSTR path = nullptr;
+            if (SUCCEEDED(dialog->GetResult(&item)) && SUCCEEDED(item->GetDisplayName(SIGDN_FILESYSPATH, &path)) && path != nullptr) {
+                result = path;
+                CoTaskMemFree(path);
+            }
+        }
+    }
+    if (g_webview) g_webview->PostWebMessageAsString((L"folder:" + result).c_str());
+}
+
+// Messages from the interface (window.chrome.webview.postMessage): "drag", "minimize", "close", "pick-folder".
 void on_web_message(const std::wstring& msg) {
     if (msg == L"drag") {
         POINT pt;
         GetCursorPos(&pt);
         ReleaseCapture();
         PostMessageW(g_window, WM_NCLBUTTONDOWN, HTCAPTION, MAKELPARAM(pt.x, pt.y));
+    } else if (msg == L"pick-folder") {
+        pick_folder();
     } else if (msg == L"minimize") {
         ShowWindow(g_window, SW_MINIMIZE);
     } else if (msg == L"close") {

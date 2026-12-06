@@ -12,6 +12,13 @@ function enumSelect(scope, store, key, values) {
   return sel;
 }
 
+function checkbox(scope, store, key) {
+  const on = h('input', { type: 'checkbox', 'aria-label': paramLabel(key) });
+  on.addEventListener('change', () => store.set(key, on.checked));
+  scope.add(store.watch(key, (v) => { on.checked = v !== false; }));
+  return on;
+}
+
 function row(label, control, hint) {
   return h('div', { class: 'sb-set-row' },
     h('div', null, h('div', { class: 'sb-set-label' }, label), hint ? h('div', { class: 'sb-hint' }, hint) : null),
@@ -63,7 +70,7 @@ function busesGroup(scope, ctx, buses) {
 function recorderGroup(scope, ctx, strips, buses) {
   const { store } = ctx;
   return group(t('ui.settings.recorder'),
-    paramRows(scope, ctx, ['recorder'], { exclude: ['recorder.arm', 'recorder.play_route'], hints: { 'recorder.folder': t('ui.settings.recorder_folder_hint') } }),
+    paramRows(scope, ctx, ['recorder'], { exclude: ['recorder.arm', 'recorder.play_route'], hints: { 'recorder.folder': ctx.status.recordings_dir || '' } }),
     row(t('ui.settings.recorder_arm'), boolChips(scope, store, 'recorder.arm[*]', strips.length, (i) => stripName(store, strips[i] || { index: i }))),
     row(t('ui.settings.play_to'), boolChips(scope, store, 'recorder.play_route[*]', buses.length, (i) => busName(store, buses[i] || { index: i }))));
 }
@@ -190,6 +197,38 @@ function mqttGroup(scope, ctx) {
   return group(t('ui.settings.mqtt'), h('p', { class: 'sb-hint' }, t('ui.settings.mqtt_hint')), paramRows(scope, ctx, ['remote.mqtt']), state);
 }
 
+function updatesGroup(scope, ctx) {
+  const { conn } = ctx;
+  const info = h('p', { role: 'status' });
+  const notes = h('pre', { class: 'sb-changelog' });
+  const actions = h('div', { class: 'sb-row-3' });
+  let timer = null;
+  const draw = (s) => {
+    if (!s.ok && !s.current) { info.textContent = s.error || ''; actions.replaceChildren(); return; }
+    notes.textContent = s.available ? s.notes || '' : '';
+    info.textContent = s.checking ? t('ui.update.checking')
+      : s.installing ? t('ui.update.installing')
+      : s.stage === 'started' ? t('ui.update.started')
+      : s.error ? s.error
+      : s.available ? t('ui.update.available', { version: s.latest })
+      : s.checked_at ? t('ui.update.up_to_date') : '';
+    const buttons = [h('button', { type: 'button', class: 'sb-btn', disabled: s.checking || s.installing, onclick: () => send('check') }, t('ui.action.check_now'))];
+    if (s.available && !s.installing && s.stage !== 'started') {
+      buttons.unshift(h('button', { type: 'button', class: 'sb-btn sb-primary', onclick: () => send('install') }, t('ui.update.install')));
+      buttons.push(h('button', { type: 'button', class: 'sb-btn', onclick: () => send('skip') }, t('ui.update.skip')));
+    }
+    actions.replaceChildren(...buttons);
+  };
+  const send = async (action) => { draw(await conn.request('update', { action })); schedule(); };
+  const schedule = () => { clearTimeout(timer); timer = setTimeout(async () => { const s = await conn.request('update', { action: 'status' }); draw(s); if (s.checking || s.installing) schedule(); }, 1200); };
+  scope.add(() => clearTimeout(timer));
+  conn.request('update', { action: 'status' }).then((s) => { draw(s); if (s.checking || s.installing) schedule(); });
+  const version = h('p', { class: 'sb-mono' }, '…');
+  conn.request('update', { action: 'status' }).then((s) => { version.textContent = t('ui.update.current', { version: s.current || ctx.status.version || '' }); });
+  return group(t('ui.update.title'), version, info, notes, actions,
+    paramRows(scope, ctx, ['update'], { exclude: ['update.repo', 'update.skip', 'update.wifi_only', 'update.window', 'update.proxy', 'update.restart', 'update.delta'] }));
+}
+
 function profilesGroup(scope, ctx) {
   const { conn } = ctx;
   const list = h('ul', { class: 'sb-perms' });
@@ -298,13 +337,16 @@ export function renderSettings(scope, ctx) {
       h('section', { class: 'sb-set-group' }, h('h2', null, t('ui.settings.appearance')),
         row(t('ui.settings.theme'), enumSelect(sc, store, 'ui.theme', ['dark', 'light', 'contrast'])),
         row(t('ui.settings.accent_color'), accent),
-        row(t('ui.settings.scaling'), scale))],
+        row(paramLabel('ui.now_playing'), checkbox(sc, store, 'ui.now_playing')),
+        row(t('ui.settings.scaling'), scale)),
+      profilesGroup(sc, ctx)],
     devices: (sc) => [
       h('section', { class: 'sb-set-group' }, h('h2', null, t('ui.settings.devices')),
         ctx.status.api === 'wasapi' && !(ctx.status.driver?.endpoints > 0)
           ? h('p', { class: 'sb-hint' }, t(ctx.status.driver?.vb_cable > 0 ? 'ui.settings.vb_cable_ok' : 'ui.settings.virtual_mic_hint'))
           : null,
-        devRows(sc)),
+        devRows(sc),
+        row(paramLabel('engine.mute_app_source'), checkbox(sc, store, 'engine.mute_app_source'))),
       deviceChecker(sc, ctx)],
     engine: (sc) => [
       h('section', { class: 'sb-set-group' }, h('h2', null, t('ui.settings.engine')),
@@ -319,18 +361,14 @@ export function renderSettings(scope, ctx) {
       busesGroup(sc, ctx, buses)],
     effects: (sc) => [effects(sc, ctx)],
     recorder: (sc) => [recorderGroup(sc, ctx, strips, buses)],
-    network: (sc) => [network(sc, ctx)],
-    remote: (sc) => [webRemote(sc, ctx)],
-    mqtt: (sc) => [mqttGroup(sc, ctx)],
-    midi: (sc) => [midiGroup(sc, ctx, strips, buses)],
-    keys: (sc) => [group(t('ui.settings.keys'), paramRows(sc, ctx, ['volkeys', 'macro.columns']))],
-    profiles: (sc) => [profilesGroup(sc, ctx)],
+    network: (sc) => [network(sc, ctx), webRemote(sc, ctx), mqttGroup(sc, ctx)],
+    control: (sc) => [midiGroup(sc, ctx, strips, buses), group(t('ui.settings.keys'), paramRows(sc, ctx, ['volkeys', 'macro.columns']))],
+    updates: (sc) => [updatesGroup(sc, ctx)],
   };
-  // Category names reuse the group titles (already translated).
+  // Category names reuse existing, already translated titles where there is one.
   const labels = {
     general: t('ui.settings.general'), devices: t('ui.settings.devices'), engine: t('ui.settings.engine'), effects: t('ui.settings.effects'),
-    recorder: t('ui.settings.recorder'), network: t('ui.settings.network'), remote: t('ui.settings.web_remote'), mqtt: t('ui.settings.mqtt'),
-    midi: t('ui.settings.midi'), keys: t('ui.settings.keys'), profiles: t('ui.profiles.title'),
+    recorder: t('ui.settings.recorder'), network: t('ui.settings.cat_network'), control: t('ui.settings.cat_control'), updates: t('ui.update.title'),
   };
   let current = 'general';
   try { const saved = sessionStorage.getItem('sb-settings-tab'); if (saved && sections[saved]) current = saved; } catch { /* storage unavailable */ }

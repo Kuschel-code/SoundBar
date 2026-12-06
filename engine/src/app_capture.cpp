@@ -13,11 +13,19 @@
 #include <audioclientactivationparams.h>
 #include <audiopolicy.h>
 #include <dwmapi.h>
+#include <shlobj.h>
+#include <shobjidl.h>
 #include <tlhelp32.h>
 #include <wrl/client.h>
 
 #include <algorithm>
 #include <atomic>
+#include <chrono>
+#include <filesystem>
+#include <map>
+#include <mutex>
+#include <unordered_map>
+#include <cmath>
 #include <cstdio>
 #include <cwctype>
 #include <iterator>
@@ -102,6 +110,17 @@ std::wstring process_name(DWORD pid) {
     }
     CloseHandle(snap);
     return name;
+}
+
+std::unordered_map<DWORD, std::wstring> process_names() {
+    std::unordered_map<DWORD, std::wstring> out;
+    HANDLE snap = CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS, 0);
+    if (snap == INVALID_HANDLE_VALUE) return out;
+    PROCESSENTRY32W e{};
+    e.dwSize = sizeof e;
+    for (BOOL ok = Process32FirstW(snap, &e); ok; ok = Process32NextW(snap, &e)) out[e.th32ProcessID] = e.szExeFile;
+    CloseHandle(snap);
+    return out;
 }
 
 // Programs with a visible window (a player that is open but not playing right now has no audio session yet).
@@ -241,7 +260,303 @@ bool init_client(IAudioClient* c, std::string& error) {
     return true;
 }
 
+
+// ─── Installed programs (Start menu, App Paths, uninstall entries) ───────────
+
+bool skip_exe(const std::wstring& exe) {
+    static const wchar_t* words[] = {L"unins", L"setup", L"install", L"update", L"crash", L"helper", L"redist", L"msiexec",
+                                     L"cmd.exe", L"powershell", L"regedit", L"rundll", L"conhost", L"dllhost"};
+    const std::wstring l = lower(exe);
+    return std::any_of(std::begin(words), std::end(words), [&](const wchar_t* w) { return l.find(w) != std::wstring::npos; });
+}
+
+std::wstring reg_string(HKEY key, const wchar_t* name) {
+    DWORD type = 0, size = 0;
+    if (RegQueryValueExW(key, name, nullptr, &type, nullptr, &size) != ERROR_SUCCESS || (type != REG_SZ && type != REG_EXPAND_SZ) || size < 2) return {};
+    std::wstring v(size / sizeof(wchar_t) + 1, L'\0');
+    DWORD got = size;
+    if (RegQueryValueExW(key, name, nullptr, &type, reinterpret_cast<BYTE*>(v.data()), &got) != ERROR_SUCCESS) return {};
+    v.resize(wcslen(v.c_str()));
+    return v;
+}
+
+// "C:\x\a.exe",0  or  C:\x\a.exe,0  →  a.exe ; anything that is not an .exe → empty.
+std::wstring exe_name_of(std::wstring path) {
+    if (!path.empty() && path[0] == L'"') {
+        const auto end = path.find(L'"', 1);
+        path = path.substr(1, end == std::wstring::npos ? std::wstring::npos : end - 1);
+    }
+    const auto dot = lower(path).find(L".exe");
+    if (dot == std::wstring::npos) return {};
+    path.resize(dot + 4);
+    const auto slash = path.find_last_of(L"\\/");
+    return slash == std::wstring::npos ? path : path.substr(slash + 1);
+}
+
+void scan_uninstall(HKEY root, REGSAM view, std::map<std::wstring, std::wstring>& out) {
+    HKEY base = nullptr;
+    if (RegOpenKeyExW(root, L"Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall", 0, KEY_READ | view, &base) != ERROR_SUCCESS) return;
+    for (DWORD i = 0;; ++i) {
+        wchar_t name[256];
+        DWORD n = 256;
+        if (RegEnumKeyExW(base, i, name, &n, nullptr, nullptr, nullptr, nullptr) != ERROR_SUCCESS) break;
+        HKEY k = nullptr;
+        if (RegOpenKeyExW(base, name, 0, KEY_READ | view, &k) != ERROR_SUCCESS) continue;
+        const std::wstring display = reg_string(k, L"DisplayName");
+        const std::wstring exe = exe_name_of(reg_string(k, L"DisplayIcon"));
+        DWORD sys = 0, size = sizeof sys, type = 0;
+        RegQueryValueExW(k, L"SystemComponent", nullptr, &type, reinterpret_cast<BYTE*>(&sys), &size);
+        RegCloseKey(k);
+        if (!display.empty() && !exe.empty() && sys == 0 && !skip_exe(exe)) out.emplace(lower(exe), display);
+    }
+    RegCloseKey(base);
+}
+
+void scan_app_paths(HKEY root, REGSAM view, std::map<std::wstring, std::wstring>& out) {
+    HKEY base = nullptr;
+    if (RegOpenKeyExW(root, L"Software\\Microsoft\\Windows\\CurrentVersion\\App Paths", 0, KEY_READ | view, &base) != ERROR_SUCCESS) return;
+    for (DWORD i = 0;; ++i) {
+        wchar_t name[256];
+        DWORD n = 256;
+        if (RegEnumKeyExW(base, i, name, &n, nullptr, nullptr, nullptr, nullptr) != ERROR_SUCCESS) break;
+        const std::wstring exe = name;
+        if (exe.size() < 5 || lower(exe).substr(exe.size() - 4) != L".exe" || skip_exe(exe)) continue;
+        out.emplace(lower(exe), exe.substr(0, exe.size() - 4));
+    }
+    RegCloseKey(base);
+}
+
+void scan_start_menu(std::map<std::wstring, std::wstring>& out) {
+    namespace fs = std::filesystem;
+    for (const KNOWNFOLDERID* id : {&FOLDERID_CommonPrograms, &FOLDERID_Programs}) {
+        PWSTR dir = nullptr;
+        if (FAILED(SHGetKnownFolderPath(*id, 0, nullptr, &dir)) || dir == nullptr) continue;
+        const fs::path root = dir;
+        CoTaskMemFree(dir);
+        std::error_code ec;
+        for (fs::recursive_directory_iterator it(root, fs::directory_options::skip_permission_denied, ec), end; !ec && it != end; it.increment(ec)) {
+            if (!it->is_regular_file(ec) || lower(it->path().extension().wstring()) != L".lnk") continue;
+            ComPtr<IShellLinkW> link;
+            ComPtr<IPersistFile> file;
+            if (FAILED(CoCreateInstance(CLSID_ShellLink, nullptr, CLSCTX_INPROC_SERVER, IID_PPV_ARGS(&link))) || FAILED(link.As(&file)) ||
+                FAILED(file->Load(it->path().c_str(), STGM_READ)))
+                continue;
+            wchar_t target[MAX_PATH * 2] = {};
+            if (FAILED(link->GetPath(target, MAX_PATH * 2, nullptr, 0))) continue;
+            const std::wstring exe = exe_name_of(target);
+            if (exe.empty() || skip_exe(exe) || skip_exe(it->path().stem().wstring())) continue;
+            out[lower(exe)] = it->path().stem().wstring();  // the Start menu name wins over the registry's
+        }
+    }
+}
+
+// exe (lower case) → display name; scanned at most once every two minutes.
+std::map<std::wstring, std::wstring> installed_programs() {
+    static std::mutex mutex;
+    static std::map<std::wstring, std::wstring> cache;
+    static std::chrono::steady_clock::time_point stamp{};
+    std::lock_guard<std::mutex> lock(mutex);
+    const auto now = std::chrono::steady_clock::now();
+    if (!cache.empty() && now - stamp < std::chrono::minutes(2)) return cache;
+    std::map<std::wstring, std::wstring> out;
+    scan_uninstall(HKEY_LOCAL_MACHINE, KEY_WOW64_64KEY, out);
+    scan_uninstall(HKEY_LOCAL_MACHINE, KEY_WOW64_32KEY, out);
+    scan_uninstall(HKEY_CURRENT_USER, 0, out);
+    scan_app_paths(HKEY_LOCAL_MACHINE, KEY_WOW64_64KEY, out);
+    scan_app_paths(HKEY_CURRENT_USER, 0, out);
+    scan_start_menu(out);
+    for (auto it = out.begin(); it != out.end();) it = hidden_program(it->first) ? out.erase(it) : std::next(it);
+    cache = std::move(out);
+    stamp = now;
+    return cache;
+}
+
+// ─── Muting the original sound of a captured program ─────────────────────────
+
+std::atomic<bool> g_mute_source{true};
+
+class SessionMuter {
+public:
+    ~SessionMuter() { restore(); }
+    // Mutes every audio session of the program that is not muted yet (sessions appear when it starts to play).
+    void scan(const std::wstring& exe) {
+        ComPtr<IMMDeviceEnumerator> en;
+        ComPtr<IMMDeviceCollection> coll;
+        if (FAILED(CoCreateInstance(__uuidof(MMDeviceEnumerator), nullptr, CLSCTX_ALL, IID_PPV_ARGS(&en))) ||
+            FAILED(en->EnumAudioEndpoints(eRender, DEVICE_STATE_ACTIVE, &coll)))
+            return;
+        const auto names = process_names();
+        const std::wstring want = lower(exe);
+        UINT count = 0;
+        coll->GetCount(&count);
+        for (UINT i = 0; i < count; ++i) {
+            ComPtr<IMMDevice> dev;
+            ComPtr<IAudioSessionManager2> mgr;
+            ComPtr<IAudioSessionEnumerator> sessions;
+            if (FAILED(coll->Item(i, &dev)) ||
+                FAILED(dev->Activate(__uuidof(IAudioSessionManager2), CLSCTX_ALL, nullptr, reinterpret_cast<void**>(mgr.GetAddressOf()))) ||
+                FAILED(mgr->GetSessionEnumerator(&sessions)))
+                continue;
+            int n = 0;
+            sessions->GetCount(&n);
+            for (int s = 0; s < n; ++s) {
+                ComPtr<IAudioSessionControl> ctl;
+                ComPtr<IAudioSessionControl2> ctl2;
+                DWORD pid = 0;
+                if (FAILED(sessions->GetSession(s, &ctl)) || FAILED(ctl.As(&ctl2)) || FAILED(ctl2->GetProcessId(&pid)) || pid == 0) continue;
+                const auto name = names.find(pid);
+                if (name == names.end() || lower(name->second) != want) continue;
+                LPWSTR sid = nullptr;
+                if (FAILED(ctl2->GetSessionInstanceIdentifier(&sid)) || sid == nullptr) continue;
+                const std::wstring key = sid;
+                CoTaskMemFree(sid);
+                if (!known_.insert(key).second) continue;
+                ComPtr<ISimpleAudioVolume> vol;
+                BOOL was = FALSE;
+                if (FAILED(ctl.As(&vol)) || FAILED(vol->GetMute(&was)) || was) continue;  // already muted by the user: leave it
+                if (SUCCEEDED(vol->SetMute(TRUE, nullptr))) muted_.push_back({vol, ctl2});
+            }
+        }
+    }
+    bool any_active() const {
+        for (const auto& m : muted_) {
+            AudioSessionState st = AudioSessionStateInactive;
+            if (SUCCEEDED(m.control->GetState(&st)) && st == AudioSessionStateActive) return true;
+        }
+        return false;
+    }
+    bool any() const { return !muted_.empty(); }
+    void restore() {
+        for (auto& m : muted_) m.volume->SetMute(FALSE, nullptr);
+        muted_.clear();
+        known_.clear();
+    }
+
+private:
+    struct Muted {
+        ComPtr<ISimpleAudioVolume> volume;
+        ComPtr<IAudioSessionControl2> control;
+    };
+    std::vector<Muted> muted_;
+    std::set<std::wstring> known_;
+};
+
+// Opens the process loopback of one process.
+std::unique_ptr<CaptureDevice> open_process(DWORD pid, const std::string& label, std::string& error) {
+    AUDIOCLIENT_ACTIVATION_PARAMS params{};
+    params.ActivationType = AUDIOCLIENT_ACTIVATION_TYPE_PROCESS_LOOPBACK;
+    params.ProcessLoopbackParams.TargetProcessId = pid;
+    params.ProcessLoopbackParams.ProcessLoopbackMode = PROCESS_LOOPBACK_MODE_INCLUDE_TARGET_PROCESS_TREE;
+    PROPVARIANT pv;
+    PropVariantInit(&pv);
+    pv.vt = VT_BLOB;
+    pv.blob.cbSize = sizeof params;
+    pv.blob.pBlobData = reinterpret_cast<BYTE*>(&params);
+    auto* handler = new ActivateHandler();
+    ComPtr<IActivateAudioInterfaceAsyncOperation> op;
+    const HRESULT hr = ActivateAudioInterfaceAsync(VIRTUAL_AUDIO_DEVICE_PROCESS_LOOPBACK, __uuidof(IAudioClient), &pv, handler, &op);
+    if (FAILED(hr) || !handler->wait(5000) || FAILED(handler->result) || !handler->client) {
+        handler->Release();
+        error = "app capture needs Windows 10 version 2004 or newer (" + label + ")";
+        return nullptr;
+    }
+    ComPtr<IAudioClient> client = handler->client;
+    handler->Release();
+    if (!init_client(client.Get(), error)) return nullptr;
+    DeviceInfo info;
+    info.id = "app:" + label;
+    info.dir = Direction::input;
+    info.sample_rate = kRate;
+    info.channels = kChannels;
+    info.name = label + " (App)";
+    info.api = "app";
+    return std::make_unique<CaptureDevice>(info, client);
+}
+
+// "app:<program.exe>": waits until the program runs, captures it, follows restarts of the program and
+// mutes its own playback while it is captured (it would be heard twice otherwise).
+class AppCaptureDevice final : public AudioDevice {
+public:
+    AppCaptureDevice(DeviceInfo info, std::string label) : info_(std::move(info)), label_(std::move(label)), exe_(widen(label_)) {}
+    ~AppCaptureDevice() override { stop(); }
+    const DeviceInfo& info() const override { return info_; }
+    int sample_rate() const override { return kRate; }
+    int channels() const override { return kChannels; }
+    int buffer_frames() const override { return kRate / 100; }
+    bool running() const override { return running_.load(); }
+
+    bool start(DeviceCallback cb, std::string&) override {
+        cb_ = std::move(cb);
+        running_.store(true);
+        thread_ = std::thread([this] { run(); });
+        return true;
+    }
+    void stop() override {
+        if (!running_.exchange(false)) return;
+        if (thread_.joinable()) thread_.join();
+    }
+
+private:
+    void run() {
+        CoInitializeEx(nullptr, COINIT_MULTITHREADED);
+        std::unique_ptr<CaptureDevice> inner;
+        SessionMuter muter;
+        DWORD current = 0;
+        int silent_ms = 0;
+        bool mute_failed = false;
+        auto forward = [this](float* data, int frames, int channels) {
+            float peak = 0;
+            for (int i = 0; i < frames * channels; ++i) peak = std::max(peak, std::fabs(data[i]));
+            if (peak > peak_.load(std::memory_order_relaxed)) peak_.store(peak, std::memory_order_relaxed);
+            cb_(data, frames, channels);
+        };
+        while (running_.load()) {
+            const DWORD pid = find_process(exe_);
+            if (pid != current) {  // started, ended or restarted
+                if (inner) inner->stop();
+                inner.reset();
+                muter.restore();
+                silent_ms = 0;
+                mute_failed = false;
+                current = pid;
+                if (pid != 0) {
+                    std::string err;
+                    inner = open_process(pid, label_, err);
+                    if (inner && !inner->start(forward, err)) inner.reset();
+                    if (!inner) current = 0;  // try again in a moment
+                }
+            }
+            if (inner && g_mute_source.load() && !mute_failed) {
+                muter.scan(exe_);
+                const float peak = peak_.exchange(0.0f, std::memory_order_relaxed);
+                // The session is playing but nothing arrives: muting it also silenced the capture → undo.
+                silent_ms = muter.any() && muter.any_active() && peak < 1e-5f ? silent_ms + 500 : 0;
+                if (silent_ms >= 3000) {
+                    muter.restore();
+                    mute_failed = true;
+                }
+            } else if (muter.any()) {
+                muter.restore();
+            }
+            for (int i = 0; i < 5 && running_.load(); ++i) std::this_thread::sleep_for(std::chrono::milliseconds(100));
+        }
+        if (inner) inner->stop();
+        muter.restore();
+        CoUninitialize();
+    }
+
+    DeviceInfo info_;
+    std::string label_;
+    std::wstring exe_;
+    DeviceCallback cb_;
+    std::atomic<bool> running_{false};
+    std::atomic<float> peak_{0.0f};
+    std::thread thread_;
+};
+
 }  // namespace
+
+void capture_set_mute_source(bool on) { g_mute_source.store(on); }
 
 std::vector<DeviceInfo> capture_list() {
     std::vector<DeviceInfo> out;
@@ -300,11 +615,29 @@ std::vector<DeviceInfo> capture_list() {
     // One entry per program, whatever the capitalisation.
     std::set<std::wstring> seen;
     for (auto it = apps.begin(); it != apps.end();) it = seen.insert(lower(*it)).second ? std::next(it) : apps.erase(it);
+    // Programs: the ones running now first, then everything else that is installed on this PC.
+    const auto installed = installed_programs();
+    std::set<std::wstring> running;
     for (const auto& a : apps) {
+        running.insert(lower(a));
+        const auto known = installed.find(lower(a));
         DeviceInfo d;
         d.id = "app:" + narrow(a);
-        d.name = narrow(a) + " (App)";
+        d.name = (known != installed.end() ? narrow(known->second) : narrow(a)) + " (App)";
         d.api = "app";
+        d.kind = "program";
+        d.bus = "running";
+        d.dir = Direction::input;
+        out.push_back(d);
+    }
+    for (const auto& [exe, display] : installed) {
+        if (running.count(exe) != 0) continue;
+        DeviceInfo d;
+        d.id = "app:" + narrow(exe);
+        d.name = narrow(display) + " (App)";
+        d.api = "app";
+        d.kind = "program";
+        d.bus = "installed";
         d.dir = Direction::input;
         out.push_back(d);
     }
@@ -319,35 +652,10 @@ std::unique_ptr<AudioDevice> capture_open(const DeviceConfig& cfg, std::string& 
     info.sample_rate = kRate;
     info.channels = kChannels;
     if (cfg.id.rfind("app:", 0) == 0) {
-        const std::wstring exe = widen(cfg.id.substr(4));
-        const DWORD pid = find_process(exe);
-        if (pid == 0) {
-            error = "program not running: " + cfg.id.substr(4);
-            return nullptr;
-        }
-        AUDIOCLIENT_ACTIVATION_PARAMS params{};
-        params.ActivationType = AUDIOCLIENT_ACTIVATION_TYPE_PROCESS_LOOPBACK;
-        params.ProcessLoopbackParams.TargetProcessId = pid;
-        params.ProcessLoopbackParams.ProcessLoopbackMode = PROCESS_LOOPBACK_MODE_INCLUDE_TARGET_PROCESS_TREE;
-        PROPVARIANT pv;
-        PropVariantInit(&pv);
-        pv.vt = VT_BLOB;
-        pv.blob.cbSize = sizeof params;
-        pv.blob.pBlobData = reinterpret_cast<BYTE*>(&params);
-        auto* handler = new ActivateHandler();
-        ComPtr<IActivateAudioInterfaceAsyncOperation> op;
-        HRESULT hr = ActivateAudioInterfaceAsync(VIRTUAL_AUDIO_DEVICE_PROCESS_LOOPBACK, __uuidof(IAudioClient), &pv, handler, &op);
-        if (FAILED(hr) || !handler->wait(5000) || FAILED(handler->result) || !handler->client) {
-            handler->Release();
-            error = "app capture needs Windows 10 version 2004 or newer (" + cfg.id.substr(4) + ")";
-            return nullptr;
-        }
-        ComPtr<IAudioClient> client = handler->client;
-        handler->Release();
-        if (!init_client(client.Get(), error)) return nullptr;
-        info.name = cfg.id.substr(4) + " (App)";
+        const std::string label = cfg.id.substr(4);
+        info.name = label + " (App)";
         info.api = "app";
-        return std::make_unique<CaptureDevice>(info, client);
+        return std::make_unique<AppCaptureDevice>(info, label);
     }
     // "loop:<endpoint id>": loopback of an output device
     ComPtr<IMMDeviceEnumerator> en;
@@ -369,6 +677,7 @@ std::unique_ptr<AudioDevice> capture_open(const DeviceConfig& cfg, std::string& 
 #else
 namespace sb::engine {
 std::vector<DeviceInfo> capture_list() { return {}; }
+void capture_set_mute_source(bool) {}
 std::unique_ptr<AudioDevice> capture_open(const DeviceConfig& cfg, std::string& error) {
     error = "capture is Windows only: " + cfg.id;
     return nullptr;

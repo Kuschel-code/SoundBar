@@ -38,22 +38,8 @@ std::vector<std::string> AppManager::start() {
     std::lock_guard<std::mutex> lk(mutex_);
     std::vector<std::string> problems;
     for (const auto& e : host_->load_state()) problems.push_back(e.app_id + ": " + e.message);
-    // Bundled apps (installer): install what is missing, never downgrade.
-    std::error_code ec;
-    if (!opt_.bundled_dir.empty() && fs::is_directory(opt_.bundled_dir, ec)) {
-        for (const auto& f : fs::directory_iterator(opt_.bundled_dir, ec)) {
-            if (f.path().extension() != ".sbapp") continue;
-            const std::string name = path_to_utf8(f.path().stem());
-            bool have = false;
-            for (const auto& [id, app] : host_->installed()) have = have || name.rfind(id + "-", 0) == 0;
-            if (have) continue;
-            try {
-                host_->install(f.path(), "");
-            } catch (const std::exception& e) {
-                problems.push_back(name + ": " + e.what());
-            }
-        }
-    }
+    // Nothing is installed behind the user's back: packages in bundled-apps/ are only an offline fallback for
+    // an install the user asked for.
     for (const auto& e : host_->start_all(now_s())) problems.push_back(e.app_id + ": " + e.message);
     return problems;
 }
@@ -156,10 +142,31 @@ nlohmann::json AppManager::list() {
     return r;
 }
 
+// Package of an app shipped with the installer (offline fallback), or empty.
+fs::path AppManager::bundled_package(const std::string& id) const {
+    std::error_code ec;
+    if (opt_.bundled_dir.empty() || !fs::is_directory(opt_.bundled_dir, ec)) return {};
+    for (const auto& f : fs::directory_iterator(opt_.bundled_dir, ec))
+        if (f.path().extension() == ".sbapp" && path_to_utf8(f.path().stem()).rfind(id + "-", 0) == 0) return f.path();
+    return {};
+}
+
 std::string AppManager::install(const std::string& id) {
     {
         std::lock_guard<std::mutex> lk(mutex_);
-        if (!catalog_) return catalog_error_.empty() ? "the catalog has not been loaded" : catalog_error_;
+        if (!catalog_) {
+            // No catalog (offline): use the package that came with the installer, if there is one.
+            const fs::path file = bundled_package(id);
+            if (file.empty()) return catalog_error_.empty() ? "the catalog has not been loaded" : catalog_error_;
+            try {
+                host_->install(file, "");
+                for (const auto& e : host_->start_app(id, now_s()))
+                    if (e.message != "started") last_errors_.push_back(e.app_id + ": " + e.message);
+            } catch (const std::exception& e) {
+                return e.what();
+            }
+            return {};
+        }
         if (busy_.count(id) != 0) return {};
         if (catalog_->find(id) == nullptr) return "app not in the catalog: " + id;
         busy_.insert(id);
