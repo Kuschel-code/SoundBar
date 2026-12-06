@@ -28,6 +28,7 @@
 #include "sb/engine/serial_bridge.hpp"
 #include "sb/engine/vban_io.hpp"
 #include "sb/engine/vban_video.hpp"
+#include "sb/engine/virtual_asio_link.hpp"
 #include "sb/mixer.hpp"
 #include "sb/model.hpp"
 #include "sb/param_store.hpp"
@@ -150,6 +151,8 @@ private:
     void open_midi();
     void on_midi(const MidiMessage& m, bool from_vban = false);
     SerialBridge serial_;
+    VirtualAsioLink vasio_;           // virtual ASIO driver: DAW ↔ first virtual strip / bus
+    int vasio_strip_ = -1, vasio_bus_ = -1;
     VideoSender video_;
     struct ReceivedFrame {
         std::string data, from;
@@ -190,6 +193,15 @@ private:
         std::vector<float> send_buf, ret_buf, ret_stereo;
     };
     std::array<ExtSlot, 2> ext_;
+    // ASIO Bridge: the Hi-Fi cable's recording side straight to an (ASIO) output, on the engine clock.
+    struct Bridge {
+        std::unique_ptr<AudioDevice> in_dev, out_dev;
+        std::unique_ptr<InputPort> in;
+        std::unique_ptr<OutputPort> out;
+        std::vector<float> buf, mapped;
+        int in_ch = 0, out_ch = 0, first = 0;
+    } bridge_;
+    void open_bridge();
     std::unique_ptr<DeviceTest> test_;
     void stop_device_test();
     void open_ext();

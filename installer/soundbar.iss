@@ -67,11 +67,14 @@ Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\Run"; ValueType: 
 [Run]
 Filename: "{app}\bin\soundbar-helper.exe"; Parameters: "driver-install ""{app}\driver\sbaudio.inf"""; \
   StatusMsg: "Installing the virtual audio devices …"; Flags: runhidden waituntilterminated; Tasks: driver
+Filename: "{sys}\regsvr32.exe"; Parameters: "/s ""{app}\bin\soundbar_asio64.dll"""; StatusMsg: "Registering the virtual ASIO driver …"; \
+  Flags: runhidden waituntilterminated; Check: FileExists(ExpandConstant('{app}\bin\soundbar_asio64.dll'))
 Filename: "{app}\bin\soundbar.exe"; Description: "Start SoundBar"; Flags: nowait postinstall skipifsilent
 
 [UninstallRun]
 Filename: "{sys}\taskkill.exe"; Parameters: "/IM soundbar.exe /F"; Flags: runhidden; RunOnceId: "StopWindow"
 Filename: "{sys}\taskkill.exe"; Parameters: "/IM soundbar-engine.exe /F"; Flags: runhidden; RunOnceId: "StopEngine"
+Filename: "{sys}\regsvr32.exe"; Parameters: "/u /s ""{app}\bin\soundbar_asio64.dll"""; Flags: runhidden waituntilterminated; RunOnceId: "UnregisterAsio"
 Filename: "{app}\bin\soundbar-helper.exe"; Parameters: "driver-remove ""{app}\driver\sbaudio.inf"""; Flags: runhidden waituntilterminated; RunOnceId: "RemoveDriver"
 
 [UninstallDelete]

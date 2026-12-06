@@ -357,6 +357,15 @@ bool Engine::open_devices(std::string& error) {
 
     open_vban();
     open_ext();
+    open_bridge();
+    // Virtual ASIO: DAW outputs → first virtual strip, first virtual bus → DAW inputs.
+    vasio_strip_ = vasio_bus_ = -1;
+    for (int s = 0; s < ns && vasio_strip_ < 0; ++s)
+        if (as_str(store_->get("strip[" + std::to_string(s) + "].type")) == "virtual") vasio_strip_ = s;
+    for (int b = 0; b < nb && vasio_bus_ < 0; ++b)
+        if (as_str(store_->get("bus[" + std::to_string(b) + "].type")) == "virtual") vasio_bus_ = b;
+    if (vasio_strip_ >= 0 && vasio_bus_ >= 0 && vasio_.open(engine_rate_))
+        strip_ptr_[static_cast<std::size_t>(vasio_strip_)] = strip_buf_[static_cast<std::size_t>(vasio_strip_)].data();
     devices_ready_.store(true);
     if (!master_->start([this](float* data, int frames, int channels) { mix_cycle(data, frames, channels); }, err)) {
         error = "master device: " + err;
@@ -364,6 +373,46 @@ bool Engine::open_devices(std::string& error) {
         return false;
     }
     return true;
+}
+
+void Engine::open_bridge() {
+    bridge_ = Bridge{};
+    const auto on = store_->get("hifi.bridge.on");
+    if (!on || !on->is_boolean() || !on->get<bool>()) return;
+    const std::string target = as_str(store_->get("hifi.bridge.device"));
+    if (target.empty()) return;
+    std::string err, source;
+    for (const auto& d : api_->list(err))
+        if (d.dir == Direction::input && d.name.rfind("SoundBar Hi-Fi Cable Output", 0) == 0) source = d.id;
+    if (source.empty()) return;  // driver not installed
+    DeviceConfig ic;
+    ic.id = source;
+    DeviceConfig oc;
+    oc.id = target;
+    oc.buffer_frames = as_int(store_->get("hifi.bridge.buffer"), 0);
+    auto in = api_->open(Direction::input, ic, err);
+    auto out = api_->open(Direction::output, oc, err);
+    if (!in || !out) return;
+    Bridge b;
+    b.in_ch = in->channels();
+    b.out_ch = out->channels();
+    b.first = std::clamp(as_int(store_->get("hifi.bridge.first_out"), 0), 0, std::max(0, b.out_ch - 1));
+    b.in = std::make_unique<InputPort>();
+    b.in->prepare(in->sample_rate(), engine_rate_, b.in_ch, max_block_);
+    b.out = std::make_unique<OutputPort>();
+    b.out->prepare(engine_rate_, out->sample_rate(), b.out_ch, std::max(out->buffer_frames(), 1024));
+    b.buf.assign(static_cast<std::size_t>(max_block_ * b.in_ch), 0.0f);
+    b.mapped.assign(static_cast<std::size_t>(max_block_ * b.out_ch), 0.0f);
+    InputPort* ip = b.in.get();
+    OutputPort* op = b.out.get();
+    if (!in->start([ip](float* data, int frames, int) { ip->push(data, frames); }, err)) return;
+    if (!out->start([op](float* data, int frames, int) { op->pull(data, frames); }, err)) {
+        in->stop();
+        return;
+    }
+    b.in_dev = std::move(in);
+    b.out_dev = std::move(out);
+    bridge_ = std::move(b);
 }
 
 void Engine::open_ext() {
@@ -562,6 +611,10 @@ void Engine::close_devices() {
         if (in.dev) in.dev->stop();
     for (auto& out : outputs_)
         if (out.dev) out.dev->stop();
+    vasio_.close();
+    if (bridge_.in_dev) bridge_.in_dev->stop();
+    if (bridge_.out_dev) bridge_.out_dev->stop();
+    bridge_ = Bridge{};
     for (auto& e : ext_) {
         if (e.send_dev) e.send_dev->stop();
         if (e.ret_dev) e.ret_dev->stop();
@@ -585,6 +638,11 @@ void Engine::mix_cycle(float* master_out, int frames, int channels) {
         const int n = std::min(frames - done, max_block_);
         for (std::size_t s = 0; s < strip_port_.size(); ++s)
             if (strip_port_[s] != nullptr) strip_port_[s]->pull(strip_buf_[s].data(), n, layout.strip_channels[s]);
+        if (vasio_.is_open() && vasio_strip_ >= 0) {
+            const auto vs = static_cast<std::size_t>(vasio_strip_);
+            if (strip_port_[vs] == nullptr) std::fill(strip_buf_[vs].begin(), strip_buf_[vs].begin() + n * layout.strip_channels[vs], 0.0f);
+            vasio_.read_add(strip_buf_[vs].data(), n, layout.strip_channels[vs]);
+        }
         for (int x = 0; x < 2; ++x) {
             ExtSlot& e = ext_[static_cast<std::size_t>(x)];
             if (!e.ret) {
@@ -615,6 +673,16 @@ void Engine::mix_cycle(float* master_out, int frames, int channels) {
         map_channels(bus_buf_[0].data(), layout.bus_channels[0], master_out + static_cast<std::ptrdiff_t>(done) * channels, channels, n);
         for (std::size_t b = 1; b < bus_port_.size(); ++b)
             if (bus_port_[b] != nullptr) bus_port_[b]->push(bus_buf_[b].data(), n, layout.bus_channels[b]);
+        if (bridge_.in && bridge_.out) {
+            bridge_.in->pull(bridge_.buf.data(), n, bridge_.in_ch);
+            std::fill(bridge_.mapped.begin(), bridge_.mapped.begin() + n * bridge_.out_ch, 0.0f);
+            for (int i = 0; i < n; ++i)
+                for (int c = 0; c < bridge_.in_ch && bridge_.first + c < bridge_.out_ch; ++c)
+                    bridge_.mapped[static_cast<std::size_t>(i * bridge_.out_ch + bridge_.first + c)] = bridge_.buf[static_cast<std::size_t>(i * bridge_.in_ch + c)];
+            bridge_.out->push(bridge_.mapped.data(), n, bridge_.out_ch);
+        }
+        if (vasio_.is_open() && vasio_bus_ >= 0)
+            vasio_.write(bus_buf_[static_cast<std::size_t>(vasio_bus_)].data(), n, layout.bus_channels[static_cast<std::size_t>(vasio_bus_)]);
         if (vban_.running())
             for (std::size_t b = 0; b < bus_buf_.size(); ++b) vban_.push_bus(static_cast<int>(b), bus_buf_[b].data(), n, layout.bus_channels[b]);
         const auto rb = static_cast<std::size_t>(rec_bus_.load(std::memory_order_relaxed));
@@ -631,7 +699,7 @@ void Engine::on_param_change(const std::string& key, const nlohmann::json& value
         const std::string restart = r->param->spec.value("restart", std::string());
         if (restart == "device" || restart == "engine") reopen_.store(true);
     }
-    if (key.rfind("vban.", 0) == 0 || key.rfind("fx.ext.", 0) == 0) reopen_.store(true);
+    if (key.rfind("vban.", 0) == 0 || key.rfind("fx.ext.", 0) == 0 || key.rfind("hifi.bridge.", 0) == 0) reopen_.store(true);
     if (key == "midi.in_device" || key == "midi.out_device") midi_reopen_.store(true);
     if (key == "volkeys.on") hotkeys_.set_volume_keys(value.is_boolean() && value.get<bool>());
     if (key.rfind("remote.mqtt.", 0) == 0) mqtt_restart_.store(true);
@@ -809,6 +877,7 @@ nlohmann::json Engine::status() {
             {"inputs", ins}, {"outputs", outs},
             {"vban", {{"running", vban_.running()}, {"packets_in", vban_.packets_in()}, {"packets_out", vban_.packets_out()}}},
             {"driver", {{"endpoints", driver_endpoints_.load()}}},
+            {"asio", {{"available", asio_available()}, {"virtual_link", vasio_.is_open()}, {"daw_active", vasio_.daw_active()}}},
             {"mqtt", {{"on", mqtt_ != nullptr}, {"connected", mqtt_ && mqtt_->connected()}, {"error", mqtt_ ? mqtt_->last_error() : std::string()}}}};
 }
 

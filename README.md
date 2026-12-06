@@ -10,8 +10,8 @@ The installer asks for the console design (A channel strips, B matrix, C focus) 
 | Phase | Content | State |
 |---|---|---|
 | 1 | Architecture, data model, App Manager, translations, release tooling | done |
-| 2 | Engine: WASAPI, MME and DirectSound devices, clock master A1, resampler + drift control, mixer, control protocol, web UI, window, App Manager | done – ASIO open (licence) |
-| 3 | Driver `sbaudio.sys`: 8 cables + Hi-Fi cable (8 ch, 8–384 kHz), helper, Device Checker ([docs/driver.md](docs/driver.md)) | built and test-signed in CI; **Microsoft attestation signing needs the publisher's EV certificate**; virtual ASIO and ASIO Bridge open (licence) |
+| 2 | Engine: WASAPI, MME and DirectSound devices, clock master A1, resampler + drift control, mixer, control protocol, web UI, window, App Manager | done, incl. ASIO |
+| 3 | Driver `sbaudio.sys`: 8 cables + Hi-Fi cable (8 ch, 8–384 kHz), helper, Device Checker ([docs/driver.md](docs/driver.md)) | built and test-signed in CI; **Microsoft attestation signing needs the publisher's EV certificate**; virtual ASIO (`soundbar_asio64.dll`) and ASIO Bridge built |
 | 4 | Channel DSP: EQ, 3-band EQ, compressor, gate, limiter, pan, Intellipan, voice modeler, karaoke, bus modes | done |
 | 5 | Reverb, multitap delay, multiband compressor, FX1/FX2, recorder (WAV, BWF, AIFF, FLAC, MP3), VBAN audio, text, MIDI, serial, video | done |
 | 6 | MIDI learn + feedback, macro buttons, global hotkeys, volume keys, remote DLL, web remote with pairing, MQTT + Home Assistant | done |
@@ -83,3 +83,7 @@ git push origin app-sb.language-pack-v1.0.0
 - The development machine (Linux) has no C/C++ compiler; CI builds and tests the C++ code and the driver. UI work: `node tools/ui-dev/mock-engine.mjs` serves the UI against a mock engine.
 - The project folder is on a network drive that does not support the file permissions git needs. The git data therefore lives locally in `~/.local/share/soundbar/SoundBar.git`; the `.git` file in the project folder points to it. On other machines simply clone from GitHub.
 - The secret release key exists only as a GitHub secret and in `~/.config/klangwerk/minisign-release.key` (created before the rename; `tools/release/new_signing_key.py` now uses `~/.config/soundbar/`) – back it up offline. The public part is `keys/soundbar-release.pub`.
+
+## Notices
+
+ASIO is a trademark and software of Steinberg Media Technologies GmbH. SoundBar uses the ASIO SDK under Steinberg's licence; the SDK is not part of this repository.
