@@ -5,6 +5,7 @@ import { paramRows } from './forms.js';
 import { h, Scope } from './dom.js';
 import { t, tp, enumLabel, paramLabel } from './i18n.js';
 import { fader, levelBar, toggle, meter, fmtDb } from './controls.js';
+import { deviceLabel } from './devicelabels.js';
 
 export function layoutInfo(store, counts) {
   const strips = [], buses = [];
@@ -128,7 +129,14 @@ export function deviceSelect(scope, store, key, devices, dir, { allowDefault = f
   const sel = h('select', { class: 'sb-sel', 'aria-label': t('ui.console.device') });
   const fill = () => {
     sel.replaceChildren(h('option', { value: '' }, allowDefault ? t('ui.console.default_device') : t('ui.console.no_device')));
-    for (const d of devices.filter((x) => x.dir === dir)) sel.append(h('option', { value: d.id }, d.name + (d.default ? ' *' : '')));
+    const list = devices.filter((x) => x.dir === dir);
+    const option = (d) => h('option', { value: d.id }, deviceLabel(d) + (d.default ? ' *' : ''));
+    const programs = list.filter((d) => d.kind === 'program');
+    const hardware = list.filter((d) => d.kind !== 'program');
+    // Running programs first, then everything else that is installed on this PC.
+    const ordered = [...programs.filter((d) => d.bus === 'running'), ...programs.filter((d) => d.bus !== 'running')];
+    if (programs.length === 0) sel.append(...hardware.map(option));
+    else sel.append(h('optgroup', { label: t('ui.console.group_devices') }, hardware.map(option)), h('optgroup', { label: t('ui.console.group_programs') }, ordered.map(option)));
     const cur = store.get(key, '');
     if (cur && ![...sel.options].some((o) => o.value === cur)) sel.append(h('option', { value: cur }, cur));
     sel.value = cur;
@@ -149,13 +157,13 @@ function stripA(scope, ctx, s) {
   return h('section', { class: 'sb-strip', 'aria-label': stripName(store, s) },
     h('div', { class: 'sb-strip-name sb-ellipsis', title: stripName(store, s) }, stripName(store, s)),
     routeButtons(scope, store, s, buses),
-    ...dynBars(scope, store, s),
+    ...(ctx.details ? dynBars(scope, store, s) : []),
     h('div', { class: 'sb-fader-row' }, f.el, meters(scope, hub, 'strip', s.index, ctx.stripChannels(s.index))),
     f.valueEl,
     h('div', { class: 'sb-row-3' },
       bind(scope, toggle(store, k('mute'), 'M', { cls: 'sb-m', title: t('ui.console.mute') })),
       bind(scope, toggle(store, k('solo'), 'S', { cls: 'sb-s', title: t('ui.console.solo') })),
-      bind(scope, toggle(store, k('mono'), 'Mo', { title: t('ui.console.mono') }))));
+      ctx.details ? bind(scope, toggle(store, k('mono'), 'Mo', { title: t('ui.console.mono') })) : null));
 }
 
 function busA(scope, ctx, b) {
@@ -334,11 +342,33 @@ function recorderBar(scope, ctx) {
     const r = await conn.request('recorder', { action: 'stop' });
     if (r.file) state.textContent = r.file;
   });
+  const details = h('label', { class: 'sb-details-toggle' }, h('input', { type: 'checkbox', checked: ctx.details }), t('ui.console.details'));
+  details.querySelector('input').addEventListener('change', (e) => {
+    try { localStorage.setItem('sb-details', e.target.checked ? '1' : '0'); } catch { /* storage unavailable */ }
+    window.dispatchEvent(new Event('sb-rerender'));
+  });
   return h('div', { class: 'sb-toolbar', role: 'toolbar', 'aria-label': t('ui.recorder.title') },
-    h('span', { class: 'sb-label' }, t('ui.recorder.title')), rec, stop, time, src, state);
+    h('span', { class: 'sb-label' }, t('ui.recorder.title')), rec, stop, time, src, state, details);
+}
+
+// Simple view: only what is in use – channels with a device, the first buses, no processing bars.
+// The "Details" switch shows everything.
+export function simplify(ctx) {
+  const { store } = ctx;
+  const live = (ctx.status.driver?.endpoints ?? 0) > 0 || (ctx.status.driver?.vb_cable ?? 0) > 0;
+  const used = ctx.strips.filter((s) => !s.virtual && store.get(`strip[${s.index}].in.device`, ''));
+  const strips = ctx.strips.filter((s) => (s.virtual ? live : used.length === 0 || used.includes(s)));
+  const hardware = ctx.buses.filter((b) => b.type !== 'virtual');
+  const virtual = ctx.buses.filter((b) => b.type === 'virtual');
+  const buses = [...hardware.filter((b, i) => i === 0 || store.get(`bus[${b.index}].out.device`, '')), ...virtual.slice(0, 1)];
+  return { strips, buses };
 }
 
 export function renderConsole(scope, ctx) {
+  let details = false;
+  try { details = localStorage.getItem('sb-details') === '1'; } catch { /* storage unavailable */ }
+  if (!details) ctx = { ...ctx, ...simplify(ctx) };
+  ctx = { ...ctx, details };
   const design = ctx.store.get('ui.console_design', 'strips');
   const body = design === 'matrix' ? designB(scope, ctx) : design === 'focus' ? designC(scope, ctx) : designA(scope, ctx);
   return h('div', { class: 'sb-console-wrap' }, recorderBar(scope, ctx), body);

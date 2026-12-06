@@ -1,6 +1,6 @@
 // Tiny DOM helpers – no framework.
 
-const SVG_TAGS = new Set(['svg', 'path', 'rect', 'circle', 'ellipse', 'line', 'g', 'defs', 'linearGradient', 'radialGradient', 'stop']);
+const SVG_TAGS = new Set(['svg', 'path', 'rect', 'circle', 'ellipse', 'line', 'g', 'defs', 'linearGradient', 'radialGradient', 'stop', 'text', 'polyline']);
 
 export function h(tag, props, ...children) {
   const el = document.createElementNS(SVG_TAGS.has(tag) ? 'http://www.w3.org/2000/svg' : 'http://www.w3.org/1999/xhtml', tag);

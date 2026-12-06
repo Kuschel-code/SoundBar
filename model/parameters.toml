@@ -72,6 +72,7 @@ accent        = { type = "color", def = "#7FA7E8", name = "Accent color", note =
 density       = { type = "enum", values = { compact = "Compact", comfortable = "Comfortable" }, def = "compact", name = "Density" }
 scale         = { type = "int", unit = "%", def = 100, range = [75, 200], hard = [50, 300], step = 5, name = "Scaling" }
 animations    = { type = "bool", def = true, name = "Animations" }
+now_playing   = { type = "bool", def = true, name = "Show what is playing", note = "Cover, title and artist of the music or video that plays on this PC, bottom left" }
 anim_ms       = { type = "int", unit = "ms", def = 120, range = [100, 150], hard = [0, 1000], step = 10, name = "Expand/collapse duration" }
 disabled_mode = { type = "enum", values = { hide = "hide", grey = "dim" }, def = "hide", name = "Disabled modules" }
 
@@ -92,6 +93,7 @@ unit       = { type = "enum", values = { db = "dB", percent = "%" }, def = "db",
 [engine]
 _name = "Audio engine"
 sr_source       = { type = "enum", values = { a1 = "from the A1 device", preferred = "force the preferred rate" }, def = "a1", restart = "engine", name = "Main sample rate source" }
+mute_app_source = { type = "bool", def = true, name = "Mute the original sound of captured programs", note = "A program that SoundBar captures is not heard twice (directly and through SoundBar). Turned off automatically if the capture would go silent." }
 sr              = { type = "int", unit = "Hz", def = 48000, range = [32000, 192000], hard = [8000, 768000], step = 1, presets = [32000, 44100, 48000, 88200, 96000, 176400, 192000], restart = "engine", vm = "/Option.sr", name = "Preferred sample rate" }
 asio_sr_mode    = { type = "enum", values = { driver = "Driver default", force = "force the preferred rate" }, def = "driver", feat = "api.asio", restart = "engine", vm = "/Option.ASIOsr", name = "ASIO sample rate" }
 wdm_exclusive_in = { type = "bool", def = false, restart = "engine", vm = "/Option.mode.exclusif", name = "WDM inputs exclusive" }
@@ -606,7 +608,7 @@ multitrack   = { type = "bool", def = false, vm = "mode.MultiTrack", name = "Mul
 prerec       = { type = "bool", def = false, feat = "rec.prerecord", name = "Pre-recording" }
 prerec_s     = { type = "int", unit = "s", def = 20, range = [10, 60], hard = [1, 3600], step = 1, feat = "rec.prerecord", name = "Pre-recording length" }
 stop_after_s = { type = "int", unit = "s", def = 0, range = [1, 86400], step = 1, special = { 0 = "off" }, name = "Stop after" }
-folder       = { type = "path", def = "", name = "Target folder", note = "empty = Documents\\SoundBar\\Recordings" }
+folder       = { type = "path", def = "", name = "Target folder", note = "empty = the Recordings folder inside the SoundBar installation folder" }
 pattern      = { type = "string", def = "SoundBar_{date}_{time}", name = "File name pattern" }
 play_on_load = { type = "bool", def = false, feat = "rec.player", vm = "mode.PlayOnLoad", name = "Play after loading" }
 loop         = { type = "bool", def = false, feat = "rec.player", vm = "mode.Loop", name = "Loop" }

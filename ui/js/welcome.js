@@ -3,16 +3,18 @@
 // The choice is written to ui.console_design / ui.theme / ui.accent; ui.welcome_done keeps it from coming back.
 
 import { h, icons } from './dom.js';
-import { t, enumLabel } from './i18n.js';
+import { t, enumLabel, setCatalog } from './i18n.js';
 import { enableDrag, windowButtons } from './winchrome.js';
+import { suggest } from './analyze.js';
+import { deviceLabel } from './devicelabels.js';
+import { layoutInfo, stripName, busName } from './console.js';
 
 const DESIGNS = [
   { key: 'strips', desc: 'ui.welcome.strips_desc' },
   { key: 'matrix', desc: 'ui.welcome.matrix_desc' },
   { key: 'focus', desc: 'ui.welcome.focus_desc' },
 ];
-const ACCENTS = ['#7FA7E8', '#5CC0B8', '#8FD16B', '#E0B050', '#E5865B', '#E27A9C', '#B28CE8', '#9AA3AE'];
-const THEMES = ['dark', 'light', 'contrast'];
+const LANGUAGES = [['en', 'English'], ['zh-Hans', '简体中文'], ['zh-Hant', '繁體中文'], ['hi', 'हिन्दी'], ['es', 'Español'], ['ar', 'العربية'], ['fr', 'Français'], ['bn', 'বাংলা'], ['pt-BR', 'Português (Brasil)'], ['ru', 'Русский'], ['id', 'Bahasa Indonesia'], ['ur', 'اردو'], ['de', 'Deutsch'], ['ja', '日本語'], ['mr', 'मराठी'], ['vi', 'Tiếng Việt'], ['te', 'తెలుగు'], ['ha', 'Hausa'], ['tr', 'Türkçe'], ['pa', 'ਪੰਜਾਬੀ'], ['sw', 'Kiswahili'], ['fil', 'Filipino'], ['ta', 'தமிழ்'], ['fa', 'فارسی'], ['ko', '한국어'], ['th', 'ไทย'], ['it', 'Italiano'], ['gu', 'ગુજરાતી'], ['pl', 'Polski'], ['uk', 'Українська'], ['nl', 'Nederlands']];
 
 let shown = false;
 
@@ -106,7 +108,59 @@ function intro(ctx, overlay, next) {
   return root;
 }
 
-// ─── Design and looks ────────────────────────────────────────────────────────
+// ─── Language ────────────────────────────────────────────────────────────────
+
+// Downloads the Language Pack once (the engine falls back to the copy of the installer when offline).
+async function installLanguage(ctx, code, say) {
+  const { conn, store } = ctx;
+  const find = async () => ((await conn.request('apps')).apps || []).find((a) => a.id === 'sb.language-pack');
+  let app = await find();
+  if (!app || (app.state !== 'installed' && app.state !== 'update')) {
+    say(t('ui.state.downloading'));
+    let r = await conn.request('app_install', { app: 'sb.language-pack' });
+    if (!r.ok) {
+      await conn.request('apps_refresh');
+      r = await conn.request('app_install', { app: 'sb.language-pack' });
+    }
+    if (!r.ok) return r.error || 'error';
+    for (let i = 0; ; i++) {
+      await wait(800);
+      app = await find();
+      if (app && !app.busy && (app.state === 'installed' || app.state === 'update')) break;
+      if (i > 100) return 'timeout';
+    }
+  }
+  store.set('app.language', code);
+  const cat = await conn.request('i18n', {});
+  if (cat.ok) setCatalog(cat);
+  return '';
+}
+
+function languageStep(ctx, choice, next) {
+  const note = h('p', { class: 'sb-welcome-sub', role: 'status' });
+  const grid = h('div', { class: 'sb-lang-grid', role: 'radiogroup', 'aria-label': t('ui.welcome.language_title') },
+    LANGUAGES.map(([code, native]) => {
+      const b = h('button', { type: 'button', class: 'sb-lang', role: 'radio', lang: code, dir: 'auto', 'aria-checked': String(choice.language === code),
+        onclick: () => {
+          choice.language = code;
+          for (const x of grid.children) x.setAttribute('aria-checked', String(x === b));
+        } }, native);
+      return b;
+    }));
+  const go = h('button', { type: 'button', class: 'sb-welcome-btn', onclick: async () => {
+    go.disabled = true;
+    if (choice.language !== 'en') {
+      const err = await installLanguage(ctx, choice.language, (m) => { note.textContent = m; });
+      if (err) { note.textContent = err; choice.language = 'en'; go.disabled = false; go.textContent = t('ui.welcome.next'); return; }
+    } else {
+      ctx.store.set('app.language', 'en');
+    }
+    next();
+  } }, t('ui.welcome.next'));
+  return h('div', { class: 'sb-welcome-step' }, h('h2', null, t('ui.welcome.language_title')), grid, note, go);
+}
+
+// ─── Design ──────────────────────────────────────────────────────────────────
 
 function designStep(ctx, choice, next) {
   const group = h('div', { class: 'sb-design-cards', role: 'radiogroup', 'aria-label': t('ui.welcome.design_title') });
@@ -122,38 +176,39 @@ function designStep(ctx, choice, next) {
   const go = h('button', { type: 'button', class: 'sb-welcome-btn', onclick: next }, t('ui.welcome.next'));
   return h('div', { class: 'sb-welcome-step' },
     h('h2', null, t('ui.welcome.design_title')),
-    h('p', { class: 'sb-welcome-sub' }, t('ui.welcome.design_hint')),
+    p(t('ui.welcome.design_hint')),
     group, go);
 }
 
-function lookStep(ctx, choice, finish) {
-  const { store } = ctx;
-  const themes = h('div', { class: 'sb-chips', role: 'radiogroup', 'aria-label': t('ui.settings.theme') },
-    THEMES.map((th) => {
-      const b = h('button', { type: 'button', class: 'sb-chip', role: 'radio', 'aria-checked': String(choice.theme === th), onclick: () => {
-        choice.theme = th;
-        store.set('ui.theme', th);  // live: the whole screen changes with it
-        for (const x of themes.children) x.setAttribute('aria-checked', String(x === b));
-      } }, enumLabel('ui.theme', th));
-      return b;
-    }));
-  const swatches = h('div', { class: 'sb-swatches', role: 'radiogroup', 'aria-label': t('ui.settings.accent_color') },
-    ACCENTS.map((c) => {
-      const b = h('button', { type: 'button', class: 'sb-swatch', role: 'radio', 'aria-label': c, 'aria-checked': String(choice.accent.toLowerCase() === c.toLowerCase()),
-        style: { '--c': c }, onclick: () => {
-          choice.accent = c;
-          store.set('ui.accent', c);
-          for (const x of swatches.children) x.setAttribute('aria-checked', String(x === b));
-        } });
-      return b;
-    }));
+const p = (text) => h('p', { class: 'sb-welcome-sub' }, text);
+
+// ─── "Looking at this PC": which connector has what ──────────────────────────
+
+// The devices SoundBar will use, found from what Windows reports. Applied when the user continues.
+export function planDevices(ctx) {
+  const { store, devices } = ctx;
+  const found = suggest(devices);
+  const { strips, buses } = layoutInfo(store, ctx.counts);
+  const hwBuses = buses.filter((b) => b.type !== 'virtual');
+  const hwStrip = strips.find((s) => !s.virtual);
+  const plan = [];
+  if (found.a1 && hwBuses[0]) plan.push({ key: `bus[${hwBuses[0].index}].out.device`, label: busName(store, hwBuses[0]), device: found.a1 });
+  if (found.a2 && hwBuses[1]) plan.push({ key: `bus[${hwBuses[1].index}].out.device`, label: busName(store, hwBuses[1]), device: found.a2 });
+  if (found.mic && hwStrip) plan.push({ key: `strip[${hwStrip.index}].in.device`, label: stripName(store, hwStrip), device: found.mic });
+  return plan;
+}
+
+function scanStep(ctx, choice, finish) {
+  const plan = planDevices(ctx);
+  const rows = plan.map((r, i) => h('li', { class: 'sb-scan-row', style: { '--i': String(i) } },
+    h('span', { class: 'sb-scan-to sb-mono' }, r.label),
+    h('span', { class: 'sb-scan-dev' }, deviceLabel(r.device))));
+  choice.plan = plan;
   const go = h('button', { type: 'button', class: 'sb-welcome-btn', onclick: finish }, t('ui.welcome.finish'));
   return h('div', { class: 'sb-welcome-step' },
-    h('h2', null, t('ui.welcome.look_title')),
-    h('div', { class: 'sb-look' },
-      h('div', { class: 'sb-look-row' }, h('div', { class: 'sb-set-label' }, t('ui.settings.theme')), themes),
-      h('div', { class: 'sb-look-row' }, h('div', { class: 'sb-set-label' }, t('ui.settings.accent_color')), swatches)),
-    go);
+    h('h2', null, t('ui.welcome.scan_title')),
+    h('ul', { class: 'sb-scan' }, rows),
+    p(t('ui.welcome.scan_hint')), go);
 }
 
 // ─── Entry ───────────────────────────────────────────────────────────────────
@@ -162,8 +217,10 @@ export function showWelcome(ctx, done) {
   if (shown) return;
   shown = true;
   const { store } = ctx;
-  const choice = { design: store.get('ui.console_design', 'strips'), theme: store.get('ui.theme', 'dark'), accent: store.get('ui.accent', '#7FA7E8') || '#7FA7E8' };
-  const dots = h('div', { class: 'sb-welcome-dots', 'aria-hidden': 'true' }, [0, 1, 2].map(() => h('span')));
+  const system = (navigator.language || 'en').toLowerCase();
+  const guess = LANGUAGES.find(([c]) => c.toLowerCase() === system) || LANGUAGES.find(([c]) => c.toLowerCase() === system.split('-')[0]) || LANGUAGES[0];
+  const choice = { language: guess[0], design: store.get('ui.console_design', 'strips'), plan: [] };
+  const dots = h('div', { class: 'sb-welcome-dots', 'aria-hidden': 'true' }, [0, 1, 2, 3].map(() => h('span')));
   const body = h('div', { class: 'sb-welcome-body' });
   const top = h('div', { class: 'sb-welcome-top' });
   enableDrag(top);
@@ -172,22 +229,26 @@ export function showWelcome(ctx, done) {
   const overlay = h('div', { class: 'sb-welcome', role: 'dialog', 'aria-modal': 'true', 'aria-label': t('ui.welcome.title') }, h('div', { class: 'sb-welcome-bg' }), top, body, dots);
   document.body.append(overlay);
 
-  let step = 0;
   const steps = [
     () => intro(ctx, overlay, () => go(1)),
-    () => designStep(ctx, choice, () => go(2)),
-    () => lookStep(ctx, choice, finish),
+    () => languageStep(ctx, choice, () => go(2)),
+    () => designStep(ctx, choice, () => go(3)),
+    () => scanStep(ctx, choice, finish),
   ];
-  const go = (n) => {
-    step = n;
+  const go = async (n) => {
+    if (n === 3) {  // the device list may have changed since the page was loaded
+      const r = await ctx.conn.request('devices');
+      if (r.ok) ctx.devices = r.devices || ctx.devices;
+    }
     body.replaceChildren(steps[n]());
     [...dots.children].forEach((d, i) => d.classList.toggle('on', i === n));
     overlay.dataset.step = String(n);
-    const focus = body.querySelector('input:checked, .sb-chip, .sb-welcome-btn');
+    const focus = body.querySelector('input:checked, .sb-lang[aria-checked="true"], .sb-welcome-btn');
     if (n > 0 && focus) focus.focus({ preventScroll: true });
   };
   const finish = async () => {
     store.set('ui.console_design', choice.design);
+    for (const r of choice.plan) if (!store.get(r.key, '')) store.set(r.key, r.device.id);  // never override what the user set
     store.set('ui.welcome_done', true);
     done();
     if (!reduced(store)) {

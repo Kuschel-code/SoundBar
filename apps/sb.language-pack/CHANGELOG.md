@@ -2,6 +2,10 @@
 
 Format: one section `## <version>` per release; the app workflow uses it as the release text.
 
+## 1.4.0
+
+- Texts of the new welcome screen (language, devices), device kinds, Equalizer, updates, categories and the Details switch in every language.
+
 ## 1.3.0
 
 - Translation of the new window button (Minimize) in every language. The pack is now also built into the SoundBar installer, so all languages are available right after installing.

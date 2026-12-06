@@ -7,6 +7,7 @@ format = 1
 
 [ui.nav]
 console = "Console"
+eq = "Equalizer"
 macros = "Macros"
 matrix = "Matrix"
 patch = "Patch"
@@ -27,6 +28,7 @@ save = "Save"
 reset = "Reset to default"
 close = "Close"
 minimize = "Minimize"
+browse = "Browse …"
 search = "Search"
 retry = "Try again"
 check_now = "Check now"
@@ -80,6 +82,9 @@ updates_count = { one = "{n} update", other = "{n} updates" }
 missing_for_profile = { one = "{n} app is missing for “{profile}”", other = "{n} apps are missing for “{profile}”" }
 
 [ui.console]
+group_devices = "Devices"
+details = "Details"
+group_programs = "Programs"
 more = "More: sends, 3-band EQ, karaoke, voice, Intellipan"
 input_default = "Input {n}"
 virtual_default = "Virtual {n}"
@@ -147,6 +152,8 @@ title = "Scenes"
 crossfade = "Crossfade"
 
 [ui.settings]
+cat_network = "Network & remote"
+cat_control = "Controllers & keys"
 web_remote = "Web remote"
 pair_device = "Pair a phone or tablet"
 pair_pin = "PIN {pin} – open {url} on the device (valid for 2 minutes)."
@@ -268,6 +275,13 @@ skip = "Skip this version"
 rolled_back = "Version {version} did not start correctly. SoundBar went back to {previous}."
 rejected_signature = "The update was rejected: the signature is invalid."
 rejected_checksum = "The update was rejected: a checksum does not match."
+title = "Updates"
+current = "Installed version: {version}"
+checking = "Looking for updates …"
+up_to_date = "SoundBar is up to date."
+install = "Download and install"
+installing = "Downloading and checking the installer …"
+started = "The installer has started."
 
 [ui.status]
 connecting = "Connecting …"
@@ -290,3 +304,15 @@ focus_desc = "One channel large – for streamers with soundboard and scenes."
 next = "Continue"
 look_title = "Make it yours"
 finish = "Start mixing"
+language_title = "Choose your language"
+scan_title = "This is what SoundBar found on your PC"
+scan_hint = "Real speakers and microphones were picked; virtual devices are skipped. You can change everything under Settings."
+
+[ui.kind]
+speakers = "Speakers"
+headphones = "Headphones"
+headset = "Headset"
+microphone = "Microphone"
+line = "Line"
+digital = "Digital"
+onboard = "Built-in"

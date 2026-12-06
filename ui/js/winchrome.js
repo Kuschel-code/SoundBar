@@ -25,3 +25,18 @@ export function windowButtons() {
     h('button', { type: 'button', class: 'sb-winbtn', title: t('ui.action.minimize'), 'aria-label': t('ui.action.minimize'), onclick: () => wv.postMessage('minimize') }, icons.minimize()),
     h('button', { type: 'button', class: 'sb-winbtn sb-winclose', title: t('ui.action.close'), 'aria-label': t('ui.action.close'), onclick: () => wv.postMessage('close') }, icons.close()));
 }
+
+// Folder dialog of Windows (the window asks the shell for it). Resolves with the path, or '' when cancelled.
+export function pickFolder() {
+  const wv = host();
+  if (!wv) return Promise.resolve('');
+  return new Promise((resolve) => {
+    const onMessage = (e) => {
+      if (typeof e.data !== 'string' || !e.data.startsWith('folder:')) return;
+      wv.removeEventListener('message', onMessage);
+      resolve(e.data.slice(7));
+    };
+    wv.addEventListener('message', onMessage);
+    wv.postMessage('pick-folder');
+  });
+}

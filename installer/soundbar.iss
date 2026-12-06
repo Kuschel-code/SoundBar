@@ -56,6 +56,10 @@ Name: "driver"; Description: "Own virtual audio devices (optional, only in Windo
 [Files]
 Source: "{#SourceDir}\*"; DestDir: "{app}"; Flags: recursesubdirs createallsubdirs ignoreversion
 
+; Recordings go here by default: every user may write to it.
+[Dirs]
+Name: "{app}\Recordings"; Permissions: users-modify
+
 [Icons]
 Name: "{group}\SoundBar"; Filename: "{app}\bin\soundbar.exe"
 Name: "{group}\SoundBar Self-test"; Filename: "{sys}\WindowsPowerShell\v1.0\powershell.exe"; \
@@ -82,3 +86,5 @@ Filename: "{app}\bin\soundbar-helper.exe"; Parameters: "driver-remove ""{app}\dr
 
 [UninstallDelete]
 Type: files; Name: "{app}\defaults.json"
+; Apps the user installed live in the user profile; they go with SoundBar.
+Type: filesandordirs; Name: "{localappdata}\SoundBar\apps"
