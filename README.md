@@ -2,9 +2,9 @@
 
 Virtual audio mixer for Windows 10/11 with its own virtual drivers – the feature set of Voicemeeter Potato + VB-Cable A–D + Hi-Fi Cable, but every count, every range and every feature can be set freely and switched off. Extra features come as **apps** from GitHub and are installed, updated and configured with one button in the **App Manager**. The interface is in English; the **language pack** app adds 30 more languages. A complete rewrite with no code from the old version.
 
-## Status: 1.0.0-alpha.3
+## Status: 1.0.0-alpha.4
 
-Download: **SoundBar-Setup-1.0.0-alpha.3.exe** under [Releases](https://github.com/Kuschel-code/SoundBar/releases) (Windows 10 2004+ / 11, x64).
+Download: **SoundBar-Setup-1.0.0-alpha.4.exe** under [Releases](https://github.com/Kuschel-code/SoundBar/releases) (Windows 10 2004+ / 11, x64).
 The installer asks for the console design (A channel strips, B matrix, C focus) and optionally installs the virtual audio driver.
 
 | Phase | Content | State |
@@ -15,7 +15,7 @@ The installer asks for the console design (A channel strips, B matrix, C focus) 
 | 4 | Channel DSP: EQ, 3-band EQ, compressor, gate, limiter, pan, Intellipan, voice modeler, karaoke, bus modes | done |
 | 5 | Reverb, multitap delay, multiband compressor, FX1/FX2, recorder (WAV, BWF, AIFF, FLAC, MP3), VBAN audio, text, MIDI, serial, video | done |
 | 6 | MIDI learn + feedback, macro buttons, global hotkeys, volume keys, remote DLL, web remote with pairing, MQTT + Home Assistant | done |
-| 7 | Installer with design choice and driver task, profiles, release pipeline | done – interface in 31 languages; data-model labels mostly English outside English/German |
+| 7 | Installer with design choice and driver task, profiles, release pipeline | done – interface in 31 languages; all texts complete in English, German, Spanish, French, Portuguese, Italian, Russian, Chinese and Japanese |
 
 What is "open" is tracked in [docs/deviations.md](docs/deviations.md) and the app catalog ([docs/app-catalog.md](docs/app-catalog.md)).
 
@@ -57,11 +57,11 @@ After changing `model/*.toml`, `i18n/ui.toml` or a translation, run the generato
 SoundBar itself (the version must match `version.json`):
 
 ```bash
-git tag v1.0.0-alpha.3
+git tag v1.0.0-alpha.4
 ```
 
 ```bash
-git push origin v1.0.0-alpha.3
+git push origin v1.0.0-alpha.4
 ```
 
 `release.yml` builds on Windows, creates the full package and the delta, signs the manifest and the checksums with minisign and creates the release. Without a tag (started manually) it is a dry run.
