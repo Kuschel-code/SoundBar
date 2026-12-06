@@ -794,6 +794,7 @@ void Engine::wait_for_shutdown() {
 }
 
 nlohmann::json Engine::meters() {
+    std::lock_guard<std::recursive_mutex> lock(lock_);
     nlohmann::json strips = nlohmann::json::array(), buses = nlohmann::json::array();
     const MixerLayout& l = mixer_.layout();
     for (int s = 0; s < mixer_.strips(); ++s) {
@@ -861,6 +862,8 @@ nlohmann::json Engine::devices() {
 }
 
 nlohmann::json Engine::status() {
+    // Callers outside the control path (tests, the window) must not race with a device reopen.
+    std::lock_guard<std::recursive_mutex> lock(lock_);
     nlohmann::json ins = nlohmann::json::array(), outs = nlohmann::json::array();
     for (const auto& in : inputs_)
         ins.push_back({{"strip", in.strip}, {"device", in.dev->info().name}, {"sample_rate", in.dev->sample_rate()},
