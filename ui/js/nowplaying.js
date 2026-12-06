@@ -4,6 +4,15 @@
 import { h } from './dom.js';
 
 let instance = null;
+const listeners = new Set();
+let latest = { playing: false };
+
+// What plays on this PC right now (the same information the bottom-left widget shows); tracks use it for their picture.
+export function onMedia(fn) {
+  listeners.add(fn);
+  fn(latest);
+  return () => listeners.delete(fn);
+}
 
 export function nowPlaying(ctx) {
   if (instance) return instance.el;
@@ -45,8 +54,11 @@ export function nowPlaying(ctx) {
             if (r.thumb) { cover.src = r.thumb; cover.classList.add('has'); haveCover = true; }
             base = { position: r.position, duration: r.duration, at: performance.now(), playing: r.playing };
             show(!!r.playing && !!(r.title || r.artist));
+            latest = { playing: !!r.playing && !!(r.title || r.artist), title: r.title || '', artist: r.artist || '', app: String(r.app || ''), cover: cover.classList.contains('has') ? cover.src : '' };
+            for (const fn of listeners) fn(latest);
           } else {
             show(false);
+            if (latest.playing) { latest = { playing: false }; for (const fn of listeners) fn(latest); }
           }
         }
       }

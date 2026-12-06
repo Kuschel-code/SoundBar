@@ -63,3 +63,8 @@ Important rules: never touch or print the private release key; no downloads with
 ## Checklist for 1.0.0-alpha.14
 
 18. **Update at every start:** with a newer release on GitHub, starting SoundBar (about 4 s after the engine starts) downloads, verifies and runs the installer silently (one Windows approval), SoundBar restarts on the new version and keeps its settings. It tries each version only once (`%LOCALAPPDATA%\SoundBar\downloads\auto-update-tried.txt`); Settings → Updates → Mode = notify/off turns it off.
+
+## Checklist for 1.0.0-alpha.15
+
+19. **One console design:** every track is a row from left to right: picture on the left (cover and title of what plays when the track is fed from a program such as Spotify, otherwise a letter badge), name, horizontal level bar with the fader on it, M/S. Clicking a row shows its settings on the right. The design choice is gone from the welcome screen and the settings.
+20. **Search in the device picker:** the device list of a track has a search box; typing "spot" finds Spotify among the programs.
