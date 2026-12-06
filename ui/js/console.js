@@ -6,6 +6,7 @@ import { h, Scope } from './dom.js';
 import { t, tp, enumLabel, paramLabel } from './i18n.js';
 import { fader, levelBar, toggle, meter, fmtDb } from './controls.js';
 import { deviceLabel } from './devicelabels.js';
+import { hasApp } from './features.js';
 
 export function layoutInfo(store, counts) {
   const strips = [], buses = [];
@@ -120,9 +121,27 @@ function moreDsp(scope, ctx, s) {
     if (!d.open || built) return;
     built = true;
     const k = (p) => `strip[${s.index}].${p}`;
-    d.append(paramRows(scope, ctx, [k('send'), k('eq3'), k('karaoke'), k('voice'), k('ip_color'), k('ip_mod'), k('pan')], { arrays: true, exclude: [k('pan.x')] }));
+    const groups = [k('send'), k('eq3'), k('karaoke'), k('voice'), k('ip_color'), k('ip_mod'), k('pan')];
+    // Tools of the optional apps appear when the app is installed.
+    if (hasApp(ctx, 'sb.voice-tools')) groups.push(k('deesser'), k('expander'), k('exciter'), k('saturation'));
+    if (hasApp(ctx, 'sb.loudness')) groups.push(k('loudnorm'));
+    if (hasApp(ctx, 'sb.ducking')) groups.push(k('duck'));
+    d.append(paramRows(scope, ctx, groups, { arrays: true, exclude: [k('pan.x'), k('duck.source')] }));
+    if (hasApp(ctx, 'sb.ducking')) d.append(triggerRow(scope, ctx, k('duck.source'), s.index));
   });
   return d;
+}
+
+// Which channel triggers the ducking: "1" … "n" (counted over all channels), empty = none.
+function triggerRow(scope, ctx, key, self) {
+  const { store } = ctx;
+  const sel = h('select', { class: 'sb-sel', 'aria-label': paramLabel(key.replace(/^strip\[\d+\]/, 'strip[]')) },
+    h('option', { value: '' }, t('ui.console.no_device')),
+    ctx.strips.filter((x) => x.index !== self).map((x) => h('option', { value: String(x.index + 1) }, stripName(store, x))));
+  sel.value = String(store.get(key, '') || '');
+  sel.addEventListener('change', () => store.set(key, sel.value));
+  scope.add(store.watch(key, (v) => { sel.value = String(v || ''); }));
+  return h('div', { class: 'sb-set-row' }, h('div', { class: 'sb-set-label' }, paramLabel(key.replace(/^strip\[\d+\]/, 'strip[]'))), h('div', { class: 'sb-set-ctl' }, sel));
 }
 
 export function deviceSelect(scope, store, key, devices, dir, { allowDefault = false } = {}) {
@@ -175,11 +194,14 @@ function busA(scope, ctx, b) {
     ['off', 'mono', 'swap'].map((v) => h('option', { value: v }, enumLabel(k('mono'), v))));
   mono.addEventListener('change', () => store.set(k('mono'), mono.value));
   scope.add(store.watch(k('mono'), (v) => { mono.value = v; }));
+  const lufs = hasApp(ctx, 'sb.loudness') ? h('div', { class: 'sb-mono sb-lufs', title: 'LUFS' }, '– LUFS') : null;
+  if (lufs) scope.add(hub.onData((d) => { const v = d.lufs?.buses?.[b.index]; lufs.textContent = v > -100 ? `${v.toFixed(1)} LUFS` : '– LUFS'; }));
   return h('section', { class: 'sb-strip sb-bus', 'aria-label': busName(store, b) },
     h('div', { class: 'sb-strip-name sb-ellipsis' }, busName(store, b)),
     mono,
     h('div', { class: 'sb-fader-row' }, f.el, meters(scope, hub, 'bus', b.index, 2)),
     f.valueEl,
+    lufs,
     h('div', { class: 'sb-row-3' }, bind(scope, toggle(store, k('mute'), 'M', { cls: 'sb-m', title: t('ui.console.mute') }))));
 }
 

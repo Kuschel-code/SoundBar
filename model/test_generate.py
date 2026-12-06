@@ -188,8 +188,8 @@ class RulesFindErrors(ErrorAssertions):
         self.assertError(rep, "must be preinstalled")
 
     def test_engine_component_requires_audio_permission(self):
-        rep = build_with(apps=('components  = ["engine", "ui"]\npermissions = ["audio.process"]\nfeatures    = ["strip.ducking"]',
-                               'components  = ["engine", "ui"]\npermissions = []\nfeatures    = ["strip.ducking"]'))
+        rep = build_with(apps=('components  = ["engine", "ui"]\npermissions = ["audio.process", "files.user"]\nfeatures    = ["rec.soundboard"',
+                               'components  = ["engine", "ui"]\npermissions = ["files.user"]\nfeatures    = ["rec.soundboard"'))
         self.assertError(rep, "audio.process")
 
     def test_feature_from_other_app_needs_depends(self):

@@ -2,6 +2,7 @@
 
 import { h, Scope } from './dom.js';
 import { t, tp } from './i18n.js';
+import { setInstalledApps } from './features.js';
 
 const FILTERS = ['all', 'installed', 'updates', 'available'];
 
@@ -105,6 +106,7 @@ export function renderApps(scope, ctx) {
     const r = await conn.request('apps');
     data = r.ok ? r : { apps: [], error: r.error };
     for (const a of data.apps) a.busy = false;
+    setInstalledApps(ctx, data.apps);
     draw();
   };
 

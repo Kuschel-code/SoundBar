@@ -490,8 +490,8 @@
 
 | Path | Name | Default | Range | Limit | Step | Unit | Restart | Switch | Voicemeeter |
 |---|---|---|---|---|---|---|---|---|---|
-| `bus[].hrtf.sofa` | SOFA file (empty = built-in) | empty | file/folder | = |  |  |  | `bus.hrtf`<br>app Headphones |  |
-| `bus[].hrtf.room` | Room amount | 20 | 0 … 100 | = | 1 | % |  | `bus.hrtf`<br>app Headphones |  |
+| `bus[].hrtf.sofa` | SOFA file (empty = built-in) | empty | file/folder | = |  |  |  | `bus.hrtf` |  |
+| `bus[].hrtf.room` | Room amount | 20 | 0 … 100 | = | 1 | % |  | `bus.hrtf` |  |
 
 ### AutoEQ (`bus.autoeq`)
 

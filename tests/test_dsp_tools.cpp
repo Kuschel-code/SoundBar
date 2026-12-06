@@ -205,3 +205,22 @@ TEST_CASE("The strip chain runs all tools without producing garbage") {
     CHECK(chain.level_db() < 0.0f);
     CHECK(chain.lufs_momentary() > -60.0f);
 }
+
+#include "sb/engine/autoeq.hpp"
+
+TEST_CASE("AutoEQ files are parsed into EQ filters") {
+    const auto eq = sb::engine::parse_autoeq(
+        "Preamp: -6.2 dB\n"
+        "Filter 1: ON PK Fc 31 Hz Gain 3.5 dB Q 1.41\n"
+        "Filter 2: ON LSC Fc 105 Hz Gain -2.1 dB Q 0.70\n"
+        "Filter 3: OFF HSC Fc 10000 Hz Gain 4 dB\n"
+        "Filter 4: ON XX Fc 500 Hz Gain 1 dB\n");
+    CHECK(eq.preamp_db == doctest::Approx(-6.2));
+    REQUIRE(eq.filters.size() == 3);
+    CHECK(eq.filters[0].type == "peak");
+    CHECK(eq.filters[0].freq == doctest::Approx(31));
+    CHECK(eq.filters[1].type == "lshelf");
+    CHECK(eq.filters[1].gain == doctest::Approx(-2.1));
+    CHECK_FALSE(eq.filters[2].on);
+    CHECK(eq.filters[2].type == "hshelf");
+}

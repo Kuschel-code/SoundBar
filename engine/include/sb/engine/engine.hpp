@@ -102,6 +102,7 @@ public:
     nlohmann::json macro(const nlohmann::json& req);
     nlohmann::json device_test(const nlohmann::json& req);
     nlohmann::json vban_video(const nlohmann::json& req);
+    nlohmann::json autoeq(const nlohmann::json& req);
     std::uint64_t cycles() const { return cycles_.load(); }
 
 private:

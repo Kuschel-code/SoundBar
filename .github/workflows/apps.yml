@@ -74,6 +74,13 @@ jobs:
       # Authenticode signing of the DLL/EXE follows once the certificate is available
       # (docs/architecture.md 6.6 and 11.5). Without it the App Manager checks minisign + SHA-256 only.
 
+      - name: Feature pack (the code is built into SoundBar, the package switches it on)
+        if: hashFiles(format('apps/{0}/feature-pack', steps.tag.outputs.app_id)) != ''
+        shell: bash
+        run: |
+          mkdir -p build/stage/ui
+          printf '// Feature pack: nothing to load, the feature itself is part of SoundBar.\nexport default {};\n' > build/stage/ui/index.js
+
       - name: Prepare data files (prepare.py, e.g. the language pack)
         if: hashFiles(format('apps/{0}/prepare.py', steps.tag.outputs.app_id)) != ''
         shell: bash

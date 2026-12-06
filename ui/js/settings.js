@@ -4,6 +4,7 @@ import { h, Scope } from './dom.js';
 import { t, paramLabel, enumLabel, availableLanguages } from './i18n.js';
 import { deviceSelect, layoutInfo, stripName, busName } from './console.js';
 import { paramRows, paramTable, boolChips, schemaFor } from './forms.js';
+import { hasApp } from './features.js';
 
 function enumSelect(scope, store, key, values) {
   const sel = h('select', { class: 'sb-sel', 'aria-label': paramLabel(key) }, values.map((v) => h('option', { value: v }, enumLabel(key, v))));
@@ -63,8 +64,32 @@ function effects(scope, ctx) {
 }
 
 function busesGroup(scope, ctx, buses) {
+  const fields = ['mode', 'mono', 'limit', 'delay'];
+  if (hasApp(ctx, 'sb.bass-shaker')) fields.unshift('type');
   return group(t('ui.settings.buses'),
-    paramTable(scope, ctx, 'bus[*]', { fields: ['mode', 'mono', 'limit', 'delay'], rowLabel: (i) => busName(ctx.store, buses[i] || { index: i }) }));
+    paramTable(scope, ctx, 'bus[*]', { fields, rowLabel: (i) => busName(ctx.store, buses[i] || { index: i }) }));
+}
+
+// Headphone crossfeed + AutoEQ (Headphones app) and the bass shaker bus type (Bass Shaker app).
+function busToolsGroup(scope, ctx, buses) {
+  const { store, conn } = ctx;
+  const phones = hasApp(ctx, 'sb.headphones'), shaker = hasApp(ctx, 'sb.bass-shaker');
+  if (!phones && !shaker) return null;
+  const blocks = [];
+  for (const b of buses.filter((x) => x.type !== 'virtual')) {
+    const k = (p) => `bus[${b.index}].${p}`;
+    const status = h('span', { class: 'sb-hint', role: 'status' });
+    blocks.push(h('h3', null, busName(store, b)));
+    if (phones) {
+      blocks.push(paramRows(scope, ctx, [k('crossfeed'), k('autoeq')], { exclude: [] }),
+        h('div', { class: 'sb-row-3' }, h('button', { type: 'button', class: 'sb-btn', onclick: async () => {
+          const r = await conn.request('autoeq', { bus: b.index });
+          status.textContent = r.ok ? `${r.filters} ✓` : (r.error || '');
+        } }, t('ui.action.apply')), status));
+    }
+    if (shaker && store.get(k('type'), 'hardware') === 'shaker') blocks.push(paramRows(scope, ctx, [k('shaker')]));
+  }
+  return group([phones ? t('app.sb.headphones') : null, shaker ? t('app.sb.bass-shaker') : null].filter(Boolean).join(' · '), ...blocks);
 }
 
 function recorderGroup(scope, ctx, strips, buses) {
@@ -358,7 +383,7 @@ export function renderSettings(scope, ctx) {
           sc.add(store.watch('engine.sr', (v) => { sel.value = String(v); }));
           return sel;
         })())),
-      busesGroup(sc, ctx, buses)],
+      busesGroup(sc, ctx, buses), busToolsGroup(sc, ctx, buses)],
     effects: (sc) => [effects(sc, ctx)],
     recorder: (sc) => [recorderGroup(sc, ctx, strips, buses)],
     network: (sc) => [network(sc, ctx), webRemote(sc, ctx), mqttGroup(sc, ctx)],

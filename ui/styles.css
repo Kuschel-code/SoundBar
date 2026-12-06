@@ -388,6 +388,7 @@ h3 { margin: 12px 0 4px; }
 .sb-eq-colhead i { width: 10px; height: 10px; border-radius: 50%; background: var(--c); }
 .sb-eq-colhead input { margin-inline-start: auto; }
 @media (max-width: 760px) { .sb-eq-table { grid-template-columns: repeat(2, 1fr); } }
+.sb-lufs { font-size: 10px; color: var(--text3); text-align: center; }
 .sb-details-toggle { margin-inline-start: auto; display: flex; gap: 6px; align-items: center; color: var(--text2); font-size: 12px; cursor: pointer; }
 .sb-update-badge { margin-inline-start: auto; padding: 3px 10px; border-radius: 12px; background: var(--accent); color: var(--on-accent); font-size: 12px; font-weight: 600; text-decoration: none; }
 .sb-update-badge + .sb-conn { margin-inline-start: 12px; }
