@@ -83,6 +83,7 @@ missing_for_profile = { one = "{n} app is missing for “{profile}”", other = 
 
 [ui.console]
 group_devices = "Devices"
+details = "Details"
 group_programs = "Programs"
 more = "More: sends, 3-band EQ, karaoke, voice, Intellipan"
 input_default = "Input {n}"

@@ -1252,6 +1252,7 @@
   "ui.console.comp": "Comp.",
   "ui.console.default_device": "Appareil par défaut",
   "ui.console.delay": "Délai",
+  "ui.console.details": "Détails",
   "ui.console.device": "Périphérique",
   "ui.console.driver_api": "API du pilote",
   "ui.console.enter_value": "Saisir une valeur",

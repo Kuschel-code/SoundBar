@@ -1251,6 +1251,7 @@
   "ui.console.comp": "Comp",
   "ui.console.default_device": "Default device",
   "ui.console.delay": "Delay",
+  "ui.console.details": "Details",
   "ui.console.device": "Device",
   "ui.console.driver_api": "Driver API",
   "ui.console.enter_value": "Enter a value",

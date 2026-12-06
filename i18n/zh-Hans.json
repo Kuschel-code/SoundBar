@@ -1250,6 +1250,7 @@
   "ui.console.comp": "压缩",
   "ui.console.default_device": "默认设备",
   "ui.console.delay": "延迟",
+  "ui.console.details": "详细信息",
   "ui.console.device": "设备",
   "ui.console.driver_api": "驱动 API",
   "ui.console.enter_value": "输入数值",

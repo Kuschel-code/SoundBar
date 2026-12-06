@@ -1256,6 +1256,7 @@
   "ui.console.comp": "Комп.",
   "ui.console.default_device": "Устройство по умолчанию",
   "ui.console.delay": "Задержка",
+  "ui.console.details": "Подробности",
   "ui.console.device": "Устройство",
   "ui.console.driver_api": "API драйвера",
   "ui.console.enter_value": "Введите значение",

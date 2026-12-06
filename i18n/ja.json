@@ -1250,6 +1250,7 @@
   "ui.console.comp": "コンプ",
   "ui.console.default_device": "既定のデバイス",
   "ui.console.delay": "ディレイ",
+  "ui.console.details": "詳細",
   "ui.console.device": "デバイス",
   "ui.console.driver_api": "ドライバー API",
   "ui.console.enter_value": "値を入力",

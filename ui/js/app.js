@@ -125,6 +125,8 @@ store.watchAll(async (v, key) => {
   }
 });
 
+window.addEventListener('sb-rerender', () => render());
+
 window.addEventListener('hashchange', () => {
   const p = location.hash.slice(1);
   if (pages.includes(p) && p !== page) {

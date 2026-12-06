@@ -1252,6 +1252,7 @@
   "ui.console.comp": "Comp.",
   "ui.console.default_device": "Dispositivo predefinito",
   "ui.console.delay": "Ritardo",
+  "ui.console.details": "Dettagli",
   "ui.console.device": "Dispositivo",
   "ui.console.driver_api": "API del driver",
   "ui.console.enter_value": "Inserisci un valore",
