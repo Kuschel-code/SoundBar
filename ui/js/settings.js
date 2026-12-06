@@ -12,6 +12,13 @@ function enumSelect(scope, store, key, values) {
   return sel;
 }
 
+function checkbox(scope, store, key) {
+  const on = h('input', { type: 'checkbox', 'aria-label': paramLabel(key) });
+  on.addEventListener('change', () => store.set(key, on.checked));
+  scope.add(store.watch(key, (v) => { on.checked = v !== false; }));
+  return on;
+}
+
 function row(label, control, hint) {
   return h('div', { class: 'sb-set-row' },
     h('div', null, h('div', { class: 'sb-set-label' }, label), hint ? h('div', { class: 'sb-hint' }, hint) : null),
@@ -63,7 +70,7 @@ function busesGroup(scope, ctx, buses) {
 function recorderGroup(scope, ctx, strips, buses) {
   const { store } = ctx;
   return group(t('ui.settings.recorder'),
-    paramRows(scope, ctx, ['recorder'], { exclude: ['recorder.arm', 'recorder.play_route'], hints: { 'recorder.folder': t('ui.settings.recorder_folder_hint') } }),
+    paramRows(scope, ctx, ['recorder'], { exclude: ['recorder.arm', 'recorder.play_route'], hints: { 'recorder.folder': ctx.status.recordings_dir || '' } }),
     row(t('ui.settings.recorder_arm'), boolChips(scope, store, 'recorder.arm[*]', strips.length, (i) => stripName(store, strips[i] || { index: i }))),
     row(t('ui.settings.play_to'), boolChips(scope, store, 'recorder.play_route[*]', buses.length, (i) => busName(store, buses[i] || { index: i }))));
 }
@@ -298,13 +305,15 @@ export function renderSettings(scope, ctx) {
       h('section', { class: 'sb-set-group' }, h('h2', null, t('ui.settings.appearance')),
         row(t('ui.settings.theme'), enumSelect(sc, store, 'ui.theme', ['dark', 'light', 'contrast'])),
         row(t('ui.settings.accent_color'), accent),
+        row(paramLabel('ui.now_playing'), checkbox(sc, store, 'ui.now_playing')),
         row(t('ui.settings.scaling'), scale))],
     devices: (sc) => [
       h('section', { class: 'sb-set-group' }, h('h2', null, t('ui.settings.devices')),
         ctx.status.api === 'wasapi' && !(ctx.status.driver?.endpoints > 0)
           ? h('p', { class: 'sb-hint' }, t(ctx.status.driver?.vb_cable > 0 ? 'ui.settings.vb_cable_ok' : 'ui.settings.virtual_mic_hint'))
           : null,
-        devRows(sc)),
+        devRows(sc),
+        row(paramLabel('engine.mute_app_source'), checkbox(sc, store, 'engine.mute_app_source'))),
       deviceChecker(sc, ctx)],
     engine: (sc) => [
       h('section', { class: 'sb-set-group' }, h('h2', null, t('ui.settings.engine')),

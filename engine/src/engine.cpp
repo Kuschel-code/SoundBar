@@ -6,6 +6,7 @@
 #include <cmath>
 #include <cstdlib>
 #include <cstring>
+#include <cctype>
 #include <fstream>
 #include <iterator>
 
@@ -25,6 +26,18 @@ int as_int(const std::optional<nlohmann::json>& v, int fallback) {
 }
 std::string as_str(const std::optional<nlohmann::json>& v) {
     return v && v->is_string() ? v->get<std::string>() : std::string();
+}
+bool as_bool(const std::optional<nlohmann::json>& v, bool fallback) {
+    return v && v->is_boolean() ? v->get<bool>() : fallback;
+}
+// Virtual devices (other mixers, cables, SoundBar's own) must never be picked automatically as "the speakers".
+bool looks_virtual(const DeviceInfo& d) {
+    if (d.bus == "virtual") return true;
+    std::string n = d.name;
+    for (auto& c : n) c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
+    for (const char* w : {"voicemeeter", "vb-audio", "vb audio", "cable", "vaio", "virtual", "soundbar", "steam streaming", "oculus", "hi-fi", "loopback"})
+        if (n.find(w) != std::string::npos) return true;
+    return false;
 }
 double round1(double v) { return std::round(v * 10.0) / 10.0; }
 
@@ -162,6 +175,8 @@ bool Engine::start(std::string& error) {
         error = "audio API not available: " + api;
         return false;
     }
+    capture_set_mute_source(as_bool(store_->get("engine.mute_app_source"), true));
+    now_playing_.start();
     if (!open_devices(error)) return false;
     if (!opt_.apps_root.empty()) {
         AppManagerOptions ao;
@@ -708,6 +723,7 @@ void Engine::on_param_change(const std::string& key, const nlohmann::json& value
         if (restart == "device" || restart == "engine") reopen_.store(true);
     }
     if (key.rfind("vban.", 0) == 0 || key.rfind("fx.ext.", 0) == 0 || key.rfind("hifi.bridge.", 0) == 0) reopen_.store(true);
+    if (key == "engine.mute_app_source") capture_set_mute_source(value.is_boolean() && value.get<bool>());
     if (key == "midi.in_device" || key == "midi.out_device") midi_reopen_.store(true);
     if (key == "volkeys.on") hotkeys_.set_volume_keys(value.is_boolean() && value.get<bool>());
     if (key.rfind("remote.mqtt.", 0) == 0) mqtt_restart_.store(true);
@@ -752,6 +768,7 @@ bool Engine::extra_op(const nlohmann::json& req, nlohmann::json& reply, ControlC
     nlohmann::json r;
     if (op == "meters") r = meters();
     else if (op == "devices") r = devices();
+    else if (op == "now_playing") r = now_playing_.json(req.value("thumb", false));
     else if (op == "status") r = status();
     else if (op == "i18n") r = strings(req.value("language", std::string()));
     else if (op == "recorder") r = recorder(req.value("action", std::string("status")));
@@ -773,7 +790,7 @@ bool Engine::extra_op(const nlohmann::json& req, nlohmann::json& reply, ControlC
         } else if (op == "app_install" || op == "app_remove" || op == "app_enable") {
             const std::string id = req.value("app", std::string());
             const std::string err = op == "app_install" ? apps_->install(id)
-                                    : op == "app_remove" ? apps_->remove(id, req.value("keep_settings", true))
+                                    : op == "app_remove" ? apps_->remove(id, req.value("keep_settings", false))
                                                          : apps_->enable(id, req.value("enabled", true));
             r = {{"ok", err.empty()}};
             if (!err.empty()) r["error"] = err;
@@ -821,7 +838,23 @@ nlohmann::json Engine::meters() {
             {"recorder", {{"recording", recorder_.recording()}, {"seconds", round1(recorder_.seconds())}}}};
 }
 
-std::filesystem::path default_recordings_dir() {
+std::filesystem::path default_recordings_dir(const std::filesystem::path& install_dir) {
+    if (!install_dir.empty()) {
+        // The installer makes <install dir>\Recordings writable for every user; if it is not (portable or
+        // restricted installs), fall back to the Documents folder.
+        std::error_code ec;
+        const auto dir = install_dir / "Recordings";
+        std::filesystem::create_directories(dir, ec);
+        const auto probe = dir / ".sb-write-test";
+        {
+            std::ofstream f(probe, std::ios::binary);
+            if (f) {
+                f.close();
+                std::filesystem::remove(probe, ec);
+                return dir;
+            }
+        }
+    }
 #ifdef _WIN32
     if (const char* p = std::getenv("USERPROFILE")) return path_from_utf8(p) / "Documents" / "SoundBar" / "Recordings";
 #else
@@ -834,7 +867,7 @@ nlohmann::json Engine::recorder(const std::string& action) {
     if (action == "start") {
         if (recorder_.recording()) return {{"ok", true}, {"recording", true}, {"file", path_to_utf8(recorder_.file())}};
         std::string folder = as_str(store_->get("recorder.folder"));
-        const std::filesystem::path dir = folder.empty() ? default_recordings_dir() : path_from_utf8(folder);
+        const std::filesystem::path dir = folder.empty() ? default_recordings_dir(opt_.install_dir) : path_from_utf8(folder);
         const std::string format = as_str(store_->get("recorder.format"));
         std::unique_ptr<AudioFileWriter> writer =
             format == "mp3" ? make_mp3_writer(as_int(store_->get("recorder.mp3_kbps"), 192)) : make_audio_writer(format);
@@ -862,7 +895,8 @@ nlohmann::json Engine::devices() {
     if (api_) {
         for (const auto& d : api_->list(err))
             list.push_back({{"id", d.id}, {"name", d.name}, {"api", d.api}, {"dir", d.dir == Direction::input ? "in" : "out"},
-                            {"channels", d.channels}, {"sample_rate", d.sample_rate}, {"default", d.is_default}});
+                            {"channels", d.channels}, {"sample_rate", d.sample_rate}, {"default", d.is_default}, {"kind", d.kind}, {"bus", d.bus},
+                            {"virtual", looks_virtual(d)}});
     }
     nlohmann::json r = {{"ok", err.empty()}, {"devices", list}};
     if (!err.empty()) r["error"] = err;
@@ -883,7 +917,9 @@ nlohmann::json Engine::status() {
     if (master_)
         master = {{"device", master_->info().name}, {"api", master_->info().api}, {"sample_rate", master_->sample_rate()},
                   {"buffer", master_->buffer_frames()}, {"channels", master_->channels()}};
+    if (recordings_dir_.empty()) recordings_dir_ = path_to_utf8(default_recordings_dir(opt_.install_dir));
     return {{"ok", true}, {"running", running_.load()}, {"api", api_ ? api_->name() : ""}, {"sample_rate", engine_rate_},
+            {"recordings_dir", recordings_dir_},
             {"strips", mixer_.strips()}, {"buses", mixer_.buses()}, {"cycles", cycles_.load()}, {"master", master},
             {"inputs", ins}, {"outputs", outs},
             {"vban", {{"running", vban_.running()}, {"packets_in", vban_.packets_in()}, {"packets_out", vban_.packets_out()}}},

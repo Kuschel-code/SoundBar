@@ -42,11 +42,12 @@ export function renderApps(scope, ctx) {
     await load();
   };
 
+  const removeButton = (a) => h('button', { type: 'button', class: 'sb-btn', onclick: () => { if (confirm(t('ui.apps.remove_confirm', { app: appName(a) }))) act('app_remove', a, { keep_settings: false }); } }, t('ui.action.remove'));
+
   const mainButton = (a) => {
     if (a.busy) return h('span', { class: 'sb-hint' }, t('ui.state.downloading'));
     if (a.state === 'update') return h('button', { type: 'button', class: 'sb-btn', onclick: () => act('app_install', a, { version: a.latest }) }, t('ui.action.update'));
-    if (a.state === 'installed')
-      return h('button', { type: 'button', class: 'sb-btn', onclick: () => act('app_enable', a, { enabled: !a.enabled }) }, a.enabled ? t('ui.action.turn_off') : t('ui.action.turn_on'));
+    if (a.state === 'installed') return removeButton(a);
     if (a.state === 'incompatible') return h('span', { class: 'sb-hint' }, t('ui.apps.needs_newer', { version: a.needs || '?' }));
     return h('button', { type: 'button', class: 'sb-btn', onclick: () => act('app_install', a) }, t('ui.action.install'));
   };
@@ -62,8 +63,9 @@ export function renderApps(scope, ctx) {
       h('h2', { class: 'sb-insp-title' }, appName(a), ' ', h('span', { class: 'sb-mono sb-hint' }, a.installed || a.latest || '')),
       h('p', null, appSummary(a)),
       h('div', { class: 'sb-row-3' }, mainButton(a),
+        a.state === 'update' ? removeButton(a) : null,
         a.state === 'installed' || a.state === 'update'
-          ? h('button', { type: 'button', class: 'sb-btn', onclick: () => { if (confirm(t('ui.apps.remove_confirm', { app: appName(a) }))) act('app_remove', a, { keep_settings: true }); } }, t('ui.action.remove'))
+          ? h('button', { type: 'button', class: 'sb-btn', onclick: () => act('app_enable', a, { enabled: !a.enabled }) }, a.enabled ? t('ui.action.turn_off') : t('ui.action.turn_on'))
           : null),
       h('dl', { class: 'sb-facts' },
         h('dt', null, t('ui.apps.publisher')), h('dd', null, a.publisher || 'SoundBar'),

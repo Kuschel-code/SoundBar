@@ -23,4 +23,5 @@ export function applyTheme(store) {
   root.style.setProperty('--scale', String((Number(store.get('ui.scale', 100)) || 100) / 100));
   root.dataset.theme = name;
   root.dataset.density = store.get('ui.density', 'compact');
+  root.dataset.design = store.get('ui.console_design', 'strips');
 }

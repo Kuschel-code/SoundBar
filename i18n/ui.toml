@@ -27,6 +27,7 @@ save = "Save"
 reset = "Reset to default"
 close = "Close"
 minimize = "Minimize"
+browse = "Browse …"
 search = "Search"
 retry = "Try again"
 check_now = "Check now"
@@ -80,6 +81,8 @@ updates_count = { one = "{n} update", other = "{n} updates" }
 missing_for_profile = { one = "{n} app is missing for “{profile}”", other = "{n} apps are missing for “{profile}”" }
 
 [ui.console]
+group_devices = "Devices"
+group_programs = "Programs"
 more = "More: sends, 3-band EQ, karaoke, voice, Intellipan"
 input_default = "Input {n}"
 virtual_default = "Virtual {n}"
@@ -290,3 +293,15 @@ focus_desc = "One channel large – for streamers with soundboard and scenes."
 next = "Continue"
 look_title = "Make it yours"
 finish = "Start mixing"
+language_title = "Choose your language"
+scan_title = "This is what SoundBar found on your PC"
+scan_hint = "Real speakers and microphones were picked; virtual devices are skipped. You can change everything under Settings."
+
+[ui.kind]
+speakers = "Speakers"
+headphones = "Headphones"
+headset = "Headset"
+microphone = "Microphone"
+line = "Line"
+digital = "Digital"
+onboard = "Built-in"

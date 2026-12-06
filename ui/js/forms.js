@@ -3,6 +3,7 @@
 
 import { h } from './dom.js';
 import { t, paramLabel, enumLabel } from './i18n.js';
+import { host, pickFolder } from './winchrome.js';
 
 const schemaCache = new Map();  // pattern → Promise<{key: spec}>
 
@@ -23,6 +24,19 @@ function specialLabel(label) {
 }
 
 function unitText(spec) { return spec.unit ? h('span', { class: 'sb-unit' }, spec.unit) : null; }
+
+// A path with a Browse button (only inside the SoundBar window, where Windows can show its folder dialog).
+function pathControl(scope, store, key, label) {
+  const el = h('input', { type: 'text', class: 'sb-in', 'aria-label': label, autocomplete: 'off', spellcheck: 'false' });
+  el.addEventListener('change', () => store.set(key, el.value));
+  scope.add(store.watch(key, (v) => { if (document.activeElement !== el) el.value = v ?? ''; }));
+  const browse = h('button', { type: 'button', class: 'sb-btn', onclick: async () => {
+    const path = await pickFolder();
+    if (path) store.set(key, path);
+  } }, t('ui.action.browse'));
+  const reset = h('button', { type: 'button', class: 'sb-btn', title: t('ui.action.reset'), 'aria-label': t('ui.action.reset'), onclick: () => store.set(key, '') }, '↺');
+  return h('span', { class: 'sb-pathwrap' }, el, browse, reset);
+}
 
 // One control for one parameter, bound to the store both ways.
 export function paramControl(scope, store, key, spec, { label = paramLabel(key) } = {}) {
@@ -65,6 +79,7 @@ export function paramControl(scope, store, key, spec, { label = paramLabel(key) 
     return el;
   }
   const secret = /password|secret|token/.test(key);
+  if (type === 'path' && host()) return pathControl(scope, store, key, label);
   el = h('input', { type: secret ? 'password' : 'text', class: 'sb-in', 'aria-label': label, autocomplete: secret ? 'new-password' : 'off', spellcheck: 'false' });
   el.addEventListener('change', () => store.set(key, el.value));
   scope.add(store.watch(key, (v) => { if (document.activeElement !== el) el.value = v ?? ''; }));

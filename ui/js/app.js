@@ -12,6 +12,7 @@ import { renderMacros } from './macros.js';
 import { applyTheme } from './theme.js';
 import { enableDrag, windowButtons, host } from './winchrome.js';
 import { showWelcome } from './welcome.js';
+import { nowPlaying } from './nowplaying.js';
 
 const params = new URLSearchParams(location.search);
 let token = params.get('token');
@@ -30,7 +31,6 @@ const root = document.getElementById('app');
 const pages = ['console', 'macros', 'apps', 'settings'];
 let page = pages.includes(location.hash.slice(1)) ? location.hash.slice(1) : 'console';
 let scope = new Scope();
-let lastChange = '';
 let rendered = false;
 
 function header() {
@@ -50,15 +50,9 @@ function header() {
 }
 
 function footer() {
-  const last = h('span', { class: 'sb-ellipsis' }, lastChange ? t('ui.status.last_change', { what: lastChange }) : '');
-  scope.add(store.watchAll((v, key) => {
-    if (key.startsWith('ui.')) return;
-    lastChange = key + ' = ' + JSON.stringify(v);
-    last.textContent = t('ui.status.last_change', { what: lastChange });
-  }));
   const st = ctx.status;
   const master = st.master ? `${st.master.device} · ${st.master.buffer} smp` : '';
-  return h('footer', { class: 'sb-statusbar sb-mono' }, h('span', null, master), last);
+  return h('footer', { class: 'sb-statusbar' }, nowPlaying(ctx), h('span', { class: 'sb-mono sb-ellipsis sb-master' }, master));
 }
 
 function render() {
@@ -99,7 +93,7 @@ async function loadAll() {
 // Re-render when the layout or language changes; theme changes apply without re-rendering.
 store.watchAll(async (v, key) => {
   if (!rendered) return;
-  if (key.startsWith('ui.theme') || key === 'ui.accent' || key === 'ui.scale' || key === 'ui.density') applyTheme(store);
+  if (key.startsWith('ui.theme') || key === 'ui.accent' || key === 'ui.scale' || key === 'ui.density' || key === 'ui.console_design') applyTheme(store);
   if (key === 'ui.console_design' && page === 'console') render();
   if (key === 'app.language') {
     const cat = await conn.request('i18n', {});

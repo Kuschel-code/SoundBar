@@ -174,10 +174,21 @@ function handle(req, client) {
       }
       return { ...r, applied };
     }
-    case 'status': return { ...r, running: true, api: 'mock', sample_rate: 48000, strips: STRIPS, buses: BUSES, master: { device: 'Mock speakers', buffer: 480 } };
+    case 'status': return { ...r, running: true, api: 'mock', sample_rate: 48000, strips: STRIPS, buses: BUSES, master: { device: 'Mock speakers', buffer: 480 }, recordings_dir: 'C:\\Program Files\\SoundBar\\Recordings' };
     case 'devices': return { ...r, devices: [
-      { id: 'mock:out:0', name: 'Speakers (USB interface)', dir: 'out', default: true }, { id: 'mock:out:1', name: 'Headphones', dir: 'out' },
-      { id: 'mock:in:0', name: 'Microphone (SM7B)', dir: 'in', default: true }, { id: 'mock:in:1', name: 'Line in 3/4', dir: 'in' }] };
+      { id: 'mock:out:v', name: 'Voicemeeter VAIO3 Input', dir: 'out', default: true, api: 'wasapi', virtual: true, kind: 'line', bus: 'virtual' },
+      { id: 'mock:out:0', name: 'Speakers (Realtek Audio)', dir: 'out', api: 'wasapi', kind: 'speakers', bus: 'onboard' },
+      { id: 'mock:out:1', name: 'Headset (G733)', dir: 'out', api: 'wasapi', kind: 'headset', bus: 'usb' },
+      { id: 'mock:in:0', name: 'Microphone (SM7B)', dir: 'in', default: true, api: 'wasapi', kind: 'microphone', bus: 'usb' },
+      { id: 'mock:in:1', name: 'Line in 3/4', dir: 'in', api: 'wasapi', kind: 'line', bus: 'onboard' },
+      { id: 'app:spotify.exe', name: 'Spotify (App)', dir: 'in', api: 'app', kind: 'program', bus: 'running' },
+      { id: 'app:chrome.exe', name: 'Google Chrome (App)', dir: 'in', api: 'app', kind: 'program', bus: 'installed' }] };
+    case 'now_playing': {
+      const t = (Date.now() / 1000) % 120;
+      const on = (Date.now() / 1000) % 40 < 28;
+      return { ...r, available: true, playing: on, title: 'Hidden in Shadow', artist: 'Mos Elian', app: 'Spotify.exe', track: 'mock', position: t, duration: 120, has_thumb: true,
+               ...(req.thumb ? { thumb: 'data:image/svg+xml;utf8,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64"><rect width="64" height="64" fill="#2a3a4a"/><circle cx="32" cy="26" r="12" fill="#9ab"/><rect x="14" y="42" width="36" height="22" rx="10" fill="#789"/></svg>') } : {}) };
+    }
     case 'meters': {
       phase += 0.15;
       const lvl = (i) => (get(`strip[${i}].in.device`) || i === 5) && !get(`strip[${i}].mute`) ? -18 + 8 * Math.sin(phase + i) + Number(get(`strip[${i}].gain`)) : -144;
@@ -194,7 +205,7 @@ function handle(req, client) {
     case 'schema': return { ...r, ...schema(req.paths) };
     case 'pair_devices': return { ...r, devices: [] };
     case 'device_test': {
-      if (req.action === 'start') testDev = { dir: req.dir, device: req.id };
+      if (req.action === 'start') testDev = { dir: req.dir, device: req.device || req.id };
       if (req.action === 'stop') testDev = null;
       if (!testDev) return { ...r, running: false };
       return { ...r, running: true, device: testDev.device, dir: testDev.dir, sample_rate: 48000, channels: 2,

@@ -5,6 +5,7 @@ import { paramRows } from './forms.js';
 import { h, Scope } from './dom.js';
 import { t, tp, enumLabel, paramLabel } from './i18n.js';
 import { fader, levelBar, toggle, meter, fmtDb } from './controls.js';
+import { deviceLabel } from './devicelabels.js';
 
 export function layoutInfo(store, counts) {
   const strips = [], buses = [];
@@ -128,7 +129,14 @@ export function deviceSelect(scope, store, key, devices, dir, { allowDefault = f
   const sel = h('select', { class: 'sb-sel', 'aria-label': t('ui.console.device') });
   const fill = () => {
     sel.replaceChildren(h('option', { value: '' }, allowDefault ? t('ui.console.default_device') : t('ui.console.no_device')));
-    for (const d of devices.filter((x) => x.dir === dir)) sel.append(h('option', { value: d.id }, d.name + (d.default ? ' *' : '')));
+    const list = devices.filter((x) => x.dir === dir);
+    const option = (d) => h('option', { value: d.id }, deviceLabel(d) + (d.default ? ' *' : ''));
+    const programs = list.filter((d) => d.kind === 'program');
+    const hardware = list.filter((d) => d.kind !== 'program');
+    // Running programs first, then everything else that is installed on this PC.
+    const ordered = [...programs.filter((d) => d.bus === 'running'), ...programs.filter((d) => d.bus !== 'running')];
+    if (programs.length === 0) sel.append(...hardware.map(option));
+    else sel.append(h('optgroup', { label: t('ui.console.group_devices') }, hardware.map(option)), h('optgroup', { label: t('ui.console.group_programs') }, ordered.map(option)));
     const cur = store.get(key, '');
     if (cur && ![...sel.options].some((o) => o.value === cur)) sel.append(h('option', { value: cur }, cur));
     sel.value = cur;

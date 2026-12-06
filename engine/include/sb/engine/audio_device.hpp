@@ -20,6 +20,11 @@ struct DeviceInfo {
     int channels = 2;
     int sample_rate = 48000;
     bool is_default = false;
+    // What the PC tells about the connector (WASAPI endpoints) or the kind of source:
+    //   kind: speakers, line, headphones, microphone, headset, handset, digital, spdif, display, other, program
+    //   bus:  onboard, usb, bluetooth, hdmi, virtual, other; programs: running or installed
+    std::string kind;
+    std::string bus;
 };
 
 struct DeviceConfig {
@@ -68,5 +73,8 @@ bool asio_available();
 // Capture without a driver: "app:<program.exe>" (process loopback) and "loop:<endpoint id>" (device loopback).
 std::vector<DeviceInfo> capture_list();
 std::unique_ptr<AudioDevice> capture_open(const DeviceConfig& cfg, std::string& error);
+// While a program is captured its own playback is muted (session mute), so it is not heard twice
+// (once directly, once through SoundBar). Switched off automatically if the capture would go silent.
+void capture_set_mute_source(bool on);
 
 }  // namespace sb::engine

@@ -37,7 +37,7 @@ public:
     AppManager(const AppManager&) = delete;
     AppManager& operator=(const AppManager&) = delete;
 
-    // Loads the install state, installs bundled apps that are missing and starts enabled apps.
+    // Loads the install state and starts enabled apps. Nothing is installed on its own.
     std::vector<std::string> start();
     void stop();
     void supervise();  // call every few seconds
@@ -55,6 +55,7 @@ public:
 private:
     HostInfo host_info() const;
     void worker(std::string id);
+    std::filesystem::path bundled_package(const std::string& id) const;
 
     AppManagerOptions opt_;
     std::unique_ptr<ModuleLoader> loader_;

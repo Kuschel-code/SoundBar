@@ -171,6 +171,7 @@ int main(int argc, char** argv) {
     eo.apps_root = state_dir.parent_path() / "apps";
     eo.defaults_file = here.parent_path() / "defaults.json";
     eo.bundled_apps = here.parent_path() / "bundled-apps";
+    eo.install_dir = here.parent_path();
     eo.release_pubkey = bi.release_pubkey;
     eo.fetch_catalog = !no_catalog;
     eo.state_file = state_dir / "state.json";
