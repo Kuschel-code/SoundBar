@@ -1,4 +1,5 @@
 #include "sb/engine/engine.hpp"
+#include "sb/engine/mp3_writer.hpp"
 
 #include <algorithm>
 #include <chrono>
@@ -154,8 +155,9 @@ bool Engine::start(std::string& error) {
     control_->on_op([this](const nlohmann::json& req, nlohmann::json& reply, ControlClient& c) { return extra_op(req, reply, c); });
 
     std::string api = opt_.api;
-    if (api == "auto") api = make_wasapi_api() ? "wasapi" : "null";
-    api_ = api == "wasapi" ? make_wasapi_api() : make_null_api(opt_.null_tone_hz);
+    if (api == "auto") api = make_wasapi_api() ? "windows" : "null";
+    api_ = api == "windows" ? make_windows_api() : api == "wasapi" ? make_wasapi_api() : make_null_api(opt_.null_tone_hz);
+    if (!api_) api_ = make_null_api(opt_.null_tone_hz);
     if (!api_) {
         error = "audio API not available: " + api;
         return false;
@@ -184,6 +186,23 @@ bool Engine::start(std::string& error) {
     }
     open_midi();
     start_mqtt();
+    load_macros();
+    {
+        const auto vk = store_->get("volkeys.on");
+        hotkeys_.set_volume_keys(vk && vk->is_boolean() && vk->get<bool>());
+    }
+    hotkeys_.start(
+        [this](int index, bool down) {
+            for (int i = 0; i < 50; ++i) {
+                std::unique_lock<std::recursive_mutex> lock(lock_, std::try_to_lock);
+                if (lock.owns_lock()) {
+                    if (control_) macro_trigger(index, down);
+                    return;
+                }
+                std::this_thread::sleep_for(std::chrono::milliseconds(5));
+            }
+        },
+        [this](int key) { on_volume_key(key); });
     running_.store(true);
     saver_ = std::thread([this] { saver_loop(); });
     return true;
@@ -197,6 +216,8 @@ void Engine::stop() {
     }
     saver_cv_.notify_all();
     if (saver_.joinable()) saver_.join();
+    hotkeys_.stop();
+    stop_device_test();
     midi_io_.close();
     if (mqtt_) mqtt_->stop();
     recorder_.stop();
@@ -335,6 +356,7 @@ bool Engine::open_devices(std::string& error) {
     }
 
     open_vban();
+    open_ext();
     devices_ready_.store(true);
     if (!master_->start([this](float* data, int frames, int channels) { mix_cycle(data, frames, channels); }, err)) {
         error = "master device: " + err;
@@ -342,6 +364,50 @@ bool Engine::open_devices(std::string& error) {
         return false;
     }
     return true;
+}
+
+void Engine::open_ext() {
+    for (int x = 0; x < 2; ++x) {
+        ExtSlot& e = ext_[static_cast<std::size_t>(x)];
+        e = ExtSlot{};
+        const std::string base = "fx.ext.slot[" + std::to_string(x) + "].";
+        std::string err;
+        DeviceConfig sc;
+        sc.id = as_str(store_->get(base + "send_device"));
+        if (!sc.id.empty()) {
+            if (auto dev = api_->open(Direction::output, sc, err)) {
+                e.send = std::make_unique<OutputPort>();
+                e.send->prepare(engine_rate_, dev->sample_rate(), dev->channels(), std::max(dev->buffer_frames(), 1024));
+                OutputPort* port = e.send.get();
+                if (dev->start([port](float* data, int frames, int) { port->pull(data, frames); }, err)) {
+                    e.send_ch = dev->channels();
+                    e.send_first = std::clamp(as_int(store_->get(base + "send_first"), 0), 0, std::max(0, e.send_ch - 1));
+                    e.send_buf.assign(static_cast<std::size_t>(max_block_ * e.send_ch), 0.0f);
+                    e.send_dev = std::move(dev);
+                } else {
+                    e.send.reset();
+                }
+            }
+        }
+        DeviceConfig rc;
+        rc.id = as_str(store_->get(base + "return_device"));
+        if (!rc.id.empty()) {
+            if (auto dev = api_->open(Direction::input, rc, err)) {
+                e.ret = std::make_unique<InputPort>();
+                e.ret->prepare(dev->sample_rate(), engine_rate_, dev->channels(), max_block_);
+                InputPort* port = e.ret.get();
+                if (dev->start([port](float* data, int frames, int) { port->push(data, frames); }, err)) {
+                    e.ret_ch = dev->channels();
+                    e.ret_first = std::clamp(as_int(store_->get(base + "return_first"), 0), 0, std::max(0, e.ret_ch - 1));
+                    e.ret_buf.assign(static_cast<std::size_t>(max_block_ * e.ret_ch), 0.0f);
+                    e.ret_stereo.assign(static_cast<std::size_t>(max_block_ * 2), 0.0f);
+                    e.ret_dev = std::move(dev);
+                } else {
+                    e.ret.reset();
+                }
+            }
+        }
+    }
 }
 
 void Engine::open_vban() {
@@ -392,6 +458,36 @@ void Engine::open_vban() {
         if (q == std::string::npos) break;
         p = q + 1;
     }
+    // VBAN MIDI and the COM port bridge
+    auto ss = std::make_shared<VbanSerialSettings>();
+    ss->midi_on = flag("vban.midi.on");
+    ss->midi_stream = as_str(store_->get("vban.midi.stream"));
+    ss->midi_ip = as_str(store_->get("vban.midi.ip"));
+    ss->serial_on = flag("vban.serial.on");
+    ss->serial_stream = as_str(store_->get("vban.serial.stream"));
+    ss->serial_ip = as_str(store_->get("vban.serial.ip"));
+    ss->baud = as_int(store_->get("vban.serial.baud"), 9600);
+    {
+        std::lock_guard<std::mutex> lk(vban_serial_mutex_);
+        vban_serial_ = ss;
+    }
+    serial_.close();
+    if (ss->serial_on) {
+        const std::string com = as_str(store_->get("vban.serial.com"));
+        if (!com.empty())
+            serial_.open(com, ss->baud, [this](std::string_view bytes) {
+                if (auto s = vban_serial(); s && s->serial_on) vban_.send_serial(s->serial_stream, s->serial_ip, bytes, s->baud, false);
+            });
+    }
+    vban_.set_serial_handler([this](const std::string& stream, const std::string& bytes, bool midi) {
+        const auto s = vban_serial();
+        if (!s) return;
+        if (s->midi_on && stream == s->midi_stream && (midi || s->midi_stream != s->serial_stream)) {
+            vban_midi_parser_.feed(bytes, [&](unsigned char st, unsigned char d1, unsigned char d2) { on_midi(MidiMessage{st, d1, d2}, true); });
+        } else if (s->serial_on && stream == s->serial_stream) {
+            serial_.write(bytes);
+        }
+    });
     std::string err;
     vban_.start(engine_rate_, max_block_, outs, ins, tc,
                 [this](const std::string& text, const std::string& from) {
@@ -420,10 +516,16 @@ void Engine::close_devices() {
     devices_ready_.store(false);
     if (master_) master_->stop();
     vban_.stop();
+    serial_.close();
     for (auto& in : inputs_)
         if (in.dev) in.dev->stop();
     for (auto& out : outputs_)
         if (out.dev) out.dev->stop();
+    for (auto& e : ext_) {
+        if (e.send_dev) e.send_dev->stop();
+        if (e.ret_dev) e.ret_dev->stop();
+        e = ExtSlot{};
+    }
     master_.reset();
     inputs_.clear();
     outputs_.clear();
@@ -442,7 +544,33 @@ void Engine::mix_cycle(float* master_out, int frames, int channels) {
         const int n = std::min(frames - done, max_block_);
         for (std::size_t s = 0; s < strip_port_.size(); ++s)
             if (strip_port_[s] != nullptr) strip_port_[s]->pull(strip_buf_[s].data(), n, layout.strip_channels[s]);
+        for (int x = 0; x < 2; ++x) {
+            ExtSlot& e = ext_[static_cast<std::size_t>(x)];
+            if (!e.ret) {
+                mixer_.set_ext_return(x, nullptr, n);
+                continue;
+            }
+            e.ret->pull(e.ret_buf.data(), n, e.ret_ch);
+            const int r = std::min(e.ret_first + 1, e.ret_ch - 1);
+            for (int i = 0; i < n; ++i) {
+                e.ret_stereo[static_cast<std::size_t>(2 * i)] = e.ret_buf[static_cast<std::size_t>(i * e.ret_ch + e.ret_first)];
+                e.ret_stereo[static_cast<std::size_t>(2 * i + 1)] = e.ret_buf[static_cast<std::size_t>(i * e.ret_ch + r)];
+            }
+            mixer_.set_ext_return(x, e.ret_stereo.data(), n);
+        }
         mixer_.process(strip_ptr_.data(), bus_ptr_.data(), n);
+        for (int x = 0; x < 2; ++x) {
+            ExtSlot& e = ext_[static_cast<std::size_t>(x)];
+            const float* s = mixer_.ext_send(x);
+            if (!e.send || s == nullptr) continue;
+            std::fill(e.send_buf.begin(), e.send_buf.begin() + n * e.send_ch, 0.0f);
+            const int r = std::min(e.send_first + 1, e.send_ch - 1);
+            for (int i = 0; i < n; ++i) {
+                e.send_buf[static_cast<std::size_t>(i * e.send_ch + e.send_first)] += s[2 * i];
+                e.send_buf[static_cast<std::size_t>(i * e.send_ch + r)] += s[2 * i + 1];
+            }
+            e.send->push(e.send_buf.data(), n, e.send_ch);
+        }
         map_channels(bus_buf_[0].data(), layout.bus_channels[0], master_out + static_cast<std::ptrdiff_t>(done) * channels, channels, n);
         for (std::size_t b = 1; b < bus_port_.size(); ++b)
             if (bus_port_[b] != nullptr) bus_port_[b]->push(bus_buf_[b].data(), n, layout.bus_channels[b]);
@@ -462,8 +590,9 @@ void Engine::on_param_change(const std::string& key, const nlohmann::json& value
         const std::string restart = r->param->spec.value("restart", std::string());
         if (restart == "device" || restart == "engine") reopen_.store(true);
     }
-    if (key.rfind("vban.", 0) == 0) reopen_.store(true);
+    if (key.rfind("vban.", 0) == 0 || key.rfind("fx.ext.", 0) == 0) reopen_.store(true);
     if (key == "midi.in_device" || key == "midi.out_device") midi_reopen_.store(true);
+    if (key == "volkeys.on") hotkeys_.set_volume_keys(value.is_boolean() && value.get<bool>());
     if (key.rfind("remote.mqtt.", 0) == 0) mqtt_restart_.store(true);
     else if (mqtt_) mqtt_->publish_state(key, value);
     // Controller feedback (LEDs, motor faders).
@@ -511,6 +640,9 @@ bool Engine::extra_op(const nlohmann::json& req, nlohmann::json& reply, ControlC
     else if (op == "recorder") r = recorder(req.value("action", std::string("status")));
     else if (op == "midi") r = midi(req);
     else if (op == "schema") r = schema(req.value("paths", nlohmann::json::array()));
+    else if (op == "profiles") r = profiles(req);
+    else if (op == "macro") r = macro(req);
+    else if (op == "device_test") r = device_test(req);
     else if (op.rfind("app", 0) == 0) {
         if (!apps_) {
             r = {{"ok", false}, {"error", "the App Manager is not enabled"}, {"apps", nlohmann::json::array()}};
@@ -584,12 +716,17 @@ nlohmann::json Engine::recorder(const std::string& action) {
         if (recorder_.recording()) return {{"ok", true}, {"recording", true}, {"file", path_to_utf8(recorder_.file())}};
         std::string folder = as_str(store_->get("recorder.folder"));
         const std::filesystem::path dir = folder.empty() ? default_recordings_dir() : path_from_utf8(folder);
-        const std::string name = expand_file_pattern(as_str(store_->get("recorder.pattern"))) + ".wav";
+        const std::string format = as_str(store_->get("recorder.format"));
+        std::unique_ptr<AudioFileWriter> writer =
+            format == "mp3" ? make_mp3_writer(as_int(store_->get("recorder.mp3_kbps"), 192)) : make_audio_writer(format);
+        if (!writer) return {{"ok", false}, {"error", "the format " + format + " is not available on this system"}};
+        const std::string name = expand_file_pattern(as_str(store_->get("recorder.pattern"))) + writer->extension();
         const int channels = as_int(store_->get("recorder.channels"), 2);
         const std::string bits = as_str(store_->get("recorder.bits"));
         rec_bus_.store(std::clamp(as_int(store_->get("recorder.bus"), 0), 0, std::max(0, mixer_.buses() - 1)));
         std::string err;
-        if (!recorder_.start(dir / path_from_utf8(name), engine_rate_, channels, sample_format_from(bits.empty() ? "24" : bits), err))
+        if (!recorder_.start(std::move(writer), dir / path_from_utf8(name), engine_rate_, channels,
+                             sample_format_from(bits.empty() ? "24" : bits), err))
             return {{"ok", false}, {"error", err}};
     } else if (action == "stop") {
         recorder_.stop();
@@ -678,6 +815,30 @@ nlohmann::json Engine::strings(const std::string& language) {
     }
 }
 
+void Engine::on_volume_key(int key) {
+    // Hook dispatcher thread: same try-lock pattern as MIDI.
+    for (int i = 0; i < 50; ++i) {
+        std::unique_lock<std::recursive_mutex> lock(lock_, std::try_to_lock);
+        if (!lock.owns_lock()) {
+            std::this_thread::sleep_for(std::chrono::milliseconds(5));
+            continue;
+        }
+        if (!control_) return;
+        const std::string bus = "bus[" + std::to_string(as_int(store_->get("volkeys.bus"), 0)) + "].";
+        if (key == 0) {
+            const auto m = store_->get(bus + "mute");
+            control_->set(bus + "mute", !(m && m->is_boolean() && m->get<bool>()), "volume-keys");
+        } else {
+            const auto st = store_->get("volkeys.step");
+            const double step = st && st->is_number() ? st->get<double>() : 2.0;
+            const auto g = store_->get(bus + "gain");
+            const double gain = g && g->is_number() ? g->get<double>() : 0.0;
+            control_->set(bus + "gain", gain + key * step, "volume-keys");
+        }
+        return;
+    }
+}
+
 void Engine::start_mqtt() {
     if (mqtt_) mqtt_->stop();
     mqtt_.reset();
@@ -733,7 +894,14 @@ void Engine::open_midi() {
                                 [this](const MidiMessage& m) { on_midi(m); });
 }
 
-void Engine::on_midi(const MidiMessage& m) {
+void Engine::on_midi(const MidiMessage& m, bool from_vban) {
+    // Controller input is also sent over the network as VBAN MIDI (not what came from there).
+    if (!from_vban)
+        if (const auto s = vban_serial(); s && s->midi_on && !s->midi_ip.empty()) {
+            const int len = (m.type() == 0xC0 || m.type() == 0xD0) ? 2 : 3;
+            const char bytes[3] = {static_cast<char>(m.status), static_cast<char>(m.data1), static_cast<char>(m.data2)};
+            vban_.send_serial(s->midi_stream, s->midi_ip, std::string_view(bytes, static_cast<std::size_t>(len)), 31250, true);
+        }
     // MIDI thread: same try-lock pattern as VBAN text (the engine may be closing ports while locked).
     for (int i = 0; i < 20; ++i) {
         std::unique_lock<std::recursive_mutex> lock(lock_, std::try_to_lock);

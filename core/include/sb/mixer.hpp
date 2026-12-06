@@ -3,6 +3,7 @@
 // The control thread sets parameters (atomics) and swaps whole programs for structural changes;
 // the mix thread calls process() and never allocates, locks or blocks.
 
+#include <array>
 #include <atomic>
 #include <cstdint>
 #include <memory>
@@ -39,6 +40,11 @@ public:
     // Mix thread. strip_in[s]: interleaved input of strip s (frames × channels) or nullptr = silence;
     // bus_out[b]: interleaved output of bus b or nullptr = not needed. Frames may exceed max_block.
     void process(const float* const* strip_in, float* const* bus_out, int frames);
+
+    // External effects FX1/FX2 (mix thread, around process()): the return (stereo, interleaved) is mixed
+    // into the buses by bus[].ret.fx1/fx2; the send is the sum of the strips' send.fx1/fx2 of the last call.
+    void set_ext_return(int slot, const float* stereo, int frames);
+    const float* ext_send(int slot) const { return slot >= 0 && slot < 2 ? ext_send_[static_cast<std::size_t>(slot)].data() : nullptr; }
 
     // Control thread setters (out-of-range indices are ignored).
     void set_strip_gain(int s, float db);
@@ -78,6 +84,8 @@ private:
     std::unique_ptr<Program> owned_;           // the current program (owned here, published through current_)
     std::uint64_t generation_ = 0;
     std::mutex control_mutex_;                 // serializes control-thread calls only
+    std::array<std::vector<float>, 2> ext_send_, ext_ret_;  // stereo × max_block (mix thread)
+    std::array<int, 2> ext_ret_frames_{{0, 0}};
 };
 
 }  // namespace sb

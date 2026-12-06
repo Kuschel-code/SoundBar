@@ -193,3 +193,31 @@ h3 { margin: 12px 0 4px; }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
 
 .sb-pair { max-width: 420px; margin: 40px auto; padding: 16px; }
+
+/* Macro buttons */
+.sb-macros { padding: 16px; height: 100%; }
+.sb-macro-bar { display: flex; align-items: center; gap: 8px; margin-bottom: 12px; }
+.sb-macro-bar h1 { font-size: 16px; margin: 0; }
+.sb-spacer { flex: 1; }
+.sb-macro-grid { display: grid; gap: 8px; }
+.sb-macro { --macro: var(--accent); min-height: 64px; border-radius: 4px; border: 1px solid var(--line2); background: var(--panel); color: var(--text);
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; padding: 8px; border-top: 3px solid var(--macro); touch-action: none; }
+.sb-macro:hover { background: var(--hover); }
+.sb-macro.is-down, .sb-macro[aria-pressed="true"] { background: color-mix(in srgb, var(--macro) 30%, var(--panel)); border-color: var(--macro); }
+.sb-macro-label { font-weight: 600; text-align: center; overflow-wrap: anywhere; }
+.sb-macro-key { font-size: 11px; color: var(--text3); }
+.sb-macro-edit { border: 1px solid var(--line); border-radius: 3px; padding: 8px 10px 10px; margin: 0 0 10px; display: grid; gap: 4px; }
+.sb-macro-edit legend { color: var(--text2); font-size: 12px; padding: 0 4px; }
+.sb-macro-edit-row { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr) minmax(0, 1.4fr) 36px auto; gap: 6px; align-items: center; }
+.sb-script { height: auto; min-height: 44px; padding: 4px; resize: vertical; }
+@media (max-width: 640px) { .sb-macro-edit-row { grid-template-columns: 1fr 1fr; } }
+
+/* Device checker */
+.sb-check-meters { display: grid; gap: 4px; margin-top: 6px; }
+.sb-check-row { display: grid; grid-template-columns: 24px 1fr 56px; gap: 8px; align-items: center; font-size: 12px; }
+.sb-check-bar { height: 8px; background: var(--line); border-radius: 2px; overflow: hidden; }
+.sb-check-bar > div { height: 100%; background: var(--ok); }
+
+.sb-more { margin-top: 8px; border-top: 1px solid var(--line); padding-top: 6px; }
+.sb-more summary { cursor: pointer; color: var(--text2); font-size: 12px; }
+.sb-more .sb-set-row { grid-template-columns: 1fr; gap: 2px; padding: 4px 0; }

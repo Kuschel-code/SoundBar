@@ -55,6 +55,7 @@ struct Mixer::Program {
     dsp::FxParams fx;
     dsp::Reverb reverb;
     dsp::MultiTap delay;
+    dsp::MultibandComp mbcomp;
     std::vector<float> rev_in, dly_in, rev_out, dly_out;  // max_block × 2
     std::vector<std::unique_ptr<StripState>> strips;
     std::vector<std::unique_ptr<BusState>> buses;
@@ -74,6 +75,7 @@ void Mixer::configure(const MixerLayout& layout) {
     if (old != nullptr) p->fx.copy_from(old->fx);
     p->reverb.prepare(layout.sample_rate);
     p->delay.prepare(layout.sample_rate);
+    p->mbcomp.prepare(layout.sample_rate);
     for (auto* v : {&p->rev_in, &p->dly_in, &p->rev_out, &p->dly_out}) v->assign(static_cast<std::size_t>(p->max_block * 2), 0.0f);
 
     for (std::size_t b = 0; b < nb; ++b) {
@@ -153,9 +155,14 @@ void Mixer::process(const float* const* strip_in, float* const* bus_out, int fra
     bool any_solo = false;
     for (const auto& s : p->strips) any_solo = any_solo || s->solo.load(std::memory_order_relaxed);
 
-    bool fx_used = false;
-    for (const auto& s : p->strips)
+    bool fx_used = false, ext_used = false;
+    for (const auto& s : p->strips) {
         fx_used = fx_used || s->dsp.send_reverb.load(std::memory_order_relaxed) > 0 || s->dsp.send_delay.load(std::memory_order_relaxed) > 0;
+        ext_used = ext_used || s->dsp.send_ext[0].load(std::memory_order_relaxed) > 0 || s->dsp.send_ext[1].load(std::memory_order_relaxed) > 0;
+    }
+    for (int x = 0; x < 2; ++x)
+        if (ext_send_[static_cast<std::size_t>(x)].size() < static_cast<std::size_t>(2 * p->max_block))
+            ext_send_[static_cast<std::size_t>(x)].assign(static_cast<std::size_t>(2 * p->max_block), 0.0f);  // first call only
 
     int done = 0;
     while (done < frames) {
@@ -165,6 +172,7 @@ void Mixer::process(const float* const* strip_in, float* const* bus_out, int fra
             std::fill(p->rev_in.begin(), p->rev_in.begin() + 2 * n, 0.0f);
             std::fill(p->dly_in.begin(), p->dly_in.begin() + 2 * n, 0.0f);
         }
+        for (auto& e : ext_send_) std::fill(e.begin(), e.begin() + 2 * n, 0.0f);
 
         for (std::size_t si = 0; si < p->strips.size(); ++si) {
             StripState& s = *p->strips[si];
@@ -218,6 +226,18 @@ void Mixer::process(const float* const* strip_in, float* const* bus_out, int fra
                     }
                 }
             }
+            if (ext_used)
+                for (std::size_t x = 0; x < 2; ++x) {
+                    const float g = s.dsp.send_ext[x].load(std::memory_order_relaxed) / 10.0f;
+                    if (g <= 0) continue;
+                    const float* src = s.dsp.post_ext[x].load(std::memory_order_relaxed) ? post : pre;
+                    float* e = ext_send_[x].data();
+                    const int r = ch > 1 ? 1 : 0;
+                    for (int i = 0; i < n; ++i) {
+                        e[2 * i] += src[i * ch] * g;
+                        e[2 * i + 1] += src[i * ch + r] * g;
+                    }
+                }
             for (int c = 0; c < ch; ++c) {
                 float peak = 0;
                 for (int i = 0; i < n; ++i) peak = std::max(peak, std::fabs(post[i * ch + c]));
@@ -249,7 +269,8 @@ void Mixer::process(const float* const* strip_in, float* const* bus_out, int fra
 
         if (fx_used) {
             p->reverb.process(p->fx, p->rev_in.data(), p->rev_out.data(), n);
-            p->delay.process(p->fx, p->dly_in.data(), p->dly_out.data(), n);
+            if (p->fx.dly_mode.load(std::memory_order_relaxed) == 1) p->mbcomp.process(p->fx, p->dly_in.data(), p->dly_out.data(), n);
+            else p->delay.process(p->fx, p->dly_in.data(), p->dly_out.data(), n);
         }
         for (std::size_t bi = 0; bi < nb; ++bi) {
             BusState& bus = *p->buses[bi];
@@ -265,6 +286,17 @@ void Mixer::process(const float* const* strip_in, float* const* bus_out, int fra
                         f[0] += l;
                         if (bch > 1) f[1] += r;
                     }
+            }
+            for (std::size_t x = 0; x < 2; ++x) {
+                const float g = bus.dsp.ret_ext[x].load(std::memory_order_relaxed) / 10.0f;
+                const int avail = std::min(ext_ret_frames_[x] - done, n);
+                if (g <= 0 || avail <= 0) continue;
+                const float* e = ext_ret_[x].data() + 2 * done;
+                for (int i = 0; i < avail; ++i) {
+                    float* f = bus.sum.data() + i * bch;
+                    f[0] += e[2 * i] * g;
+                    if (bch > 1) f[1] += e[2 * i + 1] * g;
+                }
             }
             bus.fader.set_target(bus.mute.load(std::memory_order_relaxed) ? 0.0f : db_to_gain(bus.gain_db.load(std::memory_order_relaxed)), p->ramp);
             const int mono = bus.mono.load(std::memory_order_relaxed);
@@ -308,6 +340,14 @@ void with_bus(Mixer::Program* p, int b, F f) {
 void Mixer::set_strip_gain(int s, float db) { with_strip(current(), s, [&](StripState& x) { x.gain_db.store(db); }); }
 void Mixer::set_strip_mute(int s, bool on) { with_strip(current(), s, [&](StripState& x) { x.mute.store(on); }); }
 void Mixer::set_strip_solo(int s, bool on) { with_strip(current(), s, [&](StripState& x) { x.solo.store(on); }); }
+void Mixer::set_ext_return(int slot, const float* stereo, int frames) {
+    if (slot < 0 || slot > 1) return;
+    auto& r = ext_ret_[static_cast<std::size_t>(slot)];
+    if (r.size() < static_cast<std::size_t>(2 * frames)) r.resize(static_cast<std::size_t>(2 * frames));  // grows once per size
+    if (stereo != nullptr) std::memcpy(r.data(), stereo, static_cast<std::size_t>(2 * frames) * sizeof(float));
+    ext_ret_frames_[static_cast<std::size_t>(slot)] = stereo != nullptr ? frames : 0;
+}
+
 void Mixer::set_strip_mono(int s, bool on) { with_strip(current(), s, [&](StripState& x) { x.mono.store(on); }); }
 void Mixer::set_route(int s, int b, bool on) {
     Program* p = current();

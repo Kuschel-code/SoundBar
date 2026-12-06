@@ -80,6 +80,7 @@ void StripDspParams::copy_from(const StripDspParams& o) {
     send_delay.store(o.send_delay.load());
     post_reverb.store(o.post_reverb.load());
     post_delay.store(o.post_delay.load());
+    for (std::size_t i = 0; i < 2; ++i) send_ext[i].store(o.send_ext[i].load()), post_ext[i].store(o.post_ext[i].load());
     trim.store(o.trim.load());
     phase.store(o.phase.load());
     pan_x.store(o.pan_x.load());
@@ -97,13 +98,16 @@ void StripDspParams::copy_from(const StripDspParams& o) {
             const auto& s = o.eq.ch[static_cast<std::size_t>(c)][static_cast<std::size_t>(i)];
             cp(d.on, s.on); cp(d.type, s.type); cp(d.stages, s.stages); cp(d.freq, s.freq); cp(d.gain, s.gain); cp(d.q, s.q);
         }
+    tone.copy_from(o.tone);
 }
 
 void BusDspParams::copy_from(const BusDspParams& o) {
     ret_reverb.store(o.ret_reverb.load());
     ret_delay.store(o.ret_delay.load());
+    for (std::size_t i = 0; i < 2; ++i) ret_ext[i].store(o.ret_ext[i].load());
     limit.store(o.limit.load());
     delay_ms.store(o.delay_ms.load());
+    mode.store(o.mode.load());
     eq.on.store(o.eq.on.load());
     eq.link.store(o.eq.link.load());
     eq.cells.store(o.eq.cells.load());
@@ -288,6 +292,10 @@ void Delay::process(float ms, float* buf, int frames, int channels) {
 void StripChain::prepare(double fs, int channels) {
     gate_.prepare(fs);
     comp_.prepare(fs);
+    color_.prepare(fs, channels);
+    voice_.prepare(fs, channels);
+    eq3_.prepare(fs, channels);
+    karaoke_.prepare(fs);
     eq_.prepare(fs, channels);
     lim_.prepare(fs);
 }
@@ -301,6 +309,10 @@ void StripChain::pre_fader(const StripDspParams& p, float* buf, int frames, int 
     }
     gate_.process(p.dyn, buf, frames, channels);
     comp_.process(p.dyn, buf, frames, channels);
+    color_.process(p.tone, buf, frames, channels);
+    voice_.process(p.tone, buf, frames, channels);
+    eq3_.process(p.tone, buf, frames, channels);
+    karaoke_.process(p.tone, buf, frames, channels);
     eq_.process(p.eq, buf, frames, channels);
     const float x = p.pan_x.load(std::memory_order_relaxed);
     if (x != 0.0f && channels >= 2) {
@@ -320,12 +332,14 @@ void StripChain::post_fader(const StripDspParams& p, float* buf, int frames, int
 }
 
 void BusChain::prepare(double fs, int channels, double max_delay_ms) {
+    mode_.prepare(fs);
     eq_.prepare(fs, channels);
     lim_.prepare(fs);
     delay_.prepare(fs, channels, max_delay_ms);
 }
 
 void BusChain::process(const BusDspParams& p, float* buf, int frames, int channels) {
+    mode_.process(static_cast<BusMode>(p.mode.load(std::memory_order_relaxed)), buf, frames, channels);
     eq_.process(p.eq, buf, frames, channels);
     const float lim = p.limit.load(std::memory_order_relaxed);
     if (lim < 0.0f) lim_.process(lim, buf, frames, channels);
@@ -342,6 +356,16 @@ void FxParams::copy_from(const FxParams& o) {
         auto& d = taps[static_cast<std::size_t>(i)];
         const auto& s = o.taps[static_cast<std::size_t>(i)];
         d.on.store(s.on.load()); d.time.store(s.time.load()); d.gain.store(s.gain.load()); d.pan.store(s.pan.load());
+    }
+    dly_mode.store(o.dly_mode.load());
+    mb_link.store(o.mb_link.load());
+    for (std::size_t i = 0; i < mb_xover.size(); ++i) mb_xover[i].store(o.mb_xover[i].load());
+    for (std::size_t i = 0; i < bands.size(); ++i) {
+        auto& d = bands[i];
+        const auto& s = o.bands[i];
+        d.gain_in.store(s.gain_in.load()); d.threshold.store(s.threshold.load()); d.ratio.store(s.ratio.load());
+        d.attack.store(s.attack.load()); d.release.store(s.release.load()); d.knee.store(s.knee.load());
+        d.gain_out.store(s.gain_out.load()); d.limit.store(s.limit.load()); d.distortion.store(s.distortion.load());
     }
 }
 

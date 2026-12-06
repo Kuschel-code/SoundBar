@@ -50,6 +50,10 @@ bool apply_strip_dsp(dsp::StripDspParams& d, const std::string& pattern, const s
     else if (rest == "send.delay") d.send_delay.store(num(v));
     else if (rest == "send.reverb_post") d.post_reverb.store(flag(v));
     else if (rest == "send.delay_post") d.post_delay.store(flag(v));
+    else if (rest == "send.fx1") d.send_ext[0].store(num(v));
+    else if (rest == "send.fx2") d.send_ext[1].store(num(v));
+    else if (rest == "send.fx1_post") d.post_ext[0].store(flag(v));
+    else if (rest == "send.fx2_post") d.post_ext[1].store(flag(v));
     else if (rest == "in.trim") d.trim.store(num(v));
     else if (rest == "in.phase") d.phase.store(flag(v));
     else if (rest == "pan.x") d.pan_x.store(num(v));
@@ -72,6 +76,25 @@ bool apply_strip_dsp(dsp::StripDspParams& d, const std::string& pattern, const s
     else if (rest == "eq.on") d.eq.on.store(flag(v));
     else if (rest == "eq.link") d.eq.link.store(flag(v));
     else if (rest.rfind("eq.ch[].cell[].", 0) == 0) return apply_eq(d.eq, rest.substr(15), idx, 1, v);
+    else if (rest == "ip_color.x") d.tone.color_x.store(num(v));
+    else if (rest == "ip_color.y") d.tone.color_y.store(num(v));
+    else if (rest == "ip_mod.x") d.tone.mod_x.store(num(v));
+    else if (rest == "ip_mod.y") d.tone.mod_y.store(num(v));
+    else if (rest == "voice.on") d.tone.voice_on.store(flag(v));
+    else if (rest == "voice.pitch") d.tone.voice_pitch.store(num(v));
+    else if (rest == "voice.formant") d.tone.voice_formant.store(num(v));
+    else if (rest == "voice.drywet") d.tone.voice_drywet.store(num(v));
+    else if (rest == "eq3.bass") d.tone.eq3_bass.store(num(v));
+    else if (rest == "eq3.mid") d.tone.eq3_mid.store(num(v));
+    else if (rest == "eq3.treble") d.tone.eq3_treble.store(num(v));
+    else if (rest == "eq3.bass_freq") d.tone.eq3_bass_f.store(num(v));
+    else if (rest == "eq3.mid_freq") d.tone.eq3_mid_f.store(num(v));
+    else if (rest == "eq3.treble_freq") d.tone.eq3_treble_f.store(num(v));
+    else if (rest == "karaoke.mode") {
+        const std::string m = v.is_string() ? v.get<std::string>() : "off";
+        d.tone.karaoke.store(m == "k_m" ? 1 : m == "k_1" ? 2 : m == "k_2" ? 3 : m == "k_v" ? 4 : 0);
+    } else if (rest == "karaoke.low_hz") d.tone.kar_low.store(num(v));
+    else if (rest == "karaoke.high_hz") d.tone.kar_high.store(num(v));
     else return false;
     return true;
 }
@@ -81,7 +104,10 @@ bool apply_bus_dsp(dsp::BusDspParams& d, const std::string& pattern, const std::
     if (rest == "limit") d.limit.store(num(v));
     else if (rest == "ret.reverb") d.ret_reverb.store(num(v));
     else if (rest == "ret.delay") d.ret_delay.store(num(v));
+    else if (rest == "ret.fx1") d.ret_ext[0].store(num(v));
+    else if (rest == "ret.fx2") d.ret_ext[1].store(num(v));
     else if (rest == "delay") d.delay_ms.store(num(v));
+    else if (rest == "mode") d.mode.store(static_cast<int>(dsp::bus_mode_from(v.is_string() ? v.get<std::string>().c_str() : "normal")));
     else if (rest == "eq.on") d.eq.on.store(flag(v));
     else if (rest.rfind("eq.ch[].cell[].", 0) == 0) return apply_eq(d.eq, rest.substr(15), idx, 1, v);
     else return false;
@@ -92,10 +118,14 @@ const char* const kStripKeys[] = {"gain", "mute", "solo", "mono", "in.trim", "in
                                   "comp.amount", "comp.ratio", "comp.threshold", "comp.attack", "comp.release", "comp.knee",
                                   "comp.gain_in", "comp.gain_out", "comp.makeup", "gate.amount", "gate.threshold",
                                   "gate.damping", "gate.attack", "gate.hold", "gate.release", "eq.on", "eq.link",
-                                  "send.reverb", "send.delay", "send.reverb_post", "send.delay_post"};
+                                  "send.reverb", "send.delay", "send.reverb_post", "send.delay_post", "send.fx1", "send.fx2",
+                                  "send.fx1_post", "send.fx2_post",
+                                  "ip_color.x", "ip_color.y", "ip_mod.x", "ip_mod.y", "voice.on", "voice.pitch", "voice.formant",
+                                  "voice.drywet", "eq3.bass", "eq3.mid", "eq3.treble", "eq3.bass_freq", "eq3.mid_freq",
+                                  "eq3.treble_freq", "karaoke.mode", "karaoke.low_hz", "karaoke.high_hz"};
 const char* const kEqCellKeys[] = {"on", "type", "slope", "freq", "gain", "q"};
 const char* const kStripBusKeys[] = {"route", "layer", "layer_post"};
-const char* const kBusKeys[] = {"gain", "mute", "mono", "limit", "delay", "eq.on", "ret.reverb", "ret.delay"};
+const char* const kBusKeys[] = {"gain", "mute", "mono", "limit", "delay", "eq.on", "ret.reverb", "ret.delay", "mode", "ret.fx1", "ret.fx2"};
 
 bool apply_fx(dsp::FxParams& f, const std::string& pattern, const std::vector<int>& idx, const nlohmann::json& v) {
     if (pattern == "fx.reverb.on") f.rev_on.store(flag(v));
@@ -109,6 +139,26 @@ bool apply_fx(dsp::FxParams& f, const std::string& pattern, const std::vector<in
     else if (pattern == "fx.delay.feedback") f.dly_feedback.store(num(v));
     else if (pattern == "fx.delay.lpf") f.dly_lpf.store(num(v));
     else if (pattern == "fx.delay.hpf") f.dly_hpf.store(num(v));
+    else if (pattern == "fx.delay.mode") f.dly_mode.store(v.is_string() && v.get<std::string>() == "mbcomp" ? 1 : 0);
+    else if (pattern == "fx.mbcomp.link") {
+        const std::string m = v.is_string() ? v.get<std::string>() : "none";
+        f.mb_link.store(m == "all" ? 2 : m == "adjacent" ? 1 : 0);
+    } else if (pattern == "fx.mbcomp.xover[].freq" && !idx.empty() && idx[0] >= 0 && idx[0] < 4) {
+        f.mb_xover[static_cast<std::size_t>(idx[0])].store(num(v));
+    } else if (pattern.rfind("fx.mbcomp.band[].", 0) == 0 && !idx.empty() && idx[0] >= 0 && idx[0] < 5) {
+        auto& b = f.bands[static_cast<std::size_t>(idx[0])];
+        const std::string field = pattern.substr(17);
+        if (field == "gain_in") b.gain_in.store(num(v));
+        else if (field == "threshold") b.threshold.store(num(v));
+        else if (field == "ratio") b.ratio.store(num(v));
+        else if (field == "attack") b.attack.store(num(v));
+        else if (field == "release") b.release.store(num(v));
+        else if (field == "knee") b.knee.store(num(v));
+        else if (field == "gain_out") b.gain_out.store(num(v));
+        else if (field == "limit") b.limit.store(num(v));
+        else if (field == "distortion") b.distortion.store(num(v));
+        else return false;
+    }
     else if (pattern.rfind("fx.delay.tap[].", 0) == 0 && !idx.empty() && idx[0] >= 0 && idx[0] < dsp::kMaxTaps) {
         auto& tp = f.taps[static_cast<std::size_t>(idx[0])];
         const std::string field = pattern.substr(15);
@@ -122,7 +172,8 @@ bool apply_fx(dsp::FxParams& f, const std::string& pattern, const std::vector<in
 }
 
 const char* const kFxKeys[] = {"fx.reverb.on", "fx.reverb.predelay", "fx.reverb.decay", "fx.reverb.drywet", "fx.reverb.eq_low",
-                               "fx.reverb.eq_high", "fx.delay.on", "fx.delay.feedback", "fx.delay.lpf", "fx.delay.hpf"};
+                               "fx.reverb.eq_high", "fx.delay.on", "fx.delay.feedback", "fx.delay.lpf", "fx.delay.hpf", "fx.delay.mode",
+                               "fx.mbcomp.link"};
 
 }  // namespace
 
@@ -186,6 +237,15 @@ void sync_mixer(Mixer& m, const ParamStore& store) {
     for (int i = 0; i < dsp::kMaxTaps; ++i)
         for (const char* f : {"on", "time", "gain", "pan"}) {
             const std::string key = "fx.delay.tap[" + std::to_string(i) + "]." + f;
+            if (auto v = store.get(key)) apply_to_mixer(m, key, *v);
+        }
+    for (int i = 0; i < 4; ++i) {
+        const std::string key = "fx.mbcomp.xover[" + std::to_string(i) + "].freq";
+        if (auto v = store.get(key)) apply_to_mixer(m, key, *v);
+    }
+    for (int i = 0; i < 5; ++i)
+        for (const char* f : {"gain_in", "threshold", "ratio", "attack", "release", "knee", "gain_out", "limit", "distortion"}) {
+            const std::string key = "fx.mbcomp.band[" + std::to_string(i) + "]." + f;
             if (auto v = store.get(key)) apply_to_mixer(m, key, *v);
         }
     for (int s = 0; s < m.strips(); ++s) sync_eq("strip[" + std::to_string(s) + "].", m.layout().strip_channels[static_cast<std::size_t>(s)]);

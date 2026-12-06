@@ -34,6 +34,11 @@ Parameters with `assume = true` in `model/parameters.toml` belong to section B.
 | Cable sample rate | internal rate setting | each side runs at the rate Windows chose for it; different rates on the two sides change the pitch | the alpha has no resampler in the kernel; set both sides to the same rate (default 48 kHz) |
 | Helper | Windows service (architecture.md 3.3) | command-line `soundbar-helper.exe` run by the elevated installer | enough for install/remove; the service comes with in-app driver updates |
 | MQTT | – | QoS 0, no TLS (local broker) | a local broker in the same network; TLS needs a TLS library in the engine (E8) |
+| Macro buttons, hotkeys, Device Checker | apps | built into the engine and UI (page "Macros", settings "Device check"); the app catalog entries stay for later extras | they need the engine's control path and device access directly |
+| Kernel streaming (KS) | own API | not separately; WASAPI exclusive covers low-latency direct access | KS streaming duplicates what WASAPI exclusive already does on Windows 10/11 |
+| ASIO, virtual ASIO, ASIO Bridge | built in | open – needs the Steinberg ASIO SDK, whose licence the publisher has to accept | licence decision of the publisher |
+| VBAN video | supported | open | the video sub-protocol is not in the public VBAN specification we build from |
+| Recorder MP3 | – | through the Windows Media Foundation encoder (32/44.1/48 kHz, 128–320 kbps) | no own MP3 encoder (patents expired, but an encoder is large); FLAC is our own encoder |
 
 ## B. Assumptions (behavior of the original is not publicly documented)
 
@@ -55,6 +60,12 @@ Parameters with `assume = true` in `model/parameters.toml` belong to section B.
 | VBAN video | check the format against the specification in phase 5; start values 10 fps, JPG 75 % | VBAN specification |
 | Macro buttons | start with 4 buttons | original |
 | Intellipan start view | position | original |
+| Intellipan color panel | x = tone tilt (±6 dB around 1 kHz shelves), y = presence (+6 dB at 3 kHz) | listening comparison with the original |
+| Intellipan modulation | x = chorus rate (0.2–2 Hz), y = chorus depth | listening comparison with the original |
+| Voice modeler formant | spectral tilt of the shifted voice (+12 st ≈ +9 dB above 1.5 kHz); pitch by two crossfaded 50 ms grains | listening comparison with the original |
+| Karaoke modes | K-m: mono L−R; K-1: L−R / R−L; K-2: like K-1 plus the centre below the lower limit; Kv: centre removed between the limits | listening comparison with the original |
+| Bus modes | Mix Down A = ITU-R BS.775 (−3 dB centre/surround), Mix Down B = surround −6 dB plus LFE; upmixes derive LFE with a 120 Hz low-pass; Left/Right Only copy one side to both; Composite currently passes through | measuring the original |
+| Multiband compressor | 4 Linkwitz-Riley crossovers (24 dB/oct), per band compressor + limiter + soft distortion; link "adjacent" uses the largest reduction of the neighbours | original |
 
 ## C. Open questions for the client
 

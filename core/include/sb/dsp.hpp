@@ -60,22 +60,45 @@ struct DynParams {
     std::atomic<float> gate_amount{0}, gate_threshold{-60}, gate_damping{-60}, gate_attack{0}, gate_hold{500}, gate_release{1000};
 };
 
+// Tone and voice modules of a strip (architecture.md 5.4): Intellipan color/modulation, voice modeler,
+// 3-band EQ, karaoke. Behaviour of the original is not published; the assumptions are in deviations.md.
+struct ToneParams {
+    std::atomic<float> color_x{0}, color_y{0};   // tone tilt −0.5 … 0.5, presence 0 … 1
+    std::atomic<float> mod_x{0}, mod_y{0};       // chorus rate −0.5 … 0.5, chorus depth 0 … 1
+    std::atomic<bool> voice_on{false};
+    std::atomic<float> voice_pitch{0}, voice_formant{0}, voice_drywet{100};  // semitones, semitones, −100 … 100 %
+    std::atomic<float> eq3_bass{0}, eq3_mid{0}, eq3_treble{0};
+    std::atomic<float> eq3_bass_f{100}, eq3_mid_f{1000}, eq3_treble_f{8000};
+    std::atomic<int> karaoke{0};                 // 0 off, 1 K-m, 2 K-1, 3 K-2, 4 Kv
+    std::atomic<float> kar_low{200}, kar_high{4000};
+    void copy_from(const ToneParams& o);
+};
+
 struct StripDspParams {
     std::atomic<float> send_reverb{0}, send_delay{0};       // 0 … 10
     std::atomic<bool> post_reverb{false}, post_delay{false};
+    std::array<std::atomic<float>, 2> send_ext{{0.0f, 0.0f}};  // FX1/FX2 (external effects), 0 … 10
+    std::array<std::atomic<bool>, 2> post_ext{{false, false}};
     std::atomic<float> trim{0};
     std::atomic<bool> phase{false};
     std::atomic<float> pan_x{0};
     std::atomic<float> limit{12};   // dB; ≥ 12 = off
     DynParams dyn;
     EqParams eq;
+    ToneParams tone;
     void copy_from(const StripDspParams& o);
 };
 
+// Bus modes (architecture.md 5.4). Channel order L R C LFE SL SR BL BR.
+enum class BusMode : int { normal = 0, amix, bmix, repeat, composite, tvmix, upmix21, upmix41, upmix61, leftonly, rightonly, centeronly, lfeonly, rearonly };
+BusMode bus_mode_from(const char* key);
+
 struct BusDspParams {
     std::atomic<float> ret_reverb{0}, ret_delay{0};         // 0 … 10
+    std::array<std::atomic<float>, 2> ret_ext{{0.0f, 0.0f}};
     std::atomic<float> limit{0};    // dB below full scale; ≥ 0 = off
     std::atomic<float> delay_ms{0};
+    std::atomic<int> mode{0};       // BusMode
     EqParams eq;
     void copy_from(const BusDspParams& o);
 };
@@ -155,6 +178,14 @@ struct FxParams {
         std::atomic<float> time{500}, gain{-24}, pan{0};
     };
     std::array<Tap, kMaxTaps> taps;
+    // Multiband compressor in the delay slot (fx.delay.mode = mbcomp)
+    std::atomic<int> dly_mode{0};  // 0 multitap, 1 multiband compressor
+    std::atomic<int> mb_link{0};   // 0 none, 1 adjacent, 2 all
+    std::array<std::atomic<float>, 4> mb_xover{{120.0f, 500.0f, 2000.0f, 8000.0f}};
+    struct Band {
+        std::atomic<float> gain_in{0}, threshold{-20}, ratio{2}, attack{10}, release{100}, knee{0.5f}, gain_out{0}, limit{0}, distortion{0};
+    };
+    std::array<Band, 5> bands;
     void copy_from(const FxParams& o);
 };
 
@@ -191,6 +222,88 @@ private:
     BiquadCoef lp_c_, hp_c_;
 };
 
+// Intellipan color (tilt + presence) and modulation (chorus).
+class ColorMod {
+public:
+    void prepare(double fs, int channels);
+    void process(const ToneParams& p, float* buf, int frames, int channels);
+private:
+    double fs_ = 48000;
+    int channels_ = 2;
+    float cx_ = 0, cy_ = 0;
+    BiquadCoef low_, high_, pres_;
+    std::array<std::array<BiquadState, 3>, kMaxDspChannels> st_{};
+    std::vector<float> line_;  // chorus delay, interleaved
+    std::size_t len_ = 0, pos_ = 0;
+    double phase_ = 0;
+};
+
+// Voice modeler: pitch shift with two crossfaded delay taps, formant as a spectral tilt of the wet signal.
+class VoiceModeler {
+public:
+    void prepare(double fs, int channels);
+    void process(const ToneParams& p, float* buf, int frames, int channels);
+private:
+    double fs_ = 48000;
+    int channels_ = 2;
+    std::vector<float> line_;
+    std::size_t len_ = 0, pos_ = 0;
+    double phase_ = 0;  // 0 … 1, position of tap A in the window
+    float formant_ = 0;
+    BiquadCoef tilt_lo_, tilt_hi_;
+    std::array<std::array<BiquadState, 2>, kMaxDspChannels> st_{};
+};
+
+class Eq3 {
+public:
+    void prepare(double fs, int channels);
+    void process(const ToneParams& p, float* buf, int frames, int channels);
+private:
+    double fs_ = 48000;
+    int channels_ = 2;
+    float g_[3] = {0, 0, 0}, f_[3] = {-1, -1, -1};
+    BiquadCoef c_[3];
+    std::array<std::array<BiquadState, 3>, kMaxDspChannels> st_{};
+};
+
+// Karaoke (stereo): K-m mono L−R, K-1 stereo L−R/R−L, K-2 like K-1 but keeps the bass, Kv removes the centre
+// only between the two limits.
+class Karaoke {
+public:
+    void prepare(double fs) { fs_ = fs; lo_f_ = hi_f_ = -1; }
+    void process(const ToneParams& p, float* buf, int frames, int channels);
+private:
+    double fs_ = 48000;
+    float lo_f_ = -1, hi_f_ = -1;
+    BiquadCoef lp_, hp_;
+    BiquadState lp_st_[2], hp_st_[2], bass_st_[2];
+    BiquadCoef bass_;
+};
+
+// Bus mode matrix (in place). Upmix modes derive the LFE with a 120 Hz low-pass.
+class BusModeMatrix {
+public:
+    void prepare(double fs);
+    void process(BusMode mode, float* buf, int frames, int channels);
+private:
+    BiquadCoef lfe_;
+    BiquadState lfe_st_[2];
+};
+
+// Multiband compressor: 4 Linkwitz-Riley crossovers (24 dB/oct) → 5 bands, each with gain in/out,
+// compressor, limiter and soft distortion. Stereo, interleaved; output replaces the delay's wet signal.
+class MultibandComp {
+public:
+    void prepare(double fs);
+    void process(const FxParams& p, const float* in, float* out, int frames);
+private:
+    double fs_ = 48000;
+    float xf_[4] = {-1, -1, -1, -1};
+    BiquadCoef lp_[4], hp_[4];
+    BiquadState lp_st_[4][2][2], hp_st_[4][2][2];  // [xover][stage][channel]
+    double env_[5] = {0, 0, 0, 0, 0};
+};
+
 // Strip chain before the fader: trim/phase → gate → compressor → EQ → pan. Limiter after the fader.
 class StripChain {
 public:
@@ -201,6 +314,10 @@ public:
 private:
     Gate gate_;
     Compressor comp_;
+    ColorMod color_;
+    VoiceModeler voice_;
+    Eq3 eq3_;
+    Karaoke karaoke_;
     Eq eq_;
     Limiter lim_;
 };
@@ -210,6 +327,7 @@ public:
     void prepare(double fs, int channels, double max_delay_ms = 500);
     void process(const BusDspParams& p, float* buf, int frames, int channels);
 private:
+    BusModeMatrix mode_;
     Eq eq_;
     Limiter lim_;
     Delay delay_;

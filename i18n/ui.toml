@@ -7,6 +7,7 @@ format = 1
 
 [ui.nav]
 console = "Console"
+macros = "Macros"
 matrix = "Matrix"
 patch = "Patch"
 recording = "Recording"
@@ -78,6 +79,7 @@ updates_count = { one = "{n} update", other = "{n} updates" }
 missing_for_profile = { one = "{n} app is missing for “{profile}”", other = "{n} apps are missing for “{profile}”" }
 
 [ui.console]
+more = "More: sends, 3-band EQ, karaoke, voice, Intellipan"
 input_default = "Input {n}"
 virtual_default = "Virtual {n}"
 default_device = "Default device"
@@ -190,7 +192,48 @@ mqtt = "Smart home (MQTT)"
 mqtt_hint = "Publishes faders and mutes to an MQTT broker; Home Assistant finds them automatically."
 mqtt_connected = "Connected to the broker."
 mqtt_disconnected = "Not connected."
+keys = "Keyboard"
+mbcomp = "Multiband compressor (in the delay slot)"
+ext_fx = "External effects FX1/FX2"
+buses = "Buses"
+vban_midi = "VBAN MIDI and serial"
 driver_missing = "The SoundBar virtual devices are not installed: virtual inputs and outputs stay silent. Run the installer again and choose the driver."
+
+[ui.profiles]
+title = "Profiles"
+hint = "A profile stores the mixer settings (channels, buses, effects, network). Interface and remote control settings stay as they are."
+name = "Profile name"
+load = "Load"
+loaded = "Profile “{name}” loaded."
+saved = "Profile “{name}” saved."
+empty = "No profiles yet."
+delete_confirm = "Delete the profile “{name}”?"
+
+[ui.macros]
+empty = "No macro buttons yet – choose Edit to add some."
+button = "Button"
+edit = "Edit"
+add = "Add button"
+label = "Label"
+mode = "Mode"
+mode_push = "Push (on while held)"
+mode_toggle = "Toggle"
+hotkey = "Hotkey"
+hotkey_hint = "Click and press keys"
+color = "Color"
+on = "Script when pressed / on"
+off = "Script when released / off"
+script_hint = "Scripts use the remote syntax, e.g. Strip(0).Mute = 1; Bus(0).Gain += 3. Hotkeys work in every program."
+
+[ui.checker]
+title = "Device check"
+hint = "Plays a test tone on an output or shows the level of an input – on its own, next to the mixer."
+device = "Device"
+tone = "Test tone (Hz)"
+start = "Start"
+stop = "Stop"
+playing = "Playing on {device} ({rate} Hz, {channels} channels)."
+listening = "Listening to {device} ({rate} Hz, {channels} channels)."
 
 [ui.special]
 same_as_engine = "same as engine"

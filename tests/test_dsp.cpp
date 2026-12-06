@@ -286,3 +286,82 @@ TEST_CASE("Mixer: FX sends and returns") {
     CHECK(out[0] == 0.0f);
     CHECK(out[2 * 240] == doctest::Approx(std::cos(3.14159265358979 / 4)).epsilon(1e-3));
 }
+
+TEST_CASE("Karaoke, 3-band EQ and voice modeler") {
+    sb::dsp::ToneParams p;
+    sb::dsp::Karaoke k;
+    k.prepare(48000);
+    std::vector<float> st(2 * 256);
+    for (int i = 0; i < 256; ++i) st[2 * i] = st[2 * i + 1] = std::sin(0.05f * i);  // centre only
+    p.karaoke.store(1);  // K-m removes the centre completely
+    k.process(p, st.data(), 256, 2);
+    for (float v : st) CHECK(std::fabs(v) < 1e-6f);
+    for (int i = 0; i < 256; ++i) st[2 * i] = std::sin(0.05f * i), st[2 * i + 1] = 0;  // left only survives
+    p.karaoke.store(2);
+    k.process(p, st.data(), 256, 2);
+    CHECK(std::fabs(st[2 * 100]) > 0.1f);
+    CHECK(st[2 * 100] == doctest::Approx(-st[2 * 100 + 1]));
+
+    sb::dsp::Eq3 e;
+    e.prepare(48000, 2);
+    std::vector<float> x(2 * 64, 0.25f), y = x;
+    e.process(p, y.data(), 64, 2);  // all gains 0 → untouched
+    CHECK(x == y);
+
+    sb::dsp::VoiceModeler v;
+    v.prepare(48000, 1);
+    p.voice_on.store(true);
+    p.voice_pitch.store(12);
+    std::vector<float> m(48000);
+    for (int i = 0; i < 48000; ++i) m[static_cast<std::size_t>(i)] = std::sin(2 * 3.14159265f * 440.0f * static_cast<float>(i) / 48000.0f);
+    v.process(p, m.data(), 48000, 1);
+    // An octave up: about twice the zero crossings of the input in the second half
+    int zc = 0;
+    for (int i = 24001; i < 48000; ++i) zc += (m[static_cast<std::size_t>(i - 1)] < 0) != (m[static_cast<std::size_t>(i)] < 0);
+    CHECK(zc > 750);   // input: 440 Hz × 0.5 s × 2 = 440 crossings; an octave up ≈ 880
+    CHECK(zc < 1100);
+}
+
+TEST_CASE("Bus modes") {
+    using sb::dsp::BusMode;
+    sb::dsp::BusModeMatrix m;
+    m.prepare(48000);
+    float f[8] = {1, 2, 3, 4, 5, 6, 7, 8};
+    m.process(BusMode::leftonly, f, 1, 8);
+    CHECK(f[0] == 1);
+    CHECK(f[1] == 1);
+    CHECK(f[2] == 0);
+    float g[8] = {1, 0, 1, 0, 1, 0, 1, 0};
+    m.process(BusMode::amix, g, 1, 8);
+    CHECK(g[0] == doctest::Approx(1 + 0.7071 + 0.7071 * 2).epsilon(1e-3));
+    CHECK(g[2] == 0);
+    float r[8] = {0.5f, -0.5f, 9, 9, 9, 9, 9, 9};
+    m.process(BusMode::repeat, r, 1, 8);
+    CHECK(r[6] == 0.5f);
+    CHECK(r[7] == -0.5f);
+    float s[2] = {0.3f, 0.6f};
+    m.process(BusMode::upmix61, s, 1, 2);  // stereo bus: only L/R exist
+    CHECK(s[0] == 0.3f);
+    CHECK(sb::dsp::bus_mode_from("rearonly") == BusMode::rearonly);
+    CHECK(sb::dsp::bus_mode_from("bogus") == BusMode::normal);
+}
+
+TEST_CASE("Multiband compressor: neutral settings pass the level") {
+    sb::dsp::FxParams p;
+    for (auto& b : p.bands) b.ratio.store(1.0f);
+    sb::dsp::MultibandComp mb;
+    mb.prepare(48000);
+    const int n = 48000;
+    std::vector<float> in(2 * n), out(2 * n);
+    for (int i = 0; i < n; ++i) in[static_cast<std::size_t>(2 * i)] = in[static_cast<std::size_t>(2 * i + 1)] = 0.5f * std::sin(2 * 3.14159265f * 1000.0f * i / 48000.0f);
+    mb.process(p, in.data(), out.data(), n);
+    double ein = 0, eout = 0;
+    for (int i = n / 2; i < n; ++i) ein += in[static_cast<std::size_t>(2 * i)] * in[static_cast<std::size_t>(2 * i)], eout += out[static_cast<std::size_t>(2 * i)] * out[static_cast<std::size_t>(2 * i)];
+    CHECK(eout / ein == doctest::Approx(1.0).epsilon(0.15));  // crossover sum ≈ all-pass
+    // Strong compression on every band lowers the level.
+    for (auto& b : p.bands) b.ratio.store(10.0f), b.threshold.store(-40.0f);
+    mb.process(p, in.data(), out.data(), n);
+    double ecomp = 0;
+    for (int i = n / 2; i < n; ++i) ecomp += out[static_cast<std::size_t>(2 * i)] * out[static_cast<std::size_t>(2 * i)];
+    CHECK(ecomp < 0.1 * eout);
+}

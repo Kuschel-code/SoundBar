@@ -334,3 +334,26 @@ TEST_CASE("Parameter store, control protocol and mixer binding") {
     CHECK(o0[8 * 63] == doctest::Approx(1.5).epsilon(1e-3));  // strip 0 (−6 dB) + strip 1 on A1
     CHECK(o1[8 * 63] == doctest::Approx(1.0).epsilon(1e-3));  // strip 1 on A2
 }
+
+TEST_CASE("Mixer: external effects FX1/FX2 send and return") {
+    sb::Mixer m;
+    m.configure(layout(1, 1));
+    m.strip_dsp(0)->send_ext[0].store(10.0f);  // full send (pre-fader)
+    m.set_strip_mute(0, true);                 // pre-fader send still works
+    auto out = run(m, {0.5f});
+    const float* s = m.ext_send(0);
+    REQUIRE(s != nullptr);
+    CHECK(s[0] == doctest::Approx(0.5f));
+    CHECK(s[1] == doctest::Approx(0.5f));
+    CHECK(m.ext_send(1)[0] == 0.0f);
+    CHECK(out[0][0] == 0.0f);
+    // Return into the bus with ret.fx1 = 5 (half).
+    m.bus_dsp(0)->ret_ext[0].store(5.0f);
+    std::vector<float> ret(2 * 64, 0.4f);
+    m.set_ext_return(0, ret.data(), 64);
+    out = run(m, {0.0f});
+    CHECK(out[0][0] == doctest::Approx(0.2f));
+    m.set_ext_return(0, nullptr, 64);
+    out = run(m, {0.0f});
+    CHECK(out[0][0] == 0.0f);
+}

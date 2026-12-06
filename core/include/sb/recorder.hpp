@@ -1,46 +1,29 @@
 #pragma once
 // Built-in recorder (architecture.md 5.3, phase 5): the mix thread pushes a bus into a lock-free ring,
-// a writer thread streams it to a WAV file (16/24-bit PCM or 32-bit float) and fixes the header on stop.
+// a writer thread streams it to a file (WAV, BWF, AIFF, FLAC; MP3 from the engine) and finishes it on stop.
 
 #include <atomic>
 #include <cstdint>
 #include <cstdio>
 #include <filesystem>
+#include <memory>
 #include <mutex>
 #include <string>
 #include <thread>
 #include <vector>
 
+#include "sb/audio_file.hpp"
 #include "sb/rt.hpp"
 
 namespace sb {
-
-enum class SampleFormat { pcm16, pcm24, float32 };
-SampleFormat sample_format_from(const std::string& bits);  // "16", "24", "32f"
-
-// Streaming WAV writer (RIFF; sizes patched on close).
-class WavWriter {
-public:
-    ~WavWriter() { close(); }
-    bool open(const std::filesystem::path& file, int sample_rate, int channels, SampleFormat fmt, std::string& error);
-    void write(const float* interleaved, std::size_t frames);
-    void close();
-    bool is_open() const { return f_ != nullptr; }
-    std::uint64_t frames() const { return frames_; }
-
-private:
-    std::FILE* f_ = nullptr;
-    int channels_ = 2;
-    SampleFormat fmt_ = SampleFormat::pcm24;
-    std::uint64_t frames_ = 0;
-    std::vector<unsigned char> buf_;
-};
 
 class Recorder {
 public:
     ~Recorder() { stop(); }
     // Control thread.
-    bool start(const std::filesystem::path& file, int sample_rate, int channels, SampleFormat fmt, std::string& error);
+    bool start(const std::filesystem::path& file, int sample_rate, int channels, SampleFormat fmt, std::string& error);  // WAV
+    bool start(std::unique_ptr<AudioFileWriter> writer, const std::filesystem::path& file, int sample_rate, int channels, SampleFormat fmt,
+               std::string& error);
     void stop();
     bool recording() const { return active_.load(); }
     double seconds() const;
@@ -54,7 +37,7 @@ private:
     void writer_loop();
 
     AudioRing ring_;
-    WavWriter wav_;
+    std::unique_ptr<AudioFileWriter> out_;
     std::vector<float> map_, drain_;
     std::atomic<bool> active_{false};
     std::atomic<int> in_push_{0};

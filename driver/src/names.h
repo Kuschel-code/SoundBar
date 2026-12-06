@@ -25,7 +25,10 @@ DEFINE_GUID(SB_NAME_CAPTURE_6, 0xbd57fe75, 0xd554, 0x5f1c, 0x9d, 0xa9, 0xf2, 0xd
 // cable 7: "SoundBar Cable B Input" → "SoundBar Cable B Output"
 DEFINE_GUID(SB_NAME_RENDER_7, 0xa8fa72c0, 0xd350, 0x5bda, 0xab, 0x68, 0x0a, 0x7b, 0x39, 0x1b, 0xde, 0xf4);
 DEFINE_GUID(SB_NAME_CAPTURE_7, 0x6d489a13, 0xfbb2, 0x5c35, 0xb9, 0xa2, 0x25, 0x16, 0x00, 0x95, 0x97, 0x48);
+// cable 8: "SoundBar Hi-Fi Cable Input" → "SoundBar Hi-Fi Cable Output"
+DEFINE_GUID(SB_NAME_RENDER_8, 0xf0735460, 0x46c3, 0x5f9d, 0x84, 0xde, 0x79, 0x88, 0xd2, 0xc4, 0xfd, 0x51);
+DEFINE_GUID(SB_NAME_CAPTURE_8, 0x84f86e16, 0x8450, 0x5032, 0xb0, 0x7a, 0x9e, 0x5f, 0x73, 0x7c, 0x9d, 0x8a);
 
-static_assert(8 == kCableCount, "cable table and driver disagree");
-const GUID* const kRenderNames[] = {&SB_NAME_RENDER_0, &SB_NAME_RENDER_1, &SB_NAME_RENDER_2, &SB_NAME_RENDER_3, &SB_NAME_RENDER_4, &SB_NAME_RENDER_5, &SB_NAME_RENDER_6, &SB_NAME_RENDER_7};
-const GUID* const kCaptureNames[] = {&SB_NAME_CAPTURE_0, &SB_NAME_CAPTURE_1, &SB_NAME_CAPTURE_2, &SB_NAME_CAPTURE_3, &SB_NAME_CAPTURE_4, &SB_NAME_CAPTURE_5, &SB_NAME_CAPTURE_6, &SB_NAME_CAPTURE_7};
+static_assert(9 == kCableCount, "cable table and driver disagree");
+const GUID* const kRenderNames[] = {&SB_NAME_RENDER_0, &SB_NAME_RENDER_1, &SB_NAME_RENDER_2, &SB_NAME_RENDER_3, &SB_NAME_RENDER_4, &SB_NAME_RENDER_5, &SB_NAME_RENDER_6, &SB_NAME_RENDER_7, &SB_NAME_RENDER_8};
+const GUID* const kCaptureNames[] = {&SB_NAME_CAPTURE_0, &SB_NAME_CAPTURE_1, &SB_NAME_CAPTURE_2, &SB_NAME_CAPTURE_3, &SB_NAME_CAPTURE_4, &SB_NAME_CAPTURE_5, &SB_NAME_CAPTURE_6, &SB_NAME_CAPTURE_7, &SB_NAME_CAPTURE_8};

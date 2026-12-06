@@ -3,6 +3,7 @@
 // The device on bus A1 is the master clock; every other device runs through a ring buffer with an
 // adaptive resampler. Parameters live in a ParamStore; the control protocol changes them.
 
+#include <array>
 #include <atomic>
 #include <condition_variable>
 #include <filesystem>
@@ -18,9 +19,11 @@
 #include "sb/i18n.hpp"
 #include "sb/engine/app_manager.hpp"
 #include "sb/engine/audio_device.hpp"
+#include "sb/engine/hotkeys.hpp"
 #include "sb/engine/midi_io.hpp"
 #include "sb/engine/mqtt_client.hpp"
 #include "sb/engine/ports.hpp"
+#include "sb/engine/serial_bridge.hpp"
 #include "sb/engine/vban_io.hpp"
 #include "sb/mixer.hpp"
 #include "sb/model.hpp"
@@ -48,6 +51,16 @@ struct EngineOptions {
     std::filesystem::path bundled_apps;            // packages shipped with the installer
     std::string release_pubkey;                    // minisign key for the app catalog
     bool fetch_catalog = true;                     // download the catalog at start
+};
+
+// Device Checker state: one device opened next to the mix (device_test.cpp).
+struct DeviceTest {
+    std::unique_ptr<AudioDevice> dev;
+    Direction dir = Direction::output;
+    double phase = 0, inc = 0;
+    float amp = 0.1f;
+    int channel = -1;  // −1 = all
+    std::array<std::atomic<float>, 32> peaks{};
 };
 
 class Engine {
@@ -78,6 +91,9 @@ public:
     nlohmann::json recorder(const std::string& action);
     nlohmann::json schema(const nlohmann::json& paths) const;
     nlohmann::json midi(const nlohmann::json& req);
+    nlohmann::json profiles(const nlohmann::json& req);
+    nlohmann::json macro(const nlohmann::json& req);
+    nlohmann::json device_test(const nlohmann::json& req);
     std::uint64_t cycles() const { return cycles_.load(); }
 
 private:
@@ -112,7 +128,14 @@ private:
     Recorder recorder_;
     VbanIo vban_;
     void open_vban();
-    std::atomic<int> driver_endpoints_{0};  // endpoints of sbaudio.sys seen at the last device open
+    std::atomic<int> driver_endpoints_{0};
+    std::filesystem::path profile_dir() const;
+    std::filesystem::path macro_file() const;
+    void load_macros();
+    nlohmann::json macro_trigger(int index, bool press);
+    void on_volume_key(int key);
+    nlohmann::json macros_ = nlohmann::json::array();
+    Hotkeys hotkeys_;  // endpoints of sbaudio.sys seen at the last device open
     std::unique_ptr<MqttClient> mqtt_;
     std::atomic<bool> mqtt_restart_{false};
     void start_mqtt();
@@ -121,7 +144,21 @@ private:
     std::atomic<bool> midi_reopen_{false};
     std::string midi_error_;
     void open_midi();
-    void on_midi(const MidiMessage& m);
+    void on_midi(const MidiMessage& m, bool from_vban = false);
+    SerialBridge serial_;
+    MidiParser vban_midi_parser_;
+    // VBAN MIDI/serial settings, copied when VBAN opens (read on MIDI and network threads)
+    struct VbanSerialSettings {
+        bool midi_on = false, serial_on = false;
+        std::string midi_stream, midi_ip, serial_stream, serial_ip;
+        int baud = 9600;
+    };
+    std::shared_ptr<const VbanSerialSettings> vban_serial_;
+    std::mutex vban_serial_mutex_;
+    std::shared_ptr<const VbanSerialSettings> vban_serial() {
+        std::lock_guard<std::mutex> lk(vban_serial_mutex_);
+        return vban_serial_;
+    }
     std::filesystem::path midi_file() const { return opt_.state_file.empty() ? std::filesystem::path() : opt_.state_file.parent_path() / "midi.json"; }
     std::atomic<int> rec_bus_{0};
     bool catalog_fetched_ = false;
@@ -133,6 +170,17 @@ private:
     std::vector<std::vector<float>> strip_buf_, bus_buf_;
     std::vector<const float*> strip_ptr_;
     std::vector<float*> bus_ptr_;
+    struct ExtSlot {  // FX1/FX2: external effect device chain
+        std::unique_ptr<AudioDevice> send_dev, ret_dev;
+        std::unique_ptr<OutputPort> send;
+        std::unique_ptr<InputPort> ret;
+        int send_ch = 0, send_first = 0, ret_ch = 0, ret_first = 0;
+        std::vector<float> send_buf, ret_buf, ret_stereo;
+    };
+    std::array<ExtSlot, 2> ext_;
+    std::unique_ptr<DeviceTest> test_;
+    void stop_device_test();
+    void open_ext();
     std::vector<InputPort*> strip_port_;    // per strip, nullptr = no device (read by the mix thread)
     std::vector<OutputPort*> bus_port_;     // per bus, nullptr = no device or master
     std::atomic<bool> devices_ready_{false};

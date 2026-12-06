@@ -1,6 +1,7 @@
 // The three console designs (docs/design/README.md): A channel strips, B matrix, C focus.
 // Chosen in the installer and in the settings (ui.console_design); all share the same controls.
 
+import { paramRows } from './forms.js';
 import { h, Scope } from './dom.js';
 import { t, tp, enumLabel, paramLabel } from './i18n.js';
 import { fader, levelBar, toggle, meter, fmtDb } from './controls.js';
@@ -92,7 +93,7 @@ function dynBars(scope, store, s) {
 }
 
 // Full channel processing for the inspector (B) and the focus view (C).
-function dspPanel(scope, store, s) {
+function dspPanel(scope, store, s, ctx) {
   const k = (p) => `strip[${s.index}].${p}`;
   const cells = [0, 1, 2, 3, 4, 5].map((c) => {
     const base = k(`eq.ch[0].cell[${c}].`);
@@ -106,7 +107,21 @@ function dspPanel(scope, store, s) {
     bind(scope, levelBar(store, k('limit'), { min: -40, max: 12, def: 12, label: t('ui.console.limit') })),
     h('div', { class: 'sb-row-3' }, h('span', { class: 'sb-label' }, t('ui.console.eq')),
       bind(scope, toggle(store, k('eq.on'), t('ui.state.on'), { title: paramLabel(k('eq.on')) }))),
-    h('div', { class: 'sb-eq' }, cells));
+    h('div', { class: 'sb-eq' }, cells),
+    ctx ? moreDsp(scope, ctx, s) : null);
+}
+
+// Further strip modules (FX sends, 3-band EQ, karaoke, voice modeler, Intellipan), built on first open.
+function moreDsp(scope, ctx, s) {
+  const d = h('details', { class: 'sb-more' }, h('summary', null, t('ui.console.more')));
+  let built = false;
+  d.addEventListener('toggle', () => {
+    if (!d.open || built) return;
+    built = true;
+    const k = (p) => `strip[${s.index}].${p}`;
+    d.append(paramRows(scope, ctx, [k('send'), k('eq3'), k('karaoke'), k('voice'), k('ip_color'), k('ip_mod'), k('pan')], { arrays: true, exclude: [k('pan.x')] }));
+  });
+  return d;
 }
 
 export function deviceSelect(scope, store, key, devices, dir, { allowDefault = false } = {}) {
@@ -198,7 +213,7 @@ function designB(scope, ctx) {
       h('div', { class: 'sb-label' }, t('ui.console.matrix_level')),
       ...buses.map((b) => bind(inspScope, levelBar(store, `${k('layer')}[${b.index}]`, { label: busName(store, b) }))),
       h('div', { class: 'sb-label' }, t('ui.console.modules')),
-      dspPanel(inspScope, store, s),
+      dspPanel(inspScope, store, s, ctx),
       h('div', { class: 'sb-row-3' },
         bind(inspScope, toggle(store, k('mute'), 'M', { cls: 'sb-m', title: t('ui.console.mute') })),
         bind(inspScope, toggle(store, k('solo'), 'S', { cls: 'sb-s', title: t('ui.console.solo') })),
@@ -274,7 +289,7 @@ function designC(scope, ctx) {
           h('div', { class: 'sb-label' }, t('ui.console.matrix_level')),
           buses.map((b) => bind(focusScope, levelBar(store, `${k('layer')}[${b.index}]`, { label: busName(store, b) }))),
           h('div', { class: 'sb-label' }, t('ui.console.modules')),
-          dspPanel(focusScope, store, s),
+          dspPanel(focusScope, store, s, ctx),
           h('div', { class: 'sb-row-3' },
             bind(focusScope, toggle(store, k('mute'), 'M', { cls: 'sb-m', title: t('ui.console.mute') })),
             bind(focusScope, toggle(store, k('solo'), 'S', { cls: 'sb-s', title: t('ui.console.solo') })),

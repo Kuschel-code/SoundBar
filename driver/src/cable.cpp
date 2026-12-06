@@ -20,7 +20,9 @@ NTSTATUS CablesInit() {
     for (ULONG i = 0; i < kCableCount; ++i) {
         Cable& c = g_cables[i];
         KeInitializeSpinLock(&c.lock);
-        c.ring = static_cast<LONG*>(ExAllocatePool2(POOL_FLAG_NON_PAGED, sizeof(LONG) * 2 * kRingFrames, SB_POOLTAG));
+        c.channels = i == kHifiCable ? kMaxCableChannels : 2;
+        c.frames = i == kHifiCable ? kHifiRingFrames : kRingFrames;
+        c.ring = static_cast<LONG*>(ExAllocatePool2(POOL_FLAG_NON_PAGED, sizeof(LONG) * c.channels * c.frames, SB_POOLTAG));
         if (c.ring == nullptr) {
             CablesFree();
             return STATUS_INSUFFICIENT_RESOURCES;
@@ -46,10 +48,10 @@ void CableWrite(Cable* c, const LONG* frames, ULONG count, ULONG rate) {
     KIRQL irql;
     KeAcquireSpinLock(&c->lock, &irql);
     c->writerRate = rate;
+    const ULONG ch = c->channels;
     for (ULONG i = 0; i < count; ++i) {
-        const ULONG slot = static_cast<ULONG>((c->written + i) % kRingFrames) * 2;
-        c->ring[slot] = frames[2 * i];
-        c->ring[slot + 1] = frames[2 * i + 1];
+        const ULONG slot = static_cast<ULONG>((c->written + i) % c->frames) * ch;
+        for (ULONG k = 0; k < ch; ++k) c->ring[slot + k] = frames[ch * i + k];
     }
     c->written += count;
     KeReleaseSpinLock(&c->lock, irql);
@@ -76,24 +78,23 @@ void CableRead(Cable* c, LONG* out, ULONG count, ULONG rate) {
     const ULONGLONG latency = static_cast<ULONGLONG>(rate) * kReaderLatencyMs / 1000;
     if (c->writerRate == 0) {
         // Nobody plays into the cable: silence, and resync when a writer starts.
-        RtlZeroMemory(out, sizeof(LONG) * 2 * count);
+        RtlZeroMemory(out, sizeof(LONG) * c->channels * count);
         c->readerSynced = FALSE;
         KeReleaseSpinLock(&c->lock, irql);
         return;
     }
-    if (!c->readerSynced || c->readPos > c->written || c->written - c->readPos + count + 2 * latency > kRingFrames) {
+    if (!c->readerSynced || c->readPos > c->written || c->written - c->readPos + count + 2 * latency > c->frames) {
         c->readPos = c->written > latency ? c->written - latency : 0;
         c->readerSynced = TRUE;
     }
+    const ULONG ch = c->channels;
     for (ULONG i = 0; i < count; ++i) {
         if (c->readPos < c->written) {
-            const ULONG slot = static_cast<ULONG>(c->readPos % kRingFrames) * 2;
-            out[2 * i] = c->ring[slot];
-            out[2 * i + 1] = c->ring[slot + 1];
+            const ULONG slot = static_cast<ULONG>(c->readPos % c->frames) * ch;
+            for (ULONG k = 0; k < ch; ++k) out[ch * i + k] = c->ring[slot + k];
             ++c->readPos;
         } else {
-            out[2 * i] = 0;  // writer behind: silence, keep position
-            out[2 * i + 1] = 0;
+            for (ULONG k = 0; k < ch; ++k) out[ch * i + k] = 0;  // writer behind: silence, keep position
         }
     }
     KeReleaseSpinLock(&c->lock, irql);

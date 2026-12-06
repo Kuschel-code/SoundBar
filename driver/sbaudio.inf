@@ -4,7 +4,7 @@ Signature="$Windows NT$"
 Class=MEDIA
 ClassGuid={4d36e96c-e325-11ce-bfc1-08002be10318}
 Provider=%ProviderName%
-DriverVer=12/05/2026,1.0.0.1
+DriverVer=12/05/2026,1.0.0.2
 CatalogFile=sbaudio.cat
 PnpLockdown=1
 
@@ -72,6 +72,10 @@ HKLM,SYSTEM\CurrentControlSet\Control\MediaCategories\{A8FA72C0-D350-5BDA-AB68-0
 HKLM,SYSTEM\CurrentControlSet\Control\MediaCategories\{A8FA72C0-D350-5BDA-AB68-0A7B391BDEF4},Display,1,00,00,00,00
 HKLM,SYSTEM\CurrentControlSet\Control\MediaCategories\{6D489A13-FBB2-5C35-B9A2-251600959748},Name,,%Name.C7%
 HKLM,SYSTEM\CurrentControlSet\Control\MediaCategories\{6D489A13-FBB2-5C35-B9A2-251600959748},Display,1,00,00,00,00
+HKLM,SYSTEM\CurrentControlSet\Control\MediaCategories\{F0735460-46C3-5F9D-84DE-7988D2C4FD51},Name,,%Name.R8%
+HKLM,SYSTEM\CurrentControlSet\Control\MediaCategories\{F0735460-46C3-5F9D-84DE-7988D2C4FD51},Display,1,00,00,00,00
+HKLM,SYSTEM\CurrentControlSet\Control\MediaCategories\{84F86E16-8450-5032-B07A-9E5F737C9D8A},Name,,%Name.C8%
+HKLM,SYSTEM\CurrentControlSet\Control\MediaCategories\{84F86E16-8450-5032-B07A-9E5F737C9D8A},Display,1,00,00,00,00
 
 [SB.Install.NT.Interfaces]
 AddInterface=%KSCATEGORY_AUDIO%,%KSNAME_WaveRender0%,SB.I.WaveRender0
@@ -154,6 +158,16 @@ AddInterface=%KSCATEGORY_CAPTURE%,%KSNAME_WaveCapture7%,SB.I.WaveCapture7
 AddInterface=%KSCATEGORY_REALTIME%,%KSNAME_WaveCapture7%,SB.I.WaveCapture7
 AddInterface=%KSCATEGORY_AUDIO%,%KSNAME_TopoCapture7%,SB.I.TopoCapture7
 AddInterface=%KSCATEGORY_TOPOLOGY%,%KSNAME_TopoCapture7%,SB.I.TopoCapture7
+AddInterface=%KSCATEGORY_AUDIO%,%KSNAME_WaveRender8%,SB.I.WaveRender8
+AddInterface=%KSCATEGORY_RENDER%,%KSNAME_WaveRender8%,SB.I.WaveRender8
+AddInterface=%KSCATEGORY_REALTIME%,%KSNAME_WaveRender8%,SB.I.WaveRender8
+AddInterface=%KSCATEGORY_AUDIO%,%KSNAME_TopoRender8%,SB.I.TopoRender8
+AddInterface=%KSCATEGORY_TOPOLOGY%,%KSNAME_TopoRender8%,SB.I.TopoRender8
+AddInterface=%KSCATEGORY_AUDIO%,%KSNAME_WaveCapture8%,SB.I.WaveCapture8
+AddInterface=%KSCATEGORY_CAPTURE%,%KSNAME_WaveCapture8%,SB.I.WaveCapture8
+AddInterface=%KSCATEGORY_REALTIME%,%KSNAME_WaveCapture8%,SB.I.WaveCapture8
+AddInterface=%KSCATEGORY_AUDIO%,%KSNAME_TopoCapture8%,SB.I.TopoCapture8
+AddInterface=%KSCATEGORY_TOPOLOGY%,%KSNAME_TopoCapture8%,SB.I.TopoCapture8
 
 [SB.I.WaveRender0]
 AddReg=SB.I.WaveRender0.AddReg
@@ -347,6 +361,30 @@ AddReg=SB.I.TopoCapture7.AddReg
 HKR,,CLSID,,%Proxy.CLSID%
 HKR,,FriendlyName,,%Name.C7%
 
+[SB.I.WaveRender8]
+AddReg=SB.I.WaveRender8.AddReg
+[SB.I.WaveRender8.AddReg]
+HKR,,CLSID,,%Proxy.CLSID%
+HKR,,FriendlyName,,%Name.R8%
+
+[SB.I.TopoRender8]
+AddReg=SB.I.TopoRender8.AddReg
+[SB.I.TopoRender8.AddReg]
+HKR,,CLSID,,%Proxy.CLSID%
+HKR,,FriendlyName,,%Name.R8%
+
+[SB.I.WaveCapture8]
+AddReg=SB.I.WaveCapture8.AddReg
+[SB.I.WaveCapture8.AddReg]
+HKR,,CLSID,,%Proxy.CLSID%
+HKR,,FriendlyName,,%Name.C8%
+
+[SB.I.TopoCapture8]
+AddReg=SB.I.TopoCapture8.AddReg
+[SB.I.TopoCapture8.AddReg]
+HKR,,CLSID,,%Proxy.CLSID%
+HKR,,FriendlyName,,%Name.C8%
+
 [SB.Install.NT.Services]
 AddService=sbaudio,0x00000002,SB.Service
 
@@ -417,3 +455,9 @@ KSNAME_WaveRender7="WaveRender7"
 KSNAME_TopoRender7="TopoRender7"
 KSNAME_WaveCapture7="WaveCapture7"
 KSNAME_TopoCapture7="TopoCapture7"
+Name.R8="SoundBar Hi-Fi Cable Input"
+Name.C8="SoundBar Hi-Fi Cable Output"
+KSNAME_WaveRender8="WaveRender8"
+KSNAME_TopoRender8="TopoRender8"
+KSNAME_WaveCapture8="WaveCapture8"
+KSNAME_TopoCapture8="TopoCapture8"

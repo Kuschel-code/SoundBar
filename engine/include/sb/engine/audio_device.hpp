@@ -59,5 +59,7 @@ public:
 std::unique_ptr<AudioApi> make_null_api(double test_tone_hz = 0);
 // WASAPI shared/exclusive, event-driven (Windows). nullptr elsewhere.
 std::unique_ptr<AudioApi> make_wasapi_api();
+// WASAPI plus MME and DirectSound devices (IDs "mme:…", "ds:…"). nullptr elsewhere.
+std::unique_ptr<AudioApi> make_windows_api();
 
 }  // namespace sb::engine
