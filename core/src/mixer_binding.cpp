@@ -124,6 +124,8 @@ bool apply_strip_dsp(dsp::StripDspParams& d, const std::string& pattern, const s
     else if (rest == "duck.attack") d.tools.duck_attack.store(num(v));
     else if (rest == "duck.hold") d.tools.duck_hold.store(num(v));
     else if (rest == "duck.release") d.tools.duck_release.store(num(v));
+    else if (rest == "ai_denoise.on") d.tools.denoise_on.store(flag(v));
+    else if (rest == "ai_denoise.amount") d.tools.denoise_amount.store(num(v));
     else if (rest == "loudnorm.on") d.tools.loud_on.store(flag(v));
     else if (rest == "loudnorm.target") d.tools.loud_target.store(num(v));
     else if (rest == "loudnorm.max_gain") d.tools.loud_max_gain.store(num(v));
@@ -145,6 +147,8 @@ bool apply_bus_dsp(dsp::BusDspParams& d, const std::string& pattern, const std::
     else if (rest == "mode") d.mode.store(static_cast<int>(dsp::bus_mode_from(v.is_string() ? v.get<std::string>().c_str() : "normal")));
     else if (rest == "eq.on") d.eq.on.store(flag(v));
     else if (rest.rfind("eq.ch[].cell[].", 0) == 0) return apply_eq(d.eq, rest.substr(15), idx, 1, v);
+    else if (rest == "hrtf.on") d.tools.hrtf_on.store(flag(v));
+    else if (rest == "hrtf.room") d.tools.hrtf_room.store(num(v));
     else if (rest == "crossfeed.on") d.tools.crossfeed_on.store(flag(v));
     else if (rest == "crossfeed.level") d.tools.crossfeed_level.store(num(v));
     else if (rest == "crossfeed.cutoff") d.tools.crossfeed_cutoff.store(num(v));
@@ -171,11 +175,11 @@ const char* const kStripKeys[] = {"gain", "mute", "solo", "mono", "in.trim", "in
                                   "expander.threshold", "expander.ratio", "expander.attack", "expander.release", "exciter.amount",
                                   "exciter.freq", "exciter.harmonics", "saturation.drive", "saturation.mix", "saturation.kind",
                                   "duck.on", "duck.source", "duck.depth", "duck.threshold", "duck.attack", "duck.hold", "duck.release",
-                                  "loudnorm.on", "loudnorm.target", "loudnorm.max_gain", "loudnorm.speed"};
+                                  "loudnorm.on", "loudnorm.target", "loudnorm.max_gain", "loudnorm.speed", "ai_denoise.on", "ai_denoise.amount"};
 const char* const kEqCellKeys[] = {"on", "type", "slope", "freq", "gain", "q"};
 const char* const kStripBusKeys[] = {"route", "layer", "layer_post"};
 const char* const kBusKeys[] = {"gain", "mute", "mono", "limit", "delay", "eq.on", "ret.reverb", "ret.delay", "mode", "ret.fx1", "ret.fx2",
-                                "crossfeed.on", "crossfeed.level", "crossfeed.cutoff", "type", "shaker.lowpass", "shaker.slope",
+                                "crossfeed.on", "crossfeed.level", "crossfeed.cutoff", "hrtf.on", "hrtf.room", "type", "shaker.lowpass", "shaker.slope",
                                 "shaker.comp", "shaker.delay", "autoeq.preamp"};
 
 bool apply_fx(dsp::FxParams& f, const std::string& pattern, const std::vector<int>& idx, const nlohmann::json& v) {

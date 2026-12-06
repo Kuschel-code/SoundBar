@@ -245,3 +245,56 @@ TEST_CASE("Spectrum shows a sine at its level and frequency") {
     ring.newest(out.data(), 1000);
     CHECK(out.front() == doctest::Approx(0.25f));
 }
+
+TEST_CASE("Noise filter lowers steady noise and lets a burst through") {
+    ToolsParams p;
+    p.denoise_on.store(true);
+    p.denoise_amount.store(100);
+    NoiseFilter nf;
+    nf.prepare(fs, 1);
+    std::uint32_t seed = 12345;
+    auto noise = [&] { seed = seed * 1664525u + 1013904223u; return (static_cast<float>(seed >> 8) / 8388608.0f - 1.0f) * 0.02f; };
+    std::vector<float> in(48000 * 3), out;
+    for (auto& v : in) v = noise();
+    out = in;
+    nf.process(p, out.data(), static_cast<int>(out.size()), 1);
+    auto rms = [](const std::vector<float>& v, std::size_t from) {
+        double s = 0;
+        for (std::size_t i = from; i < v.size(); ++i) s += static_cast<double>(v[i]) * v[i];
+        return std::sqrt(s / static_cast<double>(v.size() - from));
+    };
+    CHECK(rms(out, 96000) < 0.6 * rms(in, 96000));  // last second: noise went down by more than 4 dB
+    // a burst of a tone appears after the noise floor has been learned
+    std::vector<float> burst(24000);
+    for (std::size_t i = 0; i < burst.size(); ++i) burst[i] = static_cast<float>(0.3 * std::sin(2 * kPi * 1000.0 * static_cast<double>(i) / fs)) + noise();
+    auto burst_out = burst;
+    nf.process(p, burst_out.data(), static_cast<int>(burst_out.size()), 1);
+    CHECK(rms(burst_out, 6000) > 0.5 * rms(burst, 6000));  // the tone passes
+    for (float v : burst_out) CHECK(std::isfinite(v));
+    p.denoise_on.store(false);
+    auto same = std::vector<float>(1000, 0.25f);
+    nf.process(p, same.data(), 1000, 1);
+    CHECK(same[0] == 0.25f);
+}
+
+TEST_CASE("Virtual surround puts the left speaker mostly in the left ear, later in the right") {
+    BusToolsParams p;
+    p.hrtf_on.store(true);
+    Hrtf h;
+    h.prepare(fs);
+    std::vector<float> buf(8 * 4800, 0.0f);
+    for (int i = 0; i < 4800; ++i) buf[static_cast<std::size_t>(i * 8)] = static_cast<float>(0.5 * std::sin(2 * kPi * 300.0 * i / fs));  // front left only
+    h.process(p, buf.data(), 4800, 8);
+    double l = 0, r = 0;
+    for (int i = 480; i < 4800; ++i) { l += std::fabs(buf[static_cast<std::size_t>(i * 8)]); r += std::fabs(buf[static_cast<std::size_t>(i * 8 + 1)]); }
+    CHECK(l > 1.2 * r);
+    CHECK(r > 0.1 * l);  // the far ear still hears it
+    for (int i = 0; i < 4800; ++i)
+        for (int c = 2; c < 8; ++c) CHECK(buf[static_cast<std::size_t>(i * 8 + c)] == 0.0f);
+    BusToolsParams off;
+    std::vector<float> two(2 * 100, 0.1f);
+    Hrtf h2;
+    h2.prepare(fs);
+    h2.process(p, two.data(), 100, 2);   // stereo bus: untouched
+    CHECK(two[0] == 0.1f);
+}

@@ -122,9 +122,6 @@ items = [
   { id = "rec.prerecord",      name = "Pre-recording buffer",             origin = "vm",    p = "P",   lv = "g",  restart = "none", deps = ["rec.recorder"], desc = "Keeps the last seconds before recording starts." },
   { id = "rec.replay",         name = "Replay buffer",                    origin = "extra", p = "S",   lv = "gb", restart = "none", desc = "The last X seconds of every bus are kept in RAM and can be saved with a hotkey." },
   { id = "rec.soundboard",     name = "Soundboard",                       origin = "extra", p = "S",   lv = "gz", restart = "none", deps = ["ch.type_player"], desc = "Pads play sound files through their own console channel – with play modes, level, fades and choke groups." },
-  { id = "rec.soundboard_rec", name = "Soundboard: record to pad",        origin = "extra", p = "S",   lv = "g",  restart = "none", deps = ["rec.soundboard"], desc = "Records a channel or bus straight onto a pad, optionally including the seconds before the press." },
-  { id = "rec.soundboard_cue", name = "Soundboard: cue",             origin = "extra", p = "S",   lv = "g",  restart = "none", deps = ["rec.soundboard"], desc = "Plays a pad only on the cue bus, so the stream or call does not hear it." },
-  { id = "rec.soundboard_keys", name = "Soundboard: hotkeys",        origin = "extra", p = "S",   lv = "g",  restart = "none", deps = ["rec.soundboard", "ctl.hotkeys"], desc = "System-wide hotkey per pad, registered through the global hotkeys." },
 ]
 
 [group.net]

@@ -5,6 +5,7 @@ import { t, paramLabel, enumLabel, availableLanguages } from './i18n.js';
 import { deviceSelect, layoutInfo, stripName, busName } from './console.js';
 import { paramRows, paramTable, boolChips, schemaFor } from './forms.js';
 import { hasApp } from './features.js';
+import { vmImportGroup } from './vmimport.js';
 
 function enumSelect(scope, store, key, values) {
   const sel = h('select', { class: 'sb-sel', 'aria-label': paramLabel(key) }, values.map((v) => h('option', { value: v }, enumLabel(key, v))));
@@ -81,7 +82,7 @@ function busToolsGroup(scope, ctx, buses) {
     const status = h('span', { class: 'sb-hint', role: 'status' });
     blocks.push(h('h3', null, busName(store, b)));
     if (phones) {
-      blocks.push(paramRows(scope, ctx, [k('crossfeed'), k('autoeq')], { exclude: [] }),
+      blocks.push(paramRows(scope, ctx, [k('crossfeed'), k('hrtf'), k('autoeq')]),
         h('div', { class: 'sb-row-3' }, h('button', { type: 'button', class: 'sb-btn', onclick: async () => {
           const r = await conn.request('autoeq', { bus: b.index });
           status.textContent = r.ok ? `${r.filters} ✓` : (r.error || '');
@@ -409,7 +410,8 @@ export function renderSettings(scope, ctx) {
         row(paramLabel('ui.now_playing'), checkbox(sc, store, 'ui.now_playing')),
         row(t('ui.settings.scaling'), scale)),
       profilesGroup(sc, ctx),
-      hasApp(ctx, 'sb.scenes') ? group(t('app.sb.scenes'), paramRows(sc, ctx, ['scene'])) : null],
+      hasApp(ctx, 'sb.scenes') ? group(t('app.sb.scenes'), paramRows(sc, ctx, ['scene'])) : null,
+      hasApp(ctx, 'sb.vm-import') ? vmImportGroup(sc, ctx, group) : null],
     devices: (sc) => [
       h('section', { class: 'sb-set-group' }, h('h2', null, t('ui.settings.devices')),
         ctx.status.api === 'wasapi' && !(ctx.status.driver?.endpoints > 0)

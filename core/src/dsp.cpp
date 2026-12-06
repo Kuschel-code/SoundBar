@@ -302,6 +302,7 @@ void StripChain::prepare(double fs, int channels) {
     lim_.prepare(fs);
     deess_.prepare(fs, channels);
     exp_.prepare(fs);
+    denoise_.prepare(fs, channels);
     exc_.prepare(fs, channels);
     duck_.prepare(fs);
     loud_.prepare(fs, channels);
@@ -325,6 +326,7 @@ void StripChain::pre_fader(const StripDspParams& p, float* buf, int frames, int 
     }
     level_db_.store(static_cast<float>(lin_to_db(peak_in(buf, frames, channels))), std::memory_order_relaxed);
     gate_.process(p.dyn, buf, frames, channels);
+    denoise_.process(p.tools, buf, frames, channels);
     exp_.process(p.tools, buf, frames, channels);
     deess_.process(p.tools, buf, frames, channels);
     comp_.process(p.dyn, buf, frames, channels);
@@ -361,6 +363,7 @@ void BusChain::prepare(double fs, int channels, double max_delay_ms) {
     lim_.prepare(fs);
     delay_.prepare(fs, channels, max_delay_ms);
     crossfeed_.prepare(fs);
+    hrtf_.prepare(fs);
     shaker_.prepare(fs, channels);
     loud_.prepare(fs, channels);
 }
@@ -373,6 +376,7 @@ void BusChain::process(const BusDspParams& p, float* buf, int frames, int channe
         const float g = static_cast<float>(db_to_lin(preamp));
         for (int i = 0; i < frames * channels; ++i) buf[i] *= g;
     }
+    hrtf_.process(p.tools, buf, frames, channels);
     crossfeed_.process(p.tools, buf, frames, channels);
     shaker_.process(p.tools, buf, frames, channels);
     const float lim = p.limit.load(std::memory_order_relaxed);

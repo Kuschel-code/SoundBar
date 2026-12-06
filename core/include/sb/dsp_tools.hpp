@@ -98,6 +98,43 @@ private:
     double fs_ = 48000, gain_db_ = 0, prev_lin_ = 1;
 };
 
+// Spectral noise reduction: 512-point STFT (50 % overlap), the noise floor of every bin is tracked as a slowly rising
+// minimum, bins close to it are turned down. Adds 512 samples of delay while it is on.
+class NoiseFilter {
+public:
+    void prepare(double fs, int channels);
+    void process(const ToolsParams& p, float* buf, int frames, int channels);
+private:
+    static constexpr int kN = 512, kHop = 256;
+    struct Chan {
+        std::array<float, kN> in{};        // analysis frame: previous hop, then the hop being collected
+        std::array<float, kHop> tail{}, ready{}, next{};  // overlap-add tail, finished hop being played, hop finished by the last frame
+        int fill = 0;                      // samples collected towards the next hop
+        std::array<double, kN / 2 + 1> noise{}, smooth{}, gain{};
+        bool primed = false;
+    };
+    void frame(Chan& c, double amount);
+    std::array<Chan, kMaxDspChannels> ch_{};
+    std::array<float, kN> window_{};
+};
+
+// Virtual surround on a 6 or 8 channel bus (L R C LFE SL SR [BL BR]): every speaker is placed around the head with
+// a time and level difference between the ears (head model); the result is stereo in the first two channels.
+class Hrtf {
+public:
+    void prepare(double fs);
+    void process(const BusToolsParams& p, float* buf, int frames, int channels);
+private:
+    static constexpr int kLine = 128;
+    double fs_ = 48000;
+    std::array<std::array<float, kLine>, 8> line_{};   // delay line per speaker (far ear)
+    std::array<BiquadState, 8> shadow_{};              // head shadow low-pass per speaker (far ear)
+    std::array<BiquadCoef, 8> coef_{};
+    std::array<int, 8> delay_{};
+    std::size_t pos_ = 0;
+    bool ready_ = false;
+};
+
 // Headphone crossfeed: a low-passed, delayed and attenuated copy of each side goes to the other ear.
 class Crossfeed {
 public:

@@ -410,6 +410,13 @@ bool Engine::open_devices(std::string& error) {
         if (as_str(store_->get("bus[" + std::to_string(b) + "].type")) == "virtual") vasio_bus_ = b;
     if (vasio_strip_ >= 0 && vasio_bus_ >= 0 && vasio_.open(engine_rate_))
         strip_ptr_[static_cast<std::size_t>(vasio_strip_)] = strip_buf_[static_cast<std::size_t>(vasio_strip_)].data();
+    // Soundboard app: its sound is added to the last virtual strip.
+    soundboard_.set_rate(engine_rate_);
+    soundboard_strip_ = -1;
+    for (int s = 0; s < ns; ++s)
+        if (as_str(store_->get("strip[" + std::to_string(s) + "].type")) == "virtual") soundboard_strip_ = s;
+    if (soundboard_strip_ >= 0) strip_ptr_[static_cast<std::size_t>(soundboard_strip_)] = strip_buf_[static_cast<std::size_t>(soundboard_strip_)].data();
+    std::fill(pad_loaded_.begin(), pad_loaded_.end(), std::string());  // decoded again for the new rate
     devices_ready_.store(true);
     if (!master_->start([this](float* data, int frames, int channels) { mix_cycle(data, frames, channels); }, err)) {
         error = "master device: " + err;
@@ -701,6 +708,12 @@ void Engine::mix_cycle(float* master_out, int frames, int channels) {
             }
             mixer_.set_ext_return(x, e.ret_stereo.data(), n);
         }
+        if (soundboard_strip_ >= 0) {
+            const auto ss = static_cast<std::size_t>(soundboard_strip_);
+            const bool carried = strip_port_[ss] != nullptr || (vasio_.is_open() && vasio_strip_ == soundboard_strip_);
+            if (!carried) std::fill(strip_buf_[ss].begin(), strip_buf_[ss].begin() + n * layout.strip_channels[ss], 0.0f);
+            if (soundboard_.active()) soundboard_.mix_add(strip_buf_[ss].data(), n, layout.strip_channels[ss]);
+        }
         mixer_.process(strip_ptr_.data(), bus_ptr_.data(), n);
         for (int x = 0; x < 2; ++x) {
             ExtSlot& e = ext_[static_cast<std::size_t>(x)];
@@ -813,6 +826,7 @@ bool Engine::extra_op(const nlohmann::json& req, nlohmann::json& reply, ControlC
     else if (op == "spectrum") r = spectrum(req);
     else if (op == "replay") r = replay(req);
     else if (op == "auto_latency") r = auto_latency(req);
+    else if (op == "soundboard") r = soundboard(req);
     else if (op == "now_playing") {
         now_playing_.start();  // the thread only runs once an interface asks what is playing
         r = now_playing_.json(req.value("thumb", false));
@@ -981,6 +995,54 @@ nlohmann::json Engine::autoeq(const nlohmann::json& req) {
     control_->set(base + "autoeq.preamp", std::clamp(eq.preamp_db, -24.0, 6.0), "autoeq");
     control_->set(base + "eq.on", true, "autoeq");
     return {{"ok", true}, {"filters", n}, {"preamp", eq.preamp_db}};
+}
+
+// Soundboard app: decodes the sound of a pad (when it changed) and hands the pad's settings to the player.
+void Engine::load_pad(int pad) {
+    const std::string base = "soundboard.page[0].pad[" + std::to_string(pad) + "].";
+    const std::string file = as_str(store_->get(base + "file"));
+    PadSettings st;
+    st.file = file;
+    st.mode = as_str(store_->get(base + "mode"));
+    if (st.mode.empty()) st.mode = "restart";
+    if (const auto g = store_->get(base + "gain"); g && g->is_number()) st.gain_db = g->get<float>();
+    st.fade_out_ms = as_int(store_->get(base + "fade_out"), 30);
+    st.fade_in_ms = as_int(store_->get(base + "fade_in"), 0);
+    st.choke = as_int(store_->get(base + "choke"), 0);
+    std::shared_ptr<const PadSound> sound;
+    if (!file.empty()) {
+        if (pad_loaded_[static_cast<std::size_t>(pad)] == file) {
+            soundboard_.set_pad(pad, nullptr, st, false);  // keep the decoded sound: only the settings change
+            return;
+        }
+        const std::string norm = as_str(store_->get("soundboard.normalize"));
+        double target = -3;
+        if (const auto t = store_->get("soundboard.target_peak"); t && t->is_number()) target = t->get<double>();
+        sound = soundboard_.load(path_from_utf8(file), norm != "off", target);
+        pad_loaded_[static_cast<std::size_t>(pad)] = file;
+    }
+    soundboard_.set_pad(pad, sound, st, true);
+}
+
+nlohmann::json Engine::soundboard(const nlohmann::json& req) {
+    const std::string action = req.value("action", std::string("status"));
+    if (soundboard_strip_ < 0) return {{"ok", false}, {"error", "the soundboard needs a virtual channel"}};
+    const int pad = req.value("pad", -1);
+    if (const auto g = store_->get("soundboard.gain"); g && g->is_number()) soundboard_.set_master_db(g->get<float>());
+    soundboard_.set_max_voices(as_int(store_->get("soundboard.voices"), 8));
+    if (action == "play" || action == "reload") {
+        if (pad < 0 || pad >= Soundboard::kPads) return {{"ok", false}, {"error", "unknown pad"}};
+        if (action == "reload") pad_loaded_[static_cast<std::size_t>(pad)].clear();
+        load_pad(pad);
+        if (action == "play") soundboard_.play(pad);
+    } else if (action == "stop") {
+        soundboard_.stop(pad);
+    } else if (action == "stop_all") {
+        soundboard_.stop_all();
+    } else if (action != "status") {
+        return {{"ok", false}, {"error", "unknown soundboard action: " + action}};
+    }
+    return soundboard_.status();
 }
 
 // Replay Buffer app: "start" keeps the last seconds of a bus in memory, "save" writes them to a file, "stop" ends it.

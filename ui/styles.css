@@ -390,6 +390,13 @@ h3 { margin: 12px 0 4px; }
 @media (max-width: 760px) { .sb-eq-table { grid-template-columns: repeat(2, 1fr); } }
 .sb-lufs { font-size: 10px; color: var(--text3); text-align: center; }
 .sb-spec { display: block; width: 100%; height: auto; border-radius: 4px; }
+.sb-pads { display: grid; grid-template-columns: repeat(var(--cols, 4), minmax(0, 1fr)); gap: 10px; }
+.sb-pad { min-height: 78px; padding: 8px; border-radius: 10px; border: 1px solid var(--line2); background: var(--pad, var(--panel)); color: var(--text); font: inherit; font-weight: 600; cursor: pointer; overflow: hidden; text-overflow: ellipsis; transition: transform .08s, box-shadow .2s; }
+.sb-pad:active { transform: scale(.97); }
+.sb-pad.empty { opacity: .5; border-style: dashed; }
+.sb-pad.playing { box-shadow: 0 0 0 2px var(--accent), 0 0 18px var(--accent); }
+.sb-pad.sel { outline: 2px solid var(--accent); }
+.sb-pad-editor { margin-top: 12px; }
 .sb-details-toggle { margin-inline-start: auto; display: flex; gap: 6px; align-items: center; color: var(--text2); font-size: 12px; cursor: pointer; }
 .sb-update-badge { margin-inline-start: auto; padding: 3px 10px; border-radius: 12px; background: var(--accent); color: var(--on-accent); font-size: 12px; font-weight: 600; text-decoration: none; }
 .sb-update-badge + .sb-conn { margin-inline-start: 12px; }

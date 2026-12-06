@@ -28,6 +28,7 @@
 #include "sb/engine/mqtt_client.hpp"
 #include "sb/engine/ports.hpp"
 #include "sb/engine/serial_bridge.hpp"
+#include "sb/engine/soundboard.hpp"
 #include "sb/engine/vban_io.hpp"
 #include "sb/engine/vban_video.hpp"
 #include "sb/engine/virtual_asio_link.hpp"
@@ -107,6 +108,8 @@ public:
     nlohmann::json spectrum(const nlohmann::json& req);
     nlohmann::json replay(const nlohmann::json& req);
     nlohmann::json auto_latency(const nlohmann::json& req);
+    nlohmann::json soundboard(const nlohmann::json& req);
+    void load_pad(int pad);
     std::uint64_t cycles() const { return cycles_.load(); }
 
 private:
@@ -179,6 +182,9 @@ private:
     SerialBridge serial_;
     VirtualAsioLink vasio_;           // virtual ASIO driver: DAW ↔ first virtual strip / bus
     int vasio_strip_ = -1, vasio_bus_ = -1;
+    Soundboard soundboard_;
+    int soundboard_strip_ = -1;                   // the last virtual strip carries the soundboard
+    std::array<std::string, Soundboard::kPads> pad_loaded_;
     VideoSender video_;
     struct ReceivedFrame {
         std::string data, from;

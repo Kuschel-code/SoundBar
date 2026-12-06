@@ -47,3 +47,10 @@ Important rules: never touch or print the private release key; no downloads with
 
 10. **Replay Buffer:** install the app; play something on A1; the recorder bar has "Replay Buffer: Save"; the file (FLAC by default) lands in the recordings folder and holds the last seconds.
 11. **Auto Latency:** Settings → Devices → Auto Latency, pick A1, press Start with a short test time (e.g. 5 s): the list shows the buffers with dropouts; the suggestion can be applied. While it runs, the normal audio must not glitch.
+
+## Checklist for 1.0.0-alpha.12
+
+12. **Soundboard:** install the app; the Soundboard page appears. With "Settings" on, pick a WAV file for a pad (Browse); click the pad: the sound plays through the **last virtual channel**, so route that channel to A1/B1. Check modes (restart, hold, loop), fades and the stop button. Only WAV works; other formats show an error.
+13. **Noise Filter:** channel details → Noise Filter on: fan/hiss noise should go down, speech should pass (about 11 ms delay).
+14. **Virtual surround:** Headphones app → on a bus with 6 or 8 channels switch "HRTF" on: the 5.1/7.1 signal becomes stereo with spatial impression. Only the built-in head model; SOFA files are not read.
+15. **Voicemeeter Import:** Settings → General: choose a Voicemeeter settings XML; see how many assignments were taken over. If the real file format differs, send me a file.
