@@ -12,6 +12,7 @@
 #include <audioclient.h>
 #include <audioclientactivationparams.h>
 #include <audiopolicy.h>
+#include <dwmapi.h>
 #include <tlhelp32.h>
 #include <wrl/client.h>
 
@@ -19,6 +20,7 @@
 #include <atomic>
 #include <cstdio>
 #include <cwctype>
+#include <iterator>
 #include <set>
 #include <string>
 #include <thread>
@@ -84,19 +86,42 @@ DWORD find_process(const std::wstring& exe) {
     return first;
 }
 
+// Executable name of a process. The process snapshot needs no access rights, so this also works for
+// elevated programs and Store apps (OpenProcess fails for those).
 std::wstring process_name(DWORD pid) {
-    HANDLE h = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, FALSE, pid);
-    if (h == nullptr) return {};
-    wchar_t path[MAX_PATH];
-    DWORD n = MAX_PATH;
+    HANDLE snap = CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS, 0);
+    if (snap == INVALID_HANDLE_VALUE) return {};
     std::wstring name;
-    if (QueryFullProcessImageNameW(h, 0, path, &n)) {
-        name.assign(path, n);
-        const auto slash = name.find_last_of(L"\\/");
-        if (slash != std::wstring::npos) name = name.substr(slash + 1);
+    PROCESSENTRY32W e{};
+    e.dwSize = sizeof e;
+    for (BOOL ok = Process32FirstW(snap, &e); ok; ok = Process32NextW(snap, &e)) {
+        if (e.th32ProcessID == pid) {
+            name = e.szExeFile;
+            break;
+        }
     }
-    CloseHandle(h);
+    CloseHandle(snap);
     return name;
+}
+
+// Programs with a visible window (a player that is open but not playing right now has no audio session yet).
+BOOL CALLBACK collect_window(HWND hwnd, LPARAM lp) {
+    if (!IsWindowVisible(hwnd) || GetWindow(hwnd, GW_OWNER) != nullptr || GetWindowTextLengthW(hwnd) == 0) return TRUE;
+    if (GetWindowLongW(hwnd, GWL_EXSTYLE) & WS_EX_TOOLWINDOW) return TRUE;
+    DWORD cloaked = 0;
+    if (SUCCEEDED(DwmGetWindowAttribute(hwnd, 14 /* DWMWA_CLOAKED */, &cloaked, sizeof cloaked)) && cloaked != 0) return TRUE;
+    DWORD pid = 0;
+    GetWindowThreadProcessId(hwnd, &pid);
+    if (pid != 0) reinterpret_cast<std::set<DWORD>*>(lp)->insert(pid);
+    return TRUE;
+}
+
+bool hidden_program(const std::wstring& exe) {
+    static const wchar_t* skip[] = {L"soundbar.exe", L"soundbar-engine.exe", L"explorer.exe", L"applicationframehost.exe",
+                                    L"textinputhost.exe", L"systemsettings.exe", L"shellexperiencehost.exe", L"searchhost.exe",
+                                    L"startmenuexperiencehost.exe", L"lockapp.exe", L"widgets.exe", L"dwm.exe"};
+    const std::wstring l = lower(exe);
+    return std::any_of(std::begin(skip), std::end(skip), [&](const wchar_t* x) { return l == x; });
 }
 
 class ActivateHandler final : public IActivateAudioInterfaceCompletionHandler, public IAgileObject {
@@ -263,9 +288,18 @@ std::vector<DeviceInfo> capture_list() {
             DWORD pid = 0;
             if (FAILED(sessions->GetSession(s, &ctl)) || FAILED(ctl.As(&ctl2)) || FAILED(ctl2->GetProcessId(&pid)) || pid == 0) continue;
             const std::wstring name = process_name(pid);
-            if (!name.empty() && lower(name) != L"soundbar-engine.exe") apps.insert(name);
+            if (!name.empty() && !hidden_program(name)) apps.insert(name);
         }
     }
+    std::set<DWORD> window_pids;
+    EnumWindows(collect_window, reinterpret_cast<LPARAM>(&window_pids));
+    for (const DWORD pid : window_pids) {
+        const std::wstring name = process_name(pid);
+        if (!name.empty() && !hidden_program(name)) apps.insert(name);
+    }
+    // One entry per program, whatever the capitalisation.
+    std::set<std::wstring> seen;
+    for (auto it = apps.begin(); it != apps.end();) it = seen.insert(lower(*it)).second ? std::next(it) : apps.erase(it);
     for (const auto& a : apps) {
         DeviceInfo d;
         d.id = "app:" + narrow(a);

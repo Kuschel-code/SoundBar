@@ -1,16 +1,20 @@
 // soundbar.exe – the SoundBar window (architecture.md 3.2): a Win32 window with WebView2 that shows the
 // web UI served by the engine. Starts soundbar-engine.exe if it is not running, reads <state>/control.json
 // for port and token, and keeps the engine running when the window closes.
+// The window has a fixed size and no Windows title bar: the interface's top bar moves the window
+// (a "drag" web message on mouse down) and has its own minimize and close buttons.
 
 #include <winsock2.h>
 #include <ws2tcpip.h>
 #include <windows.h>
 
+#include <dwmapi.h>
 #include <shellapi.h>
 #include <wrl.h>
 
 #include <WebView2.h>
 
+#include <algorithm>
 #include <chrono>
 #include <filesystem>
 #include <fstream>
@@ -107,6 +111,58 @@ bool ensure_engine(int& port, std::string& token, std::wstring& error) {
     return false;
 }
 
+// Fixed window size in 96-DPI pixels, scaled to the monitor and kept inside its work area.
+constexpr int kBaseWidth = 1440;
+constexpr int kBaseHeight = 900;
+
+SIZE window_size(UINT dpi, const RECT& work) {
+    SIZE s{MulDiv(kBaseWidth, static_cast<int>(dpi), 96), MulDiv(kBaseHeight, static_cast<int>(dpi), 96)};
+    s.cx = std::min<LONG>(s.cx, work.right - work.left);
+    s.cy = std::min<LONG>(s.cy, work.bottom - work.top);
+    return s;
+}
+
+RECT work_area(HWND hwnd, const POINT* at) {
+    HMONITOR mon = at ? MonitorFromPoint(*at, MONITOR_DEFAULTTONEAREST) : MonitorFromWindow(hwnd, MONITOR_DEFAULTTOPRIMARY);
+    MONITORINFO mi{};
+    mi.cbSize = sizeof mi;
+    GetMonitorInfoW(mon, &mi);
+    return mi.rcWork;
+}
+
+void center_window(HWND hwnd) {
+    const RECT work = work_area(hwnd, nullptr);
+    const SIZE s = window_size(GetDpiForWindow(hwnd), work);
+    SetWindowPos(hwnd, nullptr, work.left + (work.right - work.left - s.cx) / 2, work.top + (work.bottom - work.top - s.cy) / 2, s.cx, s.cy,
+                 SWP_NOZORDER | SWP_NOACTIVATE);
+}
+
+void style_frame(HWND hwnd) {
+    // Windows 11: rounded corners and a dark border; ignored on Windows 10.
+    const DWORD corner = 2;  // DWMWCP_ROUND
+    DwmSetWindowAttribute(hwnd, 33 /* DWMWA_WINDOW_CORNER_PREFERENCE */, &corner, sizeof corner);
+    const COLORREF border = RGB(0x2A, 0x28, 0x26);
+    DwmSetWindowAttribute(hwnd, 34 /* DWMWA_BORDER_COLOR */, &border, sizeof border);
+    const BOOL dark = TRUE;
+    DwmSetWindowAttribute(hwnd, 20 /* DWMWA_USE_IMMERSIVE_DARK_MODE */, &dark, sizeof dark);
+    const MARGINS shadow{0, 0, 0, 1};
+    DwmExtendFrameIntoClientArea(hwnd, &shadow);
+}
+
+// Messages from the interface (window.chrome.webview.postMessage): "drag", "minimize", "close".
+void on_web_message(const std::wstring& msg) {
+    if (msg == L"drag") {
+        POINT pt;
+        GetCursorPos(&pt);
+        ReleaseCapture();
+        PostMessageW(g_window, WM_NCLBUTTONDOWN, HTCAPTION, MAKELPARAM(pt.x, pt.y));
+    } else if (msg == L"minimize") {
+        ShowWindow(g_window, SW_MINIMIZE);
+    } else if (msg == L"close") {
+        PostMessageW(g_window, WM_CLOSE, 0, 0);
+    }
+}
+
 void resize() {
     if (!g_controller) return;
     RECT r;
@@ -121,17 +177,25 @@ LRESULT CALLBACK wnd_proc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
             return 0;
         case WM_DPICHANGED: {
             const RECT* r = reinterpret_cast<const RECT*>(lp);
-            SetWindowPos(hwnd, nullptr, r->left, r->top, r->right - r->left, r->bottom - r->top, SWP_NOZORDER | SWP_NOACTIVATE);
+            const POINT at{r->left, r->top};
+            const SIZE s = window_size(HIWORD(wp), work_area(hwnd, &at));
+            SetWindowPos(hwnd, nullptr, r->left, r->top, s.cx, s.cy, SWP_NOZORDER | SWP_NOACTIVATE);
             return 0;
         }
+        case WM_NCCALCSIZE:
+            if (wp == TRUE) return 0;  // no title bar or frame: the client area is the whole window
+            break;
+        case WM_NCHITTEST:
+            return HTCLIENT;  // no resize borders anywhere
         case WM_DESTROY:
             g_controller.Reset();
             g_webview.Reset();
             PostQuitMessage(0);
             return 0;
         default:
-            return DefWindowProcW(hwnd, msg, wp, lp);
+            break;
     }
+    return DefWindowProcW(hwnd, msg, wp, lp);
 }
 
 }  // namespace
@@ -166,10 +230,15 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, PWSTR, int show) {
     wc.lpszClassName = L"SoundBarWindow";
     wc.hIcon = LoadIconW(inst, MAKEINTRESOURCEW(1));
     RegisterClassExW(&wc);
-    g_window = CreateWindowExW(0, wc.lpszClassName, L"SoundBar", WS_OVERLAPPEDWINDOW, CW_USEDEFAULT, CW_USEDEFAULT, 1440, 900,
-                               nullptr, nullptr, inst, nullptr);
+    // Fixed size: no WS_THICKFRAME (no resizing) and no WS_MAXIMIZEBOX. WS_CAPTION keeps the Windows 11
+    // shadow and the taskbar animations; WM_NCCALCSIZE removes the title bar itself.
+    g_window = CreateWindowExW(WS_EX_APPWINDOW, wc.lpszClassName, L"SoundBar", WS_OVERLAPPED | WS_CAPTION | WS_SYSMENU | WS_MINIMIZEBOX,
+                               CW_USEDEFAULT, CW_USEDEFAULT, kBaseWidth, kBaseHeight, nullptr, nullptr, inst, nullptr);
     if (g_window == nullptr) return 1;
-    ShowWindow(g_window, show);
+    style_frame(g_window);
+    center_window(g_window);
+    SetWindowPos(g_window, nullptr, 0, 0, 0, 0, SWP_FRAMECHANGED | SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER);
+    ShowWindow(g_window, show == SW_SHOWMINIMIZED || show == SW_SHOWMINNOACTIVE || show == SW_MINIMIZE ? show : SW_SHOWNORMAL);
     UpdateWindow(g_window);
 
     const std::wstring url = L"http://127.0.0.1:" + std::to_wstring(port) + L"/?token=" + widen(token);
@@ -195,7 +264,21 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, PWSTR, int show) {
                                           settings->put_AreDevToolsEnabled(FALSE);
                                           settings->put_IsStatusBarEnabled(FALSE);
                                           settings->put_AreDefaultContextMenusEnabled(FALSE);
+                                          settings->put_IsZoomControlEnabled(FALSE);
                                       }
+                                      EventRegistrationToken msg_tok{};
+                                      g_webview->add_WebMessageReceived(
+                                          Callback<ICoreWebView2WebMessageReceivedEventHandler>(
+                                              [](ICoreWebView2*, ICoreWebView2WebMessageReceivedEventArgs* args) -> HRESULT {
+                                                  LPWSTR text = nullptr;
+                                                  if (SUCCEEDED(args->TryGetWebMessageAsString(&text)) && text != nullptr) {
+                                                      on_web_message(text);
+                                                      CoTaskMemFree(text);
+                                                  }
+                                                  return S_OK;
+                                              })
+                                              .Get(),
+                                          &msg_tok);
                                       // Links to other sites open in the default browser, not inside SoundBar.
                                       EventRegistrationToken tok{};
                                       g_webview->add_NewWindowRequested(

@@ -1179,6 +1179,7 @@
   "ui.action.check_now": "今すぐ確認",
   "ui.action.close": "閉じる",
   "ui.action.install": "インストール",
+  "ui.action.minimize": "最小化",
   "ui.action.open": "開く",
   "ui.action.remove": "削除",
   "ui.action.repair": "修復",

@@ -9,7 +9,7 @@ FetchContent_MakeAvailable(sb_dep_webview2)
 add_executable(soundbar WIN32 main.cpp soundbar.rc)
 target_include_directories(soundbar SYSTEM PRIVATE "${sb_dep_webview2_SOURCE_DIR}/build/native/include")
 target_link_libraries(soundbar PRIVATE sb_engine "${sb_dep_webview2_SOURCE_DIR}/build/native/x64/WebView2LoaderStatic.lib"
-  ws2_32 version shlwapi)
+  ws2_32 version shlwapi dwmapi)
 string(REGEX MATCHALL "[0-9]+" sb_ver_parts "${SB_VERSION_CORE}")
 list(GET sb_ver_parts 0 sb_ver_major)
 list(GET sb_ver_parts 1 sb_ver_minor)

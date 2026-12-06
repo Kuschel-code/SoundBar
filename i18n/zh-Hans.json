@@ -1179,6 +1179,7 @@
   "ui.action.check_now": "立即检查",
   "ui.action.close": "关闭",
   "ui.action.install": "安装",
+  "ui.action.minimize": "最小化",
   "ui.action.open": "打开",
   "ui.action.remove": "移除",
   "ui.action.repair": "修复",

@@ -99,6 +99,7 @@
   "ui.action.check_now": "지금 확인",
   "ui.action.close": "닫기",
   "ui.action.install": "설치",
+  "ui.action.minimize": "최소화",
   "ui.action.open": "열기",
   "ui.action.remove": "제거",
   "ui.action.repair": "복구",

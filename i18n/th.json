@@ -99,6 +99,7 @@
   "ui.action.check_now": "ตรวจสอบตอนนี้",
   "ui.action.close": "ปิด",
   "ui.action.install": "ติดตั้ง",
+  "ui.action.minimize": "ย่อหน้าต่าง",
   "ui.action.open": "เปิด",
   "ui.action.remove": "ลบออก",
   "ui.action.repair": "ซ่อมแซม",

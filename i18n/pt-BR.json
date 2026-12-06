@@ -1179,6 +1179,7 @@
   "ui.action.check_now": "Verificar agora",
   "ui.action.close": "Fechar",
   "ui.action.install": "Instalar",
+  "ui.action.minimize": "Minimizar",
   "ui.action.open": "Abrir",
   "ui.action.remove": "Remover",
   "ui.action.repair": "Reparar",

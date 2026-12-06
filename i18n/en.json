@@ -1178,6 +1178,7 @@
   "ui.action.check_now": "Check now",
   "ui.action.close": "Close",
   "ui.action.install": "Install",
+  "ui.action.minimize": "Minimize",
   "ui.action.open": "Open",
   "ui.action.remove": "Remove",
   "ui.action.repair": "Repair",

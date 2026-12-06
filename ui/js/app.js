@@ -39,7 +39,18 @@ function header() {
     state.textContent = s === 'open' ? `${ctx.status.sample_rate ?? ''} Hz · ${t('ui.status.engine_running')}` : t(s === 'connecting' ? 'ui.status.connecting' : 'ui.status.disconnected');
     state.dataset.state = s;
   }));
-  return h('header', { class: 'sb-top' }, h('div', { class: 'sb-brand' }, icons.logo(), h('span', null, 'SoundBar')), nav, state);
+  const top = h('header', { class: 'sb-top' }, h('div', { class: 'sb-brand' }, icons.logo(), h('span', null, 'SoundBar')), nav, state);
+  // Inside soundbar.exe the window has no Windows title bar: the top bar moves it and carries the window buttons.
+  const host = window.chrome?.webview;
+  if (host) {
+    top.addEventListener('mousedown', (e) => {
+      if (e.button === 0 && !e.target.closest('a, button, input, select, textarea')) { e.preventDefault(); host.postMessage('drag'); }
+    });
+    top.append(h('div', { class: 'sb-winbtns' },
+      h('button', { type: 'button', class: 'sb-winbtn', title: t('ui.action.minimize'), 'aria-label': t('ui.action.minimize'), onclick: () => host.postMessage('minimize') }, icons.minimize()),
+      h('button', { type: 'button', class: 'sb-winbtn sb-winclose', title: t('ui.action.close'), 'aria-label': t('ui.action.close'), onclick: () => host.postMessage('close') }, icons.close())));
+  }
+  return top;
 }
 
 function footer() {
@@ -116,6 +127,19 @@ window.addEventListener('hashchange', () => {
 conn.onState((s) => {
   if (s === 'open') loadAll();
 });
+
+// Programs start and stop all the time: look for new capture sources every few seconds and refresh the lists
+// (not while a list is open or a field has the focus).
+setInterval(async () => {
+  if (!rendered || conn.state !== 'open' || document.hidden || (page !== 'console' && page !== 'settings')) return;
+  const r = await conn.request('devices');
+  if (!r.ok || !Array.isArray(r.devices)) return;
+  const ids = (list) => list.map((d) => d.dir + d.id).sort().join('\n');
+  if (ids(r.devices) === ids(ctx.devices)) return;
+  if (document.activeElement && /^(SELECT|INPUT|TEXTAREA)$/.test(document.activeElement.tagName)) return;
+  ctx.devices = r.devices;
+  render();
+}, 4000);
 
 // Meters at about 30 frames/s while the console is visible.
 let polling = false;

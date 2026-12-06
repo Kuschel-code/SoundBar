@@ -2,6 +2,10 @@
 
 Format: one section `## <version>` per release; the app workflow uses it as the release text.
 
+## 1.3.0
+
+- Translation of the new window button (Minimize) in every language. The pack is now also built into the SoundBar installer, so all languages are available right after installing.
+
 ## 1.2.0
 
 - Parameter, feature and app texts (about 1,080 strings) in Spanish, French, Portuguese (Brazil), Italian, Russian, Chinese (Simplified) and Japanese – these languages are now complete. Native review welcome.
