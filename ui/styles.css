@@ -401,3 +401,33 @@ h3 { margin: 12px 0 4px; }
 .sb-update-badge { margin-inline-start: auto; padding: 3px 10px; border-radius: 12px; background: var(--accent); color: var(--on-accent); font-size: 12px; font-weight: 600; text-decoration: none; }
 .sb-update-badge + .sb-conn { margin-inline-start: 12px; }
 .sb-primary { background: var(--accent); color: var(--on-accent); border-color: var(--accent); }
+
+/* Console A (new): channel cards side by side, inspector on the right */
+.sb-design-a { overflow: hidden; gap: 0; padding: 0; }
+.sb-strips-row { flex: 1; min-width: 0; display: flex; gap: 10px; padding: 14px 14px 14px; overflow-x: auto; overflow-y: hidden; align-items: stretch; }
+.sb-strips-row .sb-group-items { gap: 8px; }
+.sb-strip { width: 112px; gap: 8px; padding: 10px 8px 10px; border-radius: 12px; border: 1px solid var(--line); background: linear-gradient(180deg, var(--raised), var(--panel)); transition: border-color .18s, box-shadow .18s, transform .18s; cursor: pointer; }
+.sb-strip:hover { border-color: var(--line2); }
+.sb-strip.sel { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent), 0 8px 28px color-mix(in srgb, var(--accent) 22%, transparent); }
+.sb-strip.sb-bus { background: linear-gradient(180deg, color-mix(in srgb, var(--accent) 7%, var(--raised)), var(--panel)); }
+.sb-strip-name { background: transparent; border: 0; padding: 2px 4px; color: var(--text); text-align: center; cursor: pointer; font-size: 13px; }
+.sb-strip-name:hover { color: var(--accent); }
+.sb-strip .sb-fader-row { gap: 10px; min-height: 200px; }
+.sb-strip .sb-fader { width: 40px; }
+.sb-strip .sb-fader-track { inset-inline-start: 19px; width: 3px; }
+.sb-strip .sb-fader-cap { width: 32px; height: 16px; inset-inline-start: 4px; border-radius: 4px; }
+.sb-strip .sb-meter { width: 7px; border-radius: 2px; }
+.sb-strip .sb-row-3 { justify-content: center; gap: 6px; }
+.sb-strips-row .sb-group-sep { margin: 0 6px; }
+.sb-design-a .sb-inspector { width: 380px; flex: none; padding: 16px; display: flex; flex-direction: column; gap: 10px; }
+.sb-design-a .sb-insp-title { font-size: 18px; margin: 0 0 4px; }
+.sb-field { display: flex; flex-direction: column; gap: 4px; }
+.sb-inspector .sb-routes { grid-template-columns: repeat(4, 1fr); gap: 4px; }
+.sb-inspector .sb-routes .sb-tg { height: 30px; font-size: 12px; }
+@media (max-width: 900px) {
+  .sb-design-a { flex-direction: column; overflow-y: auto; }
+  .sb-design-a .sb-inspector { width: auto; border-inline-start: 0; border-top: 1px solid var(--line); }
+}
+.sb-strip > :not(.sb-fader-row) { flex: none; }
+.sb-strip-name { min-height: 26px; line-height: 22px; }
+.sb-strip .sb-fader-row { min-height: 120px; }

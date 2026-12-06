@@ -77,6 +77,8 @@ Filename: "{sys}\regsvr32.exe"; Parameters: "/s ""{app}\bin\soundbar_asio64.dll"
   Flags: runhidden waituntilterminated; Check: FileExists(ExpandConstant('{app}\bin\soundbar_asio64.dll'))
 Filename: "https://vb-audio.com/Cable/"; Description: "Get VB-CABLE (free virtual microphone for Discord, OBS …) – opens vb-audio.com"; Flags: shellexec postinstall skipifsilent unchecked
 Filename: "{app}\bin\soundbar.exe"; Description: "Start SoundBar"; Flags: nowait postinstall skipifsilent
+; In-app update (silent): start SoundBar again; the user's settings are not touched.
+Filename: "{app}\bin\soundbar.exe"; Flags: nowait runasoriginaluser; Check: IsUpdateRun
 
 [UninstallRun]
 Filename: "{sys}\taskkill.exe"; Parameters: "/IM soundbar.exe /F"; Flags: runhidden; RunOnceId: "StopWindow"
@@ -88,3 +90,9 @@ Filename: "{app}\bin\soundbar-helper.exe"; Parameters: "driver-remove ""{app}\dr
 Type: files; Name: "{app}\defaults.json"
 ; Apps the user installed live in the user profile; they go with SoundBar.
 Type: filesandordirs; Name: "{localappdata}\SoundBar\apps"
+
+[Code]
+function IsUpdateRun: Boolean;
+begin
+  Result := ExpandConstant('{param:update|0}') = '1';
+end;
