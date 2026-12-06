@@ -102,6 +102,7 @@ public:
     nlohmann::json macro(const nlohmann::json& req);
     nlohmann::json device_test(const nlohmann::json& req);
     nlohmann::json vban_video(const nlohmann::json& req);
+    nlohmann::json autoeq(const nlohmann::json& req);
     std::uint64_t cycles() const { return cycles_.load(); }
 
 private:
@@ -138,6 +139,8 @@ private:
     void open_vban();
     std::atomic<int> driver_endpoints_{0};
     NowPlaying now_playing_;
+    std::thread scene_fade_;
+    std::atomic<bool> scene_cancel_{false};
     std::unique_ptr<Updater> updater_;
     std::string recordings_dir_;            // cached default recordings folder (status)
     std::atomic<int> cable_endpoints_{0};   // VB-CABLE endpoints (virtual output without our driver)

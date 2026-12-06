@@ -17,6 +17,7 @@ add_executable(sb_tests
   test_engine_core.cpp
   test_engine.cpp
   test_dsp.cpp
+  test_dsp_tools.cpp
   test_recorder.cpp
   test_midi.cpp
   test_mqtt.cpp

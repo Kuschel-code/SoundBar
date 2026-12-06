@@ -16,6 +16,7 @@
 
 #include "sb/error.hpp"
 #include "sb/mixer_binding.hpp"
+#include "sb/engine/autoeq.hpp"
 #include "sb/utf8.hpp"
 
 namespace sb::engine {
@@ -244,6 +245,8 @@ void Engine::stop() {
         close_devices();
     }
     saver_cv_.notify_all();
+    scene_cancel_.store(true);
+    if (scene_fade_.joinable()) scene_fade_.join();
     if (saver_.joinable()) saver_.join();
     hotkeys_.stop();
     stop_device_test();
@@ -782,6 +785,7 @@ bool Engine::extra_op(const nlohmann::json& req, nlohmann::json& reply, ControlC
     nlohmann::json r;
     if (op == "meters") r = meters();
     else if (op == "devices") r = devices();
+    else if (op == "autoeq") r = autoeq(req);
     else if (op == "now_playing") r = now_playing_.json(req.value("thumb", false));
     else if (op == "update") {
         if (!updater_) {
@@ -862,7 +866,10 @@ nlohmann::json Engine::meters() {
     }
     nlohmann::json comp = nlohmann::json::array();
     for (int s = 0; s < mixer_.strips(); ++s) comp.push_back(round1(mixer_.strip_gain_reduction_db(s)));
-    return {{"ok", true}, {"strips", strips}, {"buses", buses}, {"gain_reduction", comp},
+    nlohmann::json ls = nlohmann::json::array(), lb = nlohmann::json::array();
+    for (int s = 0; s < mixer_.strips(); ++s) ls.push_back(round1(mixer_.strip_lufs(s, false)));
+    for (int b = 0; b < mixer_.buses(); ++b) lb.push_back(round1(mixer_.bus_lufs(b, false)));
+    return {{"ok", true}, {"strips", strips}, {"buses", buses}, {"gain_reduction", comp}, {"lufs", {{"strips", ls}, {"buses", lb}}},
             {"recorder", {{"recording", recorder_.recording()}, {"seconds", round1(recorder_.seconds())}}}};
 }
 
@@ -917,6 +924,35 @@ nlohmann::json Engine::recorder(const std::string& action) {
             {"file", path_to_utf8(recorder_.file())}, {"overruns", recorder_.overruns()}};
 }
 
+// Headphone correction from an AutoEQ / Equalizer APO file: fills the EQ cells of a bus and sets the preamp.
+nlohmann::json Engine::autoeq(const nlohmann::json& req) {
+    const int bus = req.value("bus", -1);
+    std::string file = req.value("file", std::string());
+    if (bus < 0 || bus >= mixer_.buses()) return {{"ok", false}, {"error", "unknown bus"}};
+    if (file.empty()) file = as_str(store_->get("bus[" + std::to_string(bus) + "].autoeq.file"));
+    if (file.empty()) return {{"ok", false}, {"error", "no file chosen"}};
+    std::ifstream in(path_from_utf8(file), std::ios::binary);
+    if (!in) return {{"ok", false}, {"error", "cannot read " + file}};
+    const std::string text((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
+    const AutoEq eq = parse_autoeq(text);
+    if (eq.filters.empty()) return {{"ok", false}, {"error", "no filters found in the file"}};
+    const std::string base = "bus[" + std::to_string(bus) + "].";
+    const std::size_t n = std::min<std::size_t>(eq.filters.size(), 16);
+    for (std::size_t i = 0; i < n; ++i) {
+        const std::string cell = base + "eq.ch[0].cell[" + std::to_string(i) + "].";
+        const auto& f = eq.filters[i];
+        control_->set(cell + "on", f.on, "autoeq");
+        control_->set(cell + "type", f.type, "autoeq");
+        control_->set(cell + "freq", f.freq, "autoeq");
+        control_->set(cell + "gain", f.gain, "autoeq");
+        control_->set(cell + "q", f.q, "autoeq");
+    }
+    for (std::size_t i = n; i < 6; ++i) control_->set(base + "eq.ch[0].cell[" + std::to_string(i) + "].on", false, "autoeq");
+    control_->set(base + "autoeq.preamp", std::clamp(eq.preamp_db, -24.0, 6.0), "autoeq");
+    control_->set(base + "eq.on", true, "autoeq");
+    return {{"ok", true}, {"filters", n}, {"preamp", eq.preamp_db}};
+}
+
 nlohmann::json Engine::devices() {
     std::string err;
     nlohmann::json list = nlohmann::json::array();
@@ -947,7 +983,7 @@ nlohmann::json Engine::status() {
                   {"buffer", master_->buffer_frames()}, {"channels", master_->channels()}};
     if (recordings_dir_.empty()) recordings_dir_ = path_to_utf8(default_recordings_dir(opt_.install_dir));
     return {{"ok", true}, {"running", running_.load()}, {"api", api_ ? api_->name() : ""}, {"sample_rate", engine_rate_},
-            {"recordings_dir", recordings_dir_},
+            {"recordings_dir", recordings_dir_}, {"apps", apps_ ? apps_->installed_ids() : nlohmann::json::array()},
             {"strips", mixer_.strips()}, {"buses", mixer_.buses()}, {"cycles", cycles_.load()}, {"master", master},
             {"inputs", ins}, {"outputs", outs},
             {"vban", {{"running", vban_.running()}, {"packets_in", vban_.packets_in()}, {"packets_out", vban_.packets_out()}}},

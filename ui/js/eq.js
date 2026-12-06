@@ -4,6 +4,7 @@
 import { h, Scope } from './dom.js';
 import { t, enumLabel, paramLabel } from './i18n.js';
 import { layoutInfo, stripName, busName } from './console.js';
+import { hasApp } from './features.js';
 import { totalResponseDb, freqToX, xToFreq, gainToY, yToGain, EQ_TYPES } from './eqmath.js';
 
 const W = 760, H = 300, RANGE = 18, CELLS = 6;
@@ -22,6 +23,7 @@ export function renderEq(scope, ctx) {
   let current = 0;
   try { const saved = Number(sessionStorage.getItem('sb-eq-target')); if (saved >= 0 && saved < targets.length) current = saved; } catch { /* storage unavailable */ }
   let selected = 1;
+  const abMemory = new Map();  // target prefix → { active: 'a'|'b', a: {key: value}, b: {key: value} }
   const base = () => targets[current].prefix;
   const cellKey = (c, field) => `${base()}eq.ch[0].cell[${c}].${field}`;
   const cell = (c) => ({
@@ -139,6 +141,21 @@ export function renderEq(scope, ctx) {
     e.preventDefault();
   });
 
+  // A/B Compare app: two memories of the cells; switching saves the current values and loads the other ones.
+  const ab = h('div', { class: 'sb-chips', role: 'group', 'aria-label': paramLabel('strip[0].eq.ab') });
+  const abKeys = () => Array.from({ length: CELLS }, (_, c) => ['on', 'type', 'freq', 'gain', 'q'].map((f) => cellKey(c, f))).flat();
+  const drawAb = () => {
+    const m = abMemory.get(base()) || { active: 'a' };
+    ab.replaceChildren(...['a', 'b'].map((slot) => h('button', { type: 'button', class: 'sb-chip', 'aria-pressed': String(m.active === slot), onclick: () => {
+      const mem = abMemory.get(base()) || { active: 'a', a: null, b: null };
+      if (mem.active === slot) return;
+      mem[mem.active] = Object.fromEntries(abKeys().map((k) => [k, store.get(k)]));
+      mem.active = slot;
+      if (mem[slot]) for (const [k, v] of Object.entries(mem[slot])) { if (v !== undefined) store.set(k, v); }
+      abMemory.set(base(), mem);
+      drawAb();
+    } }, slot.toUpperCase())));
+  };
   power.addEventListener('change', () => store.set(`${base()}eq.on`, power.checked));
   let tabScope = new Scope();
   scope.add(() => tabScope.dispose());
@@ -157,6 +174,7 @@ export function renderEq(scope, ctx) {
     draw();
     drawTable();
     watch();
+    drawAb();
   };
   select.addEventListener('change', () => {
     current = Number(select.value);
@@ -165,7 +183,7 @@ export function renderEq(scope, ctx) {
   });
   load();
   return h('div', { class: 'sb-eqpage sb-scroll' },
-    h('div', { class: 'sb-eq-top' }, select, h('label', { class: 'sb-eq-power' }, power, t('ui.state.on'))),
+    h('div', { class: 'sb-eq-top' }, select, h('label', { class: 'sb-eq-power' }, power, t('ui.state.on')), hasApp(ctx, 'sb.ab-compare') ? ab : null),
     h('div', { class: 'sb-eq-wrap' }, svg),
     table);
 }

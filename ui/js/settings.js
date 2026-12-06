@@ -4,6 +4,7 @@ import { h, Scope } from './dom.js';
 import { t, paramLabel, enumLabel, availableLanguages } from './i18n.js';
 import { deviceSelect, layoutInfo, stripName, busName } from './console.js';
 import { paramRows, paramTable, boolChips, schemaFor } from './forms.js';
+import { hasApp } from './features.js';
 
 function enumSelect(scope, store, key, values) {
   const sel = h('select', { class: 'sb-sel', 'aria-label': paramLabel(key) }, values.map((v) => h('option', { value: v }, enumLabel(key, v))));
@@ -63,8 +64,32 @@ function effects(scope, ctx) {
 }
 
 function busesGroup(scope, ctx, buses) {
+  const fields = ['mode', 'mono', 'limit', 'delay'];
+  if (hasApp(ctx, 'sb.bass-shaker')) fields.unshift('type');
   return group(t('ui.settings.buses'),
-    paramTable(scope, ctx, 'bus[*]', { fields: ['mode', 'mono', 'limit', 'delay'], rowLabel: (i) => busName(ctx.store, buses[i] || { index: i }) }));
+    paramTable(scope, ctx, 'bus[*]', { fields, rowLabel: (i) => busName(ctx.store, buses[i] || { index: i }) }));
+}
+
+// Headphone crossfeed + AutoEQ (Headphones app) and the bass shaker bus type (Bass Shaker app).
+function busToolsGroup(scope, ctx, buses) {
+  const { store, conn } = ctx;
+  const phones = hasApp(ctx, 'sb.headphones'), shaker = hasApp(ctx, 'sb.bass-shaker');
+  if (!phones && !shaker) return null;
+  const blocks = [];
+  for (const b of buses.filter((x) => x.type !== 'virtual')) {
+    const k = (p) => `bus[${b.index}].${p}`;
+    const status = h('span', { class: 'sb-hint', role: 'status' });
+    blocks.push(h('h3', null, busName(store, b)));
+    if (phones) {
+      blocks.push(paramRows(scope, ctx, [k('crossfeed'), k('autoeq')], { exclude: [] }),
+        h('div', { class: 'sb-row-3' }, h('button', { type: 'button', class: 'sb-btn', onclick: async () => {
+          const r = await conn.request('autoeq', { bus: b.index });
+          status.textContent = r.ok ? `${r.filters} ✓` : (r.error || '');
+        } }, t('ui.action.apply')), status));
+    }
+    if (shaker && store.get(k('type'), 'hardware') === 'shaker') blocks.push(paramRows(scope, ctx, [k('shaker')]));
+  }
+  return group([phones ? t('app.sb.headphones') : null, shaker ? t('app.sb.bass-shaker') : null].filter(Boolean).join(' · '), ...blocks);
 }
 
 function recorderGroup(scope, ctx, strips, buses) {
@@ -195,6 +220,26 @@ function mqttGroup(scope, ctx) {
   const id = setInterval(poll, 3000);
   scope.add(() => clearInterval(id));
   return group(t('ui.settings.mqtt'), h('p', { class: 'sb-hint' }, t('ui.settings.mqtt_hint')), paramRows(scope, ctx, ['remote.mqtt']), state);
+}
+
+// App Routing app: pick a running program for a channel from a list.
+function appRoutingGroup(scope, ctx, strips) {
+  const { store } = ctx;
+  const hw = strips.filter((s) => !s.virtual);
+  const programs = (ctx.devices || []).filter((d) => d.dir === 'in' && d.kind === 'program' && d.bus === 'running');
+  const rows = programs.map((d) => {
+    const sel = h('select', { class: 'sb-sel', 'aria-label': d.name },
+      h('option', { value: '' }, t('ui.console.no_device')), hw.map((s) => h('option', { value: String(s.index) }, stripName(store, s))));
+    const current = () => hw.find((s) => store.get(`strip[${s.index}].in.device`, '') === d.id);
+    const sync = () => { const c = current(); sel.value = c ? String(c.index) : ''; };
+    sync();
+    sel.addEventListener('change', () => {
+      for (const s of hw) if (store.get(`strip[${s.index}].in.device`, '') === d.id) store.set(`strip[${s.index}].in.device`, '');
+      if (sel.value !== '') store.set(`strip[${sel.value}].in.device`, d.id);
+    });
+    return row(d.name, sel);
+  });
+  return group(t('app.sb.app-routing'), ...(rows.length ? rows : [h('p', { class: 'sb-hint' }, t('ui.console.group_programs'))]));
 }
 
 function updatesGroup(scope, ctx) {
@@ -339,7 +384,8 @@ export function renderSettings(scope, ctx) {
         row(t('ui.settings.accent_color'), accent),
         row(paramLabel('ui.now_playing'), checkbox(sc, store, 'ui.now_playing')),
         row(t('ui.settings.scaling'), scale)),
-      profilesGroup(sc, ctx)],
+      profilesGroup(sc, ctx),
+      hasApp(ctx, 'sb.scenes') ? group(t('app.sb.scenes'), paramRows(sc, ctx, ['scene'])) : null],
     devices: (sc) => [
       h('section', { class: 'sb-set-group' }, h('h2', null, t('ui.settings.devices')),
         ctx.status.api === 'wasapi' && !(ctx.status.driver?.endpoints > 0)
@@ -347,6 +393,7 @@ export function renderSettings(scope, ctx) {
           : null,
         devRows(sc),
         row(paramLabel('engine.mute_app_source'), checkbox(sc, store, 'engine.mute_app_source'))),
+      hasApp(ctx, 'sb.app-routing') ? appRoutingGroup(sc, ctx, strips) : null,
       deviceChecker(sc, ctx)],
     engine: (sc) => [
       h('section', { class: 'sb-set-group' }, h('h2', null, t('ui.settings.engine')),
@@ -358,7 +405,7 @@ export function renderSettings(scope, ctx) {
           sc.add(store.watch('engine.sr', (v) => { sel.value = String(v); }));
           return sel;
         })())),
-      busesGroup(sc, ctx, buses)],
+      busesGroup(sc, ctx, buses), busToolsGroup(sc, ctx, buses)],
     effects: (sc) => [effects(sc, ctx)],
     recorder: (sc) => [recorderGroup(sc, ctx, strips, buses)],
     network: (sc) => [network(sc, ctx), webRemote(sc, ctx), mqttGroup(sc, ctx)],

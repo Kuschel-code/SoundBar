@@ -103,8 +103,8 @@ id          = "sb.voice-tools"
 name        = "Voice Tools"
 summary     = "De-esser, expander, exciter and saturation for voice channels."
 category    = "voice"
-components  = ["engine", "ui"]
-permissions = ["audio.process"]
+components  = ["ui"]
+permissions = []
 features    = ["strip.deesser", "strip.expander", "strip.exciter", "strip.saturation"]
 phase       = 4
 
@@ -123,18 +123,18 @@ id          = "sb.ducking"
 name        = "Ducking"
 summary     = "Automatically lowers music or game audio as soon as the microphone speaks."
 category    = "audio"
-components  = ["engine", "ui"]
-permissions = ["audio.process"]
+components  = ["ui"]
+permissions = []
 features    = ["strip.ducking"]
 phase       = 4
 
 [[app]]
 id          = "sb.loudness"
 name        = "Loudness (LUFS)"
-summary     = "Loudness according to EBU R128 with true peak and automatic normalization to a target loudness."
+summary     = "Loudness in LUFS (EBU R128) per bus and automatic normalization of a channel to a target loudness."
 category    = "analysis"
-components  = ["engine", "ui"]
-permissions = ["audio.process"]
+components  = ["ui"]
+permissions = []
 features    = ["ui.loudness", "strip.loudnorm"]
 phase       = 5
 
@@ -151,11 +151,11 @@ phase       = 4
 [[app]]
 id          = "sb.headphones"
 name        = "Headphones"
-summary     = "Crossfeed, virtual 7.1 surround via HRTF with custom SOFA files, and AutoEQ import."
+summary     = "Crossfeed and AutoEQ import for headphones (HRTF surround is planned)."
 category    = "headphones"
-components  = ["engine", "ui"]
-permissions = ["audio.process", "files.user"]
-features    = ["bus.crossfeed", "bus.hrtf", "bus.autoeq"]
+components  = ["ui"]
+permissions = ["files.user"]
+features    = ["bus.crossfeed", "bus.autoeq"]
 phase       = 7
 
 [[app]]
@@ -163,8 +163,8 @@ id          = "sb.bass-shaker"
 name        = "Bass Shaker"
 summary     = "Bus type with low-pass, compressor and delay compensation for tactile transducers in simulators."
 category    = "audio"
-components  = ["engine", "ui"]
-permissions = ["audio.process"]
+components  = ["ui"]
+permissions = []
 features    = ["bus.shaker"]
 phase       = 7
 
@@ -173,7 +173,7 @@ id          = "sb.scenes"
 name        = "Scenes"
 summary     = "Save complete mixer states, recall them with a crossfade and switch automatically when a program starts."
 category    = "workflow"
-components  = ["service", "ui"]
+components  = ["ui"]
 permissions = ["control.read", "control.write", "process.watch"]
 features    = ["cmf.scenes", "cmf.scene_auto"]
 phase       = 6
@@ -224,7 +224,7 @@ id          = "sb.app-routing"
 name        = "App Routing"
 summary     = "Assign running apps to a channel from a list without opening the Windows settings."
 category    = "workflow"
-components  = ["service", "ui"]
+components  = ["ui"]
 permissions = ["control.read", "audio.apps", "process.watch"]
 features    = ["cmf.app_routing"]
 phase       = 7

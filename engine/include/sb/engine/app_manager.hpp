@@ -51,6 +51,8 @@ public:
     std::string enable(const std::string& id, bool enabled);
 
     std::vector<std::filesystem::path> language_dirs();
+    // IDs of the installed and enabled apps (the interface shows the matching features).
+    nlohmann::json installed_ids();
 
 private:
     HostInfo host_info() const;

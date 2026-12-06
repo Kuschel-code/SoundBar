@@ -231,6 +231,14 @@ std::string AppManager::enable(const std::string& id, bool enabled) {
     return {};
 }
 
+nlohmann::json AppManager::installed_ids() {
+    std::lock_guard<std::mutex> lk(mutex_);
+    nlohmann::json ids = nlohmann::json::array();
+    for (const auto& [id, app] : host_->installed())
+        if (app.enabled) ids.push_back(id);
+    return ids;
+}
+
 std::vector<fs::path> AppManager::language_dirs() {
     std::lock_guard<std::mutex> lk(mutex_);
     return host_->language_dirs();

@@ -1,0 +1,25 @@
+# Source of the app package (tools/release/make_app_package.py, format: docs/apps.md 3–4).
+# Feature pack: the code runs inside SoundBar; installing the package switches the feature on in the interface.
+# id, name, summary, category, permissions, features, depends and the components must
+# match model/apps.toml – model/generate.py checks this.
+
+id          = "sb.app-routing"
+name        = "App Routing"
+summary     = "Assign running apps to a channel from a list without opening the Windows settings."
+category    = "workflow"
+publisher   = "SoundBar"
+license     = "see repository"
+homepage    = "https://github.com/Kuschel-code/SoundBar/tree/main/apps/sb.app-routing"
+permissions = ["control.read", "audio.apps", "process.watch"]
+features    = ["cmf.app_routing"]
+depends     = []
+
+[requires]
+soundbar         = ">=1.0.0-alpha.9 <2.0.0"
+module_abi       = 0
+control_protocol = 1
+platform         = "windows-x64"
+
+[components.ui]
+entry         = "ui/index.js"
+settings_page = false

@@ -12,22 +12,22 @@
 | **ASIO Bridge**<br>`sb.asio-bridge` | Tools | Service, UI part | 1 | 6 | P | yes | 3 |
 | **Device Checker**<br>`sb.device-checker` | Tools | UI part | 1 | 0 | PS | yes | 3 |
 | **Analyzer**<br>`sb.analyzer` | Analysis | Audio module, UI part | 3 | 3 | S |  | 4 |
-| **Ducking**<br>`sb.ducking` | Audio modules | Audio module, UI part | 1 | 6 | S |  | 4 |
-| **Voice Tools**<br>`sb.voice-tools` | Voice | Audio module, UI part | 4 | 13 | S |  | 4 |
-| **Loudness (LUFS)**<br>`sb.loudness` | Analysis | Audio module, UI part | 2 | 7 | S |  | 5 |
+| **Ducking**<br>`sb.ducking` | Audio modules | UI part | 1 | 7 | S |  | 4 |
+| **Voice Tools**<br>`sb.voice-tools` | Voice | UI part | 4 | 15 | S |  | 4 |
+| **Loudness (LUFS)**<br>`sb.loudness` | Analysis | UI part | 2 | 8 | S |  | 5 |
 | **Replay Buffer**<br>`sb.replay` | Recording & playback | Audio module, UI part | 1 | 3 | S |  | 5 |
 | **VBAN Video**<br>`sb.vban-video` | Network | Service, UI part | 1 | 6 | – |  | 5 |
 | **Macro Buttons**<br>`sb.macro-buttons` | Control | Service, UI part | 6 | 8 | PS | yes | 6 |
 | **MQTT / Home Assistant**<br>`sb.mqtt` | Network | Service, UI part | 1 | 8 | – |  | 6 |
-| **Scenes**<br>`sb.scenes` | Comfort | Service, UI part | 2 | 3 | S |  | 6 |
+| **Scenes**<br>`sb.scenes` | Comfort | UI part | 2 | 3 | S |  | 6 |
 | **Soundboard**<br>`sb.soundboard` | Recording & playback | Audio module, UI part | 4 | 33 | S |  | 6 |
 | **Web Remote**<br>`sb.web-remote` | Network | Service, UI part | 1 | 6 | S |  | 6 |
 | **A/B Compare**<br>`sb.ab-compare` | Comfort | UI part | 1 | 0 | – |  | 7 |
 | **AI Noise Filter**<br>`sb.ai-denoise` | Voice | Audio module, UI part | 1 | 2 | S |  | 7 |
-| **App Routing**<br>`sb.app-routing` | Comfort | Service, UI part | 1 | 0 | S |  | 7 |
+| **App Routing**<br>`sb.app-routing` | Comfort | UI part | 1 | 0 | S |  | 7 |
 | **Auto Latency**<br>`sb.auto-latency` | Tools | Service, UI part | 1 | 3 | – |  | 7 |
-| **Bass Shaker**<br>`sb.bass-shaker` | Audio modules | Audio module, UI part | 1 | 4 | – |  | 7 |
-| **Headphones**<br>`sb.headphones` | Headphones & room | Audio module, UI part | 3 | 6 | – |  | 7 |
+| **Bass Shaker**<br>`sb.bass-shaker` | Audio modules | UI part | 1 | 4 | – |  | 7 |
+| **Headphones**<br>`sb.headphones` | Headphones & room | UI part | 2 | 5 | – |  | 7 |
 | **Voicemeeter Import**<br>`sb.vm-import` | Tools | UI part | 1 | 0 | P | yes | 7 |
 | **VST3 Plug-ins**<br>`sb.vst3-host` | Audio modules | Audio module, UI part | 1 | 1 | – |  | 7 |
 
@@ -71,9 +71,9 @@ Routes the Hi-Fi cable bit-exactly to an ASIO device, with pass-through and dire
 De-esser, expander, exciter and saturation for voice channels.
 
 - **Category:** Voice · **Phase:** 4
-- **Components:** Audio module, UI part
+- **Components:** UI part
 - **Features:** De-esser (`strip.deesser`), Expander (`strip.expander`), Exciter (`strip.exciter`), Saturation (`strip.saturation`)
-- **Permissions:** Process audio inside the engine process
+- **Permissions:** –
 - **Parameter scopes:** `strip[].deesser`, `strip[].exciter`, `strip[].expander`, `strip[].saturation`
 - **Needs:** –
 
@@ -93,20 +93,20 @@ Removes fan, keyboard and room noise with a local neural network (RNNoise, optio
 Automatically lowers music or game audio as soon as the microphone speaks.
 
 - **Category:** Audio modules · **Phase:** 4
-- **Components:** Audio module, UI part
+- **Components:** UI part
 - **Features:** Ducking / sidechain (`strip.ducking`)
-- **Permissions:** Process audio inside the engine process
+- **Permissions:** –
 - **Parameter scopes:** `strip[].duck`
 - **Needs:** –
 
 ### Loudness (LUFS) (`sb.loudness`)
 
-Loudness according to EBU R128 with true peak and automatic normalization to a target loudness.
+Loudness in LUFS (EBU R128) per bus and automatic normalization of a channel to a target loudness.
 
 - **Category:** Analysis · **Phase:** 5
-- **Components:** Audio module, UI part
+- **Components:** UI part
 - **Features:** LUFS/true peak (`ui.loudness`), Loudness normalization (`strip.loudnorm`)
-- **Permissions:** Process audio inside the engine process
+- **Permissions:** –
 - **Parameter scopes:** `analysis`, `bus[].loudnorm`, `strip[].loudnorm`
 - **Needs:** –
 
@@ -123,13 +123,13 @@ Spectrum, spectrogram and correlation meter for every channel and bus.
 
 ### Headphones (`sb.headphones`)
 
-Crossfeed, virtual 7.1 surround via HRTF with custom SOFA files, and AutoEQ import.
+Crossfeed and AutoEQ import for headphones (HRTF surround is planned).
 
 - **Category:** Headphones & room · **Phase:** 7
-- **Components:** Audio module, UI part
-- **Features:** Headphone crossfeed (`bus.crossfeed`), HRTF surround (`bus.hrtf`), AutoEQ import (`bus.autoeq`)
-- **Permissions:** Process audio inside the engine process; Read and write files in Documents/Recordings
-- **Parameter scopes:** `bus[].autoeq`, `bus[].crossfeed`, `bus[].hrtf`
+- **Components:** UI part
+- **Features:** Headphone crossfeed (`bus.crossfeed`), AutoEQ import (`bus.autoeq`)
+- **Permissions:** Read and write files in Documents/Recordings
+- **Parameter scopes:** `bus[].autoeq`, `bus[].crossfeed`
 - **Needs:** –
 
 ### Bass Shaker (`sb.bass-shaker`)
@@ -137,9 +137,9 @@ Crossfeed, virtual 7.1 surround via HRTF with custom SOFA files, and AutoEQ impo
 Bus type with low-pass, compressor and delay compensation for tactile transducers in simulators.
 
 - **Category:** Audio modules · **Phase:** 7
-- **Components:** Audio module, UI part
+- **Components:** UI part
 - **Features:** Bass shaker bus (`bus.shaker`)
-- **Permissions:** Process audio inside the engine process
+- **Permissions:** –
 - **Parameter scopes:** `bus[].shaker`
 - **Needs:** –
 
@@ -148,7 +148,7 @@ Bus type with low-pass, compressor and delay compensation for tactile transducer
 Save complete mixer states, recall them with a crossfade and switch automatically when a program starts.
 
 - **Category:** Comfort · **Phase:** 6
-- **Components:** Service, UI part
+- **Components:** UI part
 - **Features:** Scenes/snapshots (`cmf.scenes`), Scene automation (`cmf.scene_auto`)
 - **Permissions:** Read the mixer state; Change mixer settings; Detect which programs are running
 - **Parameter scopes:** `app`, `scene`
@@ -203,7 +203,7 @@ State and commands over MQTT, with Home Assistant discovery.
 Assign running apps to a channel from a list without opening the Windows settings.
 
 - **Category:** Comfort · **Phase:** 7
-- **Components:** Service, UI part
+- **Components:** UI part
 - **Features:** App routing in the mixer (`cmf.app_routing`)
 - **Permissions:** Read the mixer state; Capture the sound of other apps and change their output device; Detect which programs are running
 - **Parameter scopes:** –
@@ -280,6 +280,7 @@ Translates the interface into more than 30 languages – from Chinese, Hindi, Sp
 These features come from the extras section, but they are tied so closely to the engine or the interface that they are not apps:
 
 - Follow sample rate (bit-exact) (`eng.sr_follow`)
+- HRTF surround (`bus.hrtf`)
 - Compact view (`ui.compact`)
 - Device recognition (`cmf.device_recognition`)
 - Undo/Redo (`cmf.undo`)

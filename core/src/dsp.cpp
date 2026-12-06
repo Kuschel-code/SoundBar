@@ -99,6 +99,7 @@ void StripDspParams::copy_from(const StripDspParams& o) {
             cp(d.on, s.on); cp(d.type, s.type); cp(d.stages, s.stages); cp(d.freq, s.freq); cp(d.gain, s.gain); cp(d.q, s.q);
         }
     tone.copy_from(o.tone);
+    tools.copy_from(o.tools);
 }
 
 void BusDspParams::copy_from(const BusDspParams& o) {
@@ -118,6 +119,7 @@ void BusDspParams::copy_from(const BusDspParams& o) {
             d.on.store(s.on.load()); d.type.store(s.type.load()); d.stages.store(s.stages.load());
             d.freq.store(s.freq.load()); d.gain.store(s.gain.load()); d.q.store(s.q.load());
         }
+    tools.copy_from(o.tools);
 }
 
 // ─── EQ ─────────────────────────────────────────────────────────────────────
@@ -298,22 +300,41 @@ void StripChain::prepare(double fs, int channels) {
     karaoke_.prepare(fs);
     eq_.prepare(fs, channels);
     lim_.prepare(fs);
+    deess_.prepare(fs, channels);
+    exp_.prepare(fs);
+    exc_.prepare(fs, channels);
+    duck_.prepare(fs);
+    loud_.prepare(fs, channels);
+    norm_.prepare(fs);
 }
 
-void StripChain::pre_fader(const StripDspParams& p, float* buf, int frames, int channels) {
+namespace {
+inline float peak_in(const float* buf, int frames, int channels) {
+    float p = 0;
+    for (int i = 0; i < frames * channels; ++i) p = std::max(p, std::fabs(buf[i]));
+    return p;
+}
+}  // namespace
+
+void StripChain::pre_fader(const StripDspParams& p, float* buf, int frames, int channels, float duck_trigger_db) {
     const float trim = p.trim.load(std::memory_order_relaxed);
     const bool phase = p.phase.load(std::memory_order_relaxed);
     if (trim != 0.0f || phase) {
         const float g = static_cast<float>(db_to_lin(trim)) * (phase ? -1.0f : 1.0f);
         for (int i = 0; i < frames * channels; ++i) buf[i] *= g;
     }
+    level_db_.store(static_cast<float>(lin_to_db(peak_in(buf, frames, channels))), std::memory_order_relaxed);
     gate_.process(p.dyn, buf, frames, channels);
+    exp_.process(p.tools, buf, frames, channels);
+    deess_.process(p.tools, buf, frames, channels);
     comp_.process(p.dyn, buf, frames, channels);
     color_.process(p.tone, buf, frames, channels);
     voice_.process(p.tone, buf, frames, channels);
     eq3_.process(p.tone, buf, frames, channels);
     karaoke_.process(p.tone, buf, frames, channels);
     eq_.process(p.eq, buf, frames, channels);
+    exc_.process(p.tools, buf, frames, channels);
+    sat_.process(p.tools, buf, frames, channels);
     const float x = p.pan_x.load(std::memory_order_relaxed);
     if (x != 0.0f && channels >= 2) {
         // Balance with constant power: x = −0.5 (left) … +0.5 (right).
@@ -324,6 +345,9 @@ void StripChain::pre_fader(const StripDspParams& p, float* buf, int frames, int 
             buf[n * channels + 1] *= std::min(1.0f, gr);
         }
     }
+    loud_.measure(buf, frames, channels);
+    norm_.process(p.tools, loud_.short_term(), buf, frames, channels);
+    duck_.process(p.tools, duck_trigger_db, buf, frames, channels);
 }
 
 void StripChain::post_fader(const StripDspParams& p, float* buf, int frames, int channels) {
@@ -336,14 +360,25 @@ void BusChain::prepare(double fs, int channels, double max_delay_ms) {
     eq_.prepare(fs, channels);
     lim_.prepare(fs);
     delay_.prepare(fs, channels, max_delay_ms);
+    crossfeed_.prepare(fs);
+    shaker_.prepare(fs, channels);
+    loud_.prepare(fs, channels);
 }
 
 void BusChain::process(const BusDspParams& p, float* buf, int frames, int channels) {
     mode_.process(static_cast<BusMode>(p.mode.load(std::memory_order_relaxed)), buf, frames, channels);
     eq_.process(p.eq, buf, frames, channels);
+    const float preamp = p.tools.preamp.load(std::memory_order_relaxed);
+    if (preamp != 0.0f) {
+        const float g = static_cast<float>(db_to_lin(preamp));
+        for (int i = 0; i < frames * channels; ++i) buf[i] *= g;
+    }
+    crossfeed_.process(p.tools, buf, frames, channels);
+    shaker_.process(p.tools, buf, frames, channels);
     const float lim = p.limit.load(std::memory_order_relaxed);
     if (lim < 0.0f) lim_.process(lim, buf, frames, channels);
     delay_.process(p.delay_ms.load(std::memory_order_relaxed), buf, frames, channels);
+    loud_.measure(buf, frames, channels);
 }
 
 // ─── Effects ────────────────────────────────────────────────────────────────

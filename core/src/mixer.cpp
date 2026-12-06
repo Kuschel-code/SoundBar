@@ -152,6 +152,8 @@ void Mixer::process(const float* const* strip_in, float* const* bus_out, int fra
     rt_active_.store(p->generation, std::memory_order_seq_cst);
 
     const std::size_t nb = p->buses.size();
+    const int ovr = ramp_override_.load(std::memory_order_relaxed);
+    const int ramp = ovr >= 0 ? ovr : p->ramp;  // a scene crossfade stretches all level changes
     bool any_solo = false;
     for (const auto& s : p->strips) any_solo = any_solo || s->solo.load(std::memory_order_relaxed);
 
@@ -179,11 +181,11 @@ void Mixer::process(const float* const* strip_in, float* const* bus_out, int fra
             const int ch = s.channels;
             const float* in = strip_in != nullptr ? strip_in[si] : nullptr;
             const bool audible = !s.mute.load(std::memory_order_relaxed) && (!any_solo || s.solo.load(std::memory_order_relaxed));
-            s.fader.set_target(audible ? db_to_gain(s.gain_db.load(std::memory_order_relaxed)) : 0.0f, p->ramp);
+            s.fader.set_target(audible ? db_to_gain(s.gain_db.load(std::memory_order_relaxed)) : 0.0f, ramp);
             bool any_send = false;
             for (std::size_t b = 0; b < nb; ++b) {
                 const bool on = s.route[b].load(std::memory_order_relaxed);
-                s.sends[b].set_target(on ? db_to_gain(s.layer_db[b].load(std::memory_order_relaxed)) : 0.0f, p->ramp);
+                s.sends[b].set_target(on ? db_to_gain(s.layer_db[b].load(std::memory_order_relaxed)) : 0.0f, ramp);
                 any_send = any_send || on || !s.sends[b].settled() || s.sends[b].current() != 0.0f;
             }
             const bool mono = s.mono.load(std::memory_order_relaxed) && ch >= 2;
@@ -202,7 +204,13 @@ void Mixer::process(const float* const* strip_in, float* const* bus_out, int fra
                     const float m = 0.5f * (f[0] + f[1]);
                     f[0] = f[1] = m;
                 }
-            s.chain.pre_fader(s.dsp, pre, n, ch);
+            float duck_trigger = -144.0f;
+            if (s.dsp.tools.duck_on.load(std::memory_order_relaxed)) {
+                const int src = s.dsp.tools.duck_source.load(std::memory_order_relaxed);
+                if (src >= 0 && src < static_cast<int>(p->strips.size()) && src != static_cast<int>(si))
+                    duck_trigger = p->strips[static_cast<std::size_t>(src)]->chain.level_db();
+            }
+            s.chain.pre_fader(s.dsp, pre, n, ch, duck_trigger);
             for (int i = 0; i < n; ++i) {
                 const float g = s.fader.next();
                 for (int c = 0; c < ch; ++c) post[i * ch + c] = pre[i * ch + c] * g;
@@ -298,7 +306,7 @@ void Mixer::process(const float* const* strip_in, float* const* bus_out, int fra
                     if (bch > 1) f[1] += e[2 * i + 1] * g;
                 }
             }
-            bus.fader.set_target(bus.mute.load(std::memory_order_relaxed) ? 0.0f : db_to_gain(bus.gain_db.load(std::memory_order_relaxed)), p->ramp);
+            bus.fader.set_target(bus.mute.load(std::memory_order_relaxed) ? 0.0f : db_to_gain(bus.gain_db.load(std::memory_order_relaxed)), ramp);
             const int mono = bus.mono.load(std::memory_order_relaxed);
             float* sum = bus.sum.data();
             for (int i = 0; i < n; ++i) {
@@ -386,6 +394,18 @@ dsp::FxParams* Mixer::fx() {
 float Mixer::strip_gain_reduction_db(int s) {
     float r = 0;
     with_strip(current(), s, [&](StripState& x) { r = x.chain.comp().gain_reduction_db(); });
+    return r;
+}
+
+float Mixer::strip_lufs(int s, bool short_term) {
+    float r = -144.0f;
+    with_strip(current(), s, [&](StripState& x) { r = short_term ? x.chain.lufs_short_term() : x.chain.lufs_momentary(); });
+    return r;
+}
+
+float Mixer::bus_lufs(int b, bool short_term) {
+    float r = -144.0f;
+    with_bus(current(), b, [&](BusState& x) { r = short_term ? x.chain.lufs_short_term() : x.chain.lufs_momentary(); });
     return r;
 }
 

@@ -111,6 +111,19 @@ nlohmann::json Engine::profiles(const nlohmann::json& req) {
         return {{"ok", true}};
     }
     if (action == "load") {
+        // Scenes: "fade_ms" lets every level change glide (crossfade) instead of jumping.
+        const double fade_ms = std::clamp(req.value("fade_ms", 0.0), 0.0, 120000.0);
+        scene_cancel_.store(true);  // a running fade ends at once (the thread checks every 100 ms)
+        if (scene_fade_.joinable()) scene_fade_.join();
+        scene_cancel_.store(false);
+        if (fade_ms > 0) {
+            mixer_.set_ramp_override(mixer_.ramp_frames_for_ms(fade_ms));
+            scene_fade_ = std::thread([this, fade_ms] {
+                for (long long left = static_cast<long long>(fade_ms) + 300; left > 0 && running_.load() && !scene_cancel_.load(); left -= 100)
+                    std::this_thread::sleep_for(std::chrono::milliseconds(100));
+                mixer_.set_ramp_override(-1);
+            });
+        }
         const auto doc = read_json(file);
         if (!doc || doc->value("format", 0) != 1 || !doc->contains("values") || !(*doc)["values"].is_object())
             return {{"ok", false}, {"error", "no profile " + name}};

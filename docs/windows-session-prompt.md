@@ -30,3 +30,14 @@ Important rules: never touch or print the private release key; no downloads with
 4. **Packages:** nothing is installed at the first start. Install the Language Pack in the App Manager: it downloads; removing it deletes `%LOCALAPPDATA%\SoundBar\apps\sb.language-pack` completely; installing again downloads again.
 5. **Recordings:** default folder is `<install dir>\Recordings` and writable without admin rights; Settings → Recorder → Browse opens the Windows folder dialog.
 6. **Now playing:** bottom left shows cover, title, artist and a progress line for Spotify and for YouTube in a browser; it fades in/out slowly and is invisible when nothing plays (`engine/src/now_playing.cpp`, needs Windows 10 1809+).
+
+## Checklist for 1.0.0-alpha.9 (apps)
+
+1. App Manager → install **Voice Tools**: the channel details ("Details" → channel → more) show De-esser, Expander, Exciter, Saturation with an On switch each. Speak or play sibilant material and check that the effects are audible and clean (no clicks when switching).
+2. **Ducking:** music on one channel, microphone on another; set the trigger channel; the music must drop while you speak.
+3. **Loudness:** buses show LUFS next to the fader; "Loudness normalization" on a channel moves its level slowly towards the target.
+4. **Headphones:** Settings → Audio engine → Headphones: crossfeed on a bus; AutoEQ import of a text file from autoeq.app.
+5. **Bass Shaker:** set a bus type to "Bass shaker" and check that only the low frequencies arrive.
+6. **Scenes:** save the mixer as a profile, change levels, recall with the console scenes bar; the levels must glide over the crossfade time (Settings → General → Scenes), not jump.
+7. **Updates:** Settings → Updates → "Check now" against GitHub; with a newer release the badge appears in the top bar and "Download and install" verifies and starts the installer.
+8. Remove an app again: its folder in `%LOCALAPPDATA%\SoundBar\apps` must be gone.
