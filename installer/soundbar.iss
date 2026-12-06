@@ -1,5 +1,5 @@
 ﻿; SoundBar installer (Inno Setup 6) – architecture.md E5.
-;   iscc /DAppVersion=1.0.0-alpha.2 /DSourceDir=..\dist\app /DOutputDir=..\dist\release /DDriverSigning=test installer\soundbar.iss
+;   iscc /DAppVersion=1.0.0-alpha.3 /DSourceDir=..\dist\app /DOutputDir=..\dist\release /DDriverSigning=test installer\soundbar.iss
 ; The user picks the console design here (A channel strips, B matrix, C focus); it is written to
 ; {app}\defaults.json and applied by the engine on its first start (setting ui.console_design).
 

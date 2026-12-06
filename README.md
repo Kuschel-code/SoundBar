@@ -2,9 +2,9 @@
 
 Virtual audio mixer for Windows 10/11 with its own virtual drivers – the feature set of Voicemeeter Potato + VB-Cable A–D + Hi-Fi Cable, but every count, every range and every feature can be set freely and switched off. Extra features come as **apps** from GitHub and are installed, updated and configured with one button in the **App Manager**. The interface is in English; the **language pack** app adds 30 more languages. A complete rewrite with no code from the old version.
 
-## Status: 1.0.0-alpha.2
+## Status: 1.0.0-alpha.3
 
-Download: **SoundBar-Setup-1.0.0-alpha.2.exe** under [Releases](https://github.com/Kuschel-code/SoundBar/releases) (Windows 10 2004+ / 11, x64).
+Download: **SoundBar-Setup-1.0.0-alpha.3.exe** under [Releases](https://github.com/Kuschel-code/SoundBar/releases) (Windows 10 2004+ / 11, x64).
 The installer asks for the console design (A channel strips, B matrix, C focus) and optionally installs the virtual audio driver.
 
 | Phase | Content | State |
@@ -57,11 +57,11 @@ After changing `model/*.toml`, `i18n/ui.toml` or a translation, run the generato
 SoundBar itself (the version must match `version.json`):
 
 ```bash
-git tag v1.0.0-alpha.2
+git tag v1.0.0-alpha.3
 ```
 
 ```bash
-git push origin v1.0.0-alpha.2
+git push origin v1.0.0-alpha.3
 ```
 
 `release.yml` builds on Windows, creates the full package and the delta, signs the manifest and the checksums with minisign and creates the release. Without a tag (started manually) it is a dry run.
