@@ -42,15 +42,38 @@ certificate made for that build. The artifact `sbaudio-test-signed` contains the
 
 ## Signing – what is still needed for normal PCs
 
-Windows 10/11 with Secure Boot load only kernel drivers that **Microsoft** signed. That takes:
+Windows 10/11 with Secure Boot load only kernel drivers that **Microsoft** signed (attestation signing).
+The build cannot do this for the publisher; these are the steps, once per company and then per driver version.
 
-1. an **EV code signing certificate** of the publisher (from a CA such as DigiCert or Sectigo),
-2. a **Windows Hardware Dev Center** (Partner Center) account registered with that certificate,
-3. per driver version: upload the package (`.cab`, signed with the EV certificate) for
-   **attestation signing**; Microsoft returns the signed package after a few minutes.
+### Once
 
-These steps need the publisher's identity and cannot be done by the build. Until then the release
-contains the test-signed package and the installer leaves the driver unchecked; testers enable
+1. **EV code signing certificate** for the company (e.g. DigiCert, Sectigo, GlobalSign). It comes on a
+   hardware token or in a cloud HSM; ordering and the identity check take a few days.
+2. **Partner Center hardware account**: <https://partner.microsoft.com/dashboard/hardware> → register as a
+   hardware developer. Registration asks for a file signed with the EV certificate to prove the company.
+3. Accept the Windows driver agreements in the dashboard (attestation signing needs no HLK tests).
+
+### For every driver version
+
+1. Push the commit; the CI job **Driver** uploads the artifact `sbaudio-cab-for-attestation` with
+   `sbaudio-<driver version>.cab` (driver, INF and symbols, unsigned). Download and unzip it.
+   (Locally: `pwsh driver/make_cab.ps1 -PackageDir <folder> -Out sbaudio-<v>.cab` after `driver/build.ps1`.)
+2. Sign the CAB with the EV certificate:
+   `signtool sign /fd SHA256 /tr http://timestamp.digicert.com /td SHA256 /n "<company name>" sbaudio-<v>.cab`
+3. Partner Center → **Hardware** → **Submit new hardware**: name "SoundBar Virtual Audio <v>", upload the CAB,
+   requested signatures: **Windows 10 Client x64** and **Windows 11 Client x64** (attestation). Submit.
+4. After a few minutes the submission shows **Download signed files**: a ZIP with `sbaudio.sys`,
+   `sbaudio.inf` and Microsoft's `sbaudio.cat`.
+5. Put these three files into `driver/signed/<driver version>/` (e.g. `driver/signed/1.0.0.2/`), commit and
+   tag a release. `driver/build.ps1` then uses this package instead of the test-signed build, writes
+   `signed.txt = microsoft`, and the installer checks the driver task by default.
+
+The INF must not change between the submission and the release (its hash is in the catalog); change the
+driver version in `version.json` for every new submission.
+
+### Until then: test mode
+
+The release contains the test-signed package and the installer leaves the driver unchecked; testers enable
 test mode:
 
 ```bat
