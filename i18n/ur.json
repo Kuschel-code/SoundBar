@@ -209,6 +209,7 @@
   "ui.kind.microphone": "مائیکروفون",
   "ui.kind.onboard": "بلٹ اِن",
   "ui.kind.speakers": "اسپیکر",
+  "ui.latency.suggestion": "تجویز کردہ بفر: {size} نمونے",
   "ui.macros.add": "بٹن شامل کریں",
   "ui.macros.button": "بٹن",
   "ui.macros.color": "رنگ",

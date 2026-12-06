@@ -234,8 +234,8 @@ id          = "sb.auto-latency"
 name        = "Auto Latency"
 summary     = "Test run that finds and suggests the smallest stable buffer per device."
 category    = "tools"
-components  = ["service", "ui"]
-permissions = ["control.read", "control.write", "control.commands"]
+components  = ["ui"]
+permissions = ["control.read", "control.write"]
 features    = ["eng.auto_latency"]
 phase       = 7
 

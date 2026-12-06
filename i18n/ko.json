@@ -207,6 +207,7 @@
   "ui.kind.microphone": "마이크",
   "ui.kind.onboard": "내장",
   "ui.kind.speakers": "스피커",
+  "ui.latency.suggestion": "권장 버퍼: {size} 샘플",
   "ui.macros.add": "버튼 추가",
   "ui.macros.button": "버튼",
   "ui.macros.color": "색상",

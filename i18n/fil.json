@@ -209,6 +209,7 @@
   "ui.kind.microphone": "Mikropono",
   "ui.kind.onboard": "Built-in",
   "ui.kind.speakers": "Mga speaker",
+  "ui.latency.suggestion": "Iminumungkahing buffer: {size} sample",
   "ui.macros.add": "Magdagdag ng button",
   "ui.macros.button": "Button",
   "ui.macros.color": "Kulay",

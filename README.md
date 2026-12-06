@@ -24,9 +24,9 @@ The catalog plans 22 apps ([docs/app-catalog.md](docs/app-catalog.md)). Nothing 
 | App | State |
 |---|---|
 | Language Pack | published |
-| Voice Tools, Ducking, Loudness, Headphones (crossfeed, AutoEQ), Bass Shaker, Scenes, A/B Compare, App Routing, Analyzer, Replay Buffer | built in 1.0.0-alpha.9 – alpha.11 as feature packs: the code is part of SoundBar, installing the package switches it on |
+| Voice Tools, Ducking, Loudness, Headphones (crossfeed, AutoEQ), Bass Shaker, Scenes, A/B Compare, App Routing, Analyzer, Replay Buffer, Auto Latency | built in 1.0.0-alpha.9 – alpha.11 as feature packs: the code is part of SoundBar, installing the package switches it on |
 | Macro Buttons, Device Checker, ASIO Bridge, Web Remote, MQTT, VBAN Video | built into SoundBar (shown as "Built in") |
-| Voicemeeter Import, Auto Latency, Soundboard, AI Noise Filter, VST3 Plug-ins; HRTF surround | **not built yet** |
+| Voicemeeter Import, Soundboard, AI Noise Filter, VST3 Plug-ins; HRTF surround | **not built yet** |
 
 **Testing on Windows:** Start menu → *SoundBar Self-test* checks the installation, driver, ASIO and engine, plays a test tone, listens to the microphone and writes `SoundBar-Selftest-<date>.txt` to the desktop – please attach that file to bug reports.
 

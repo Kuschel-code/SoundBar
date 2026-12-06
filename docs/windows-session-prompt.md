@@ -42,3 +42,8 @@ Important rules: never touch or print the private release key; no downloads with
 7. **Updates:** Settings → Updates → "Check now" against GitHub; with a newer release the badge appears in the top bar and "Download and install" verifies and starts the installer.
 8. Remove an app again: its folder in `%LOCALAPPDATA%\SoundBar\apps` must be gone.
 9. **Analyzer** (needs the Analyzer app, 1.0.0-alpha.10): the Analyzer page shows the spectrum of a bus while audio plays, with peak hold and a spectrogram.
+
+## Checklist for 1.0.0-alpha.11
+
+10. **Replay Buffer:** install the app; play something on A1; the recorder bar has "Replay Buffer: Save"; the file (FLAC by default) lands in the recordings folder and holds the last seconds.
+11. **Auto Latency:** Settings → Devices → Auto Latency, pick A1, press Start with a short test time (e.g. 5 s): the list shows the buffers with dropouts; the suggestion can be applied. While it runs, the normal audio must not glitch.

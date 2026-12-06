@@ -1297,6 +1297,7 @@
   "ui.kind.microphone": "Mikrofon",
   "ui.kind.onboard": "Eingebaut",
   "ui.kind.speakers": "Lautsprecher",
+  "ui.latency.suggestion": "Empfohlener Puffer: {size} Samples",
   "ui.macros.add": "Button hinzufügen",
   "ui.macros.button": "Button",
   "ui.macros.color": "Farbe",

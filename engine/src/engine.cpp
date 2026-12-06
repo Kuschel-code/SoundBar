@@ -247,7 +247,9 @@ void Engine::stop() {
     }
     saver_cv_.notify_all();
     scene_cancel_.store(true);
+    latency_cancel_.store(true);
     if (scene_fade_.joinable()) scene_fade_.join();
+    if (latency_thread_.joinable()) latency_thread_.join();
     if (updater_) updater_->stop();  // its thread reads parameters under lock_
     if (saver_.joinable()) saver_.join();
     hotkeys_.stop();
@@ -810,6 +812,7 @@ bool Engine::extra_op(const nlohmann::json& req, nlohmann::json& reply, ControlC
     else if (op == "autoeq") r = autoeq(req);
     else if (op == "spectrum") r = spectrum(req);
     else if (op == "replay") r = replay(req);
+    else if (op == "auto_latency") r = auto_latency(req);
     else if (op == "now_playing") {
         now_playing_.start();  // the thread only runs once an interface asks what is playing
         r = now_playing_.json(req.value("thumb", false));

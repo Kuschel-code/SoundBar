@@ -1301,6 +1301,7 @@
   "ui.kind.microphone": "Микрофон",
   "ui.kind.onboard": "Встроенный",
   "ui.kind.speakers": "Колонки",
+  "ui.latency.suggestion": "Рекомендуемый буфер: {size} сэмплов",
   "ui.macros.add": "Добавить кнопку",
   "ui.macros.button": "Кнопка",
   "ui.macros.color": "Цвет",

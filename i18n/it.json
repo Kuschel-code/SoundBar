@@ -1297,6 +1297,7 @@
   "ui.kind.microphone": "Microfono",
   "ui.kind.onboard": "Integrato",
   "ui.kind.speakers": "Altoparlanti",
+  "ui.latency.suggestion": "Buffer consigliato: {size} campioni",
   "ui.macros.add": "Aggiungi pulsante",
   "ui.macros.button": "Pulsante",
   "ui.macros.color": "Colore",

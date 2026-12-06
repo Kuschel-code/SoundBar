@@ -209,6 +209,7 @@
   "ui.kind.microphone": "માઇક્રોફોન",
   "ui.kind.onboard": "બિલ્ટ-ઇન",
   "ui.kind.speakers": "સ્પીકર",
+  "ui.latency.suggestion": "સૂચવેલ બફર: {size} નમૂના",
   "ui.macros.add": "બટન ઉમેરો",
   "ui.macros.button": "બટન",
   "ui.macros.color": "રંગ",

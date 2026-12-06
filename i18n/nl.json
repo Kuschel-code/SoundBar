@@ -209,6 +209,7 @@
   "ui.kind.microphone": "Microfoon",
   "ui.kind.onboard": "Ingebouwd",
   "ui.kind.speakers": "Luidsprekers",
+  "ui.latency.suggestion": "Aanbevolen buffer: {size} samples",
   "ui.macros.add": "Knop toevoegen",
   "ui.macros.button": "Knop",
   "ui.macros.color": "Kleur",

@@ -25,7 +25,7 @@
 | **A/B Compare**<br>`sb.ab-compare` | Comfort | UI part | 1 | 0 | – |  | 7 |
 | **AI Noise Filter**<br>`sb.ai-denoise` | Voice | Audio module, UI part | 1 | 2 | S |  | 7 |
 | **App Routing**<br>`sb.app-routing` | Comfort | UI part | 1 | 0 | S |  | 7 |
-| **Auto Latency**<br>`sb.auto-latency` | Tools | Service, UI part | 1 | 3 | – |  | 7 |
+| **Auto Latency**<br>`sb.auto-latency` | Tools | UI part | 1 | 3 | – |  | 7 |
 | **Bass Shaker**<br>`sb.bass-shaker` | Audio modules | UI part | 1 | 4 | – |  | 7 |
 | **Headphones**<br>`sb.headphones` | Headphones & room | UI part | 2 | 5 | – |  | 7 |
 | **Voicemeeter Import**<br>`sb.vm-import` | Tools | UI part | 1 | 0 | P | yes | 7 |
@@ -214,9 +214,9 @@ Assign running apps to a channel from a list without opening the Windows setting
 Test run that finds and suggests the smallest stable buffer per device.
 
 - **Category:** Tools · **Phase:** 7
-- **Components:** Service, UI part
+- **Components:** UI part
 - **Features:** Auto latency (`eng.auto_latency`)
-- **Permissions:** Read the mixer state; Change mixer settings; Run commands (load profiles, restart the engine)
+- **Permissions:** Read the mixer state; Change mixer settings
 - **Parameter scopes:** `engine.auto_latency`
 - **Needs:** –
 

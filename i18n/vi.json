@@ -207,6 +207,7 @@
   "ui.kind.microphone": "Micro",
   "ui.kind.onboard": "Tích hợp",
   "ui.kind.speakers": "Loa",
+  "ui.latency.suggestion": "Bộ đệm đề xuất: {size} mẫu",
   "ui.macros.add": "Thêm nút",
   "ui.macros.button": "Nút",
   "ui.macros.color": "Màu",

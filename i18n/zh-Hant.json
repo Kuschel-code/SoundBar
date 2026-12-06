@@ -207,6 +207,7 @@
   "ui.kind.microphone": "麥克風",
   "ui.kind.onboard": "內建",
   "ui.kind.speakers": "喇叭",
+  "ui.latency.suggestion": "建議緩衝區：{size} 個取樣",
   "ui.macros.add": "新增按鈕",
   "ui.macros.button": "按鈕",
   "ui.macros.color": "顏色",

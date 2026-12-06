@@ -207,6 +207,7 @@
   "ui.kind.microphone": "ไมโครโฟน",
   "ui.kind.onboard": "ในตัว",
   "ui.kind.speakers": "ลำโพง",
+  "ui.latency.suggestion": "บัฟเฟอร์ที่แนะนำ: {size} ตัวอย่าง",
   "ui.macros.add": "เพิ่มปุ่ม",
   "ui.macros.button": "ปุ่ม",
   "ui.macros.color": "สี",

@@ -207,6 +207,7 @@
   "ui.kind.microphone": "Mikrofon",
   "ui.kind.onboard": "Bawaan",
   "ui.kind.speakers": "Speaker",
+  "ui.latency.suggestion": "Buffer yang disarankan: {size} sampel",
   "ui.macros.add": "Tambah tombol",
   "ui.macros.button": "Tombol",
   "ui.macros.color": "Warna",

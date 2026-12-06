@@ -106,6 +106,7 @@ public:
     nlohmann::json autoeq(const nlohmann::json& req);
     nlohmann::json spectrum(const nlohmann::json& req);
     nlohmann::json replay(const nlohmann::json& req);
+    nlohmann::json auto_latency(const nlohmann::json& req);
     std::uint64_t cycles() const { return cycles_.load(); }
 
 private:
@@ -151,6 +152,10 @@ private:
     std::atomic<int> replay_bus_{0};
     std::atomic<bool> replay_on_{false};       // fed only while the interface asks for it
     std::thread scene_fade_;
+    std::thread latency_thread_;                  // Auto Latency app: test run on its own thread
+    std::atomic<bool> latency_running_{false}, latency_cancel_{false};
+    std::mutex latency_mutex_;
+    nlohmann::json latency_state_;
     std::atomic<bool> scene_cancel_{false};
     std::unique_ptr<Updater> updater_;
     std::string recordings_dir_;            // cached default recordings folder (status)

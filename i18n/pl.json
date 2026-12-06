@@ -213,6 +213,7 @@
   "ui.kind.microphone": "Mikrofon",
   "ui.kind.onboard": "Wbudowane",
   "ui.kind.speakers": "Głośniki",
+  "ui.latency.suggestion": "Zalecany bufor: {size} próbek",
   "ui.macros.add": "Dodaj przycisk",
   "ui.macros.button": "Przycisk",
   "ui.macros.color": "Kolor",
