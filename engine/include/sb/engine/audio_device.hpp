@@ -65,5 +65,8 @@ std::unique_ptr<AudioApi> make_windows_api();
 std::vector<DeviceInfo> asio_list();
 std::unique_ptr<AudioDevice> asio_open(Direction dir, const DeviceConfig& cfg, std::string& error);
 bool asio_available();
+// Capture without a driver: "app:<program.exe>" (process loopback) and "loop:<endpoint id>" (device loopback).
+std::vector<DeviceInfo> capture_list();
+std::unique_ptr<AudioDevice> capture_open(const DeviceConfig& cfg, std::string& error);
 
 }  // namespace sb::engine

@@ -70,7 +70,7 @@ else {
     }
     $st = Req @{ op = 'status' }
     Note ("Engine: api {0}, {1} Hz, master {2} ({3} samples), strips {4}, buses {5}" -f $st.api, $st.sample_rate, $st.master.device, $st.master.buffer, $st.strips, $st.buses)
-    Note ("Virtual driver endpoints seen by the engine: {0}; ASIO in this build: {1}" -f $st.driver.endpoints, $st.asio.available)
+    Note ("Own driver endpoints: {0}; VB-CABLE endpoints: {1}; ASIO in this build: {2}" -f $st.driver.endpoints, $st.driver.vb_cable, $st.asio.available)
     foreach ($i in $st.inputs) { Note ("  input strip {0}: {1} {2} Hz, underruns {3}, drift {4} ppm" -f $i.strip, $i.device, $i.sample_rate, $i.underruns, $i.drift_ppm) }
     foreach ($o in $st.outputs) { Note ("  output bus {0}: {1} {2} Hz, underruns {3}" -f $o.bus, $o.device, $o.sample_rate, $o.underruns) }
     $dev = Req @{ op = 'devices' }

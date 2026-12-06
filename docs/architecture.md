@@ -1,6 +1,6 @@
 # SoundBar – Architecture
 
-Status: 2026-12-06 · version 1.0.0-alpha.5 · phases 1–7 implemented as an alpha (README.md lists what is open)
+Status: 2026-12-06 · version 1.0.0-alpha.6 · phases 1–7 implemented as an alpha (README.md lists what is open)
 Status: **approved and implemented**; deviations from this document are recorded in [deviations.md](deviations.md).
 
 Related documents:

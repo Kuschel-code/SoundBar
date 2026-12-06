@@ -299,7 +299,9 @@ export function renderSettings(scope, ctx) {
       row(t('ui.settings.accent_color'), accent),
       row(t('ui.settings.scaling'), scale)),
     h('section', { class: 'sb-set-group' }, h('h2', null, t('ui.settings.devices')),
-      ctx.status.api === 'wasapi' && !(ctx.status.driver?.endpoints > 0) ? h('p', { class: 'sb-hint' }, t('ui.settings.driver_missing')) : null,
+      ctx.status.api === 'wasapi' && !(ctx.status.driver?.endpoints > 0)
+        ? h('p', { class: 'sb-hint' }, t(ctx.status.driver?.vb_cable > 0 ? 'ui.settings.vb_cable_ok' : 'ui.settings.virtual_mic_hint'))
+        : null,
       devRows),
     deviceChecker(scope, ctx),
     profilesGroup(scope, ctx),

@@ -134,6 +134,7 @@ private:
     VbanIo vban_;
     void open_vban();
     std::atomic<int> driver_endpoints_{0};
+    std::atomic<int> cable_endpoints_{0};   // VB-CABLE endpoints (virtual output without our driver)
     std::filesystem::path profile_dir() const;
     std::filesystem::path macro_file() const;
     void load_macros();

@@ -292,6 +292,11 @@ bool Engine::open_devices(std::string& error) {
         const std::string want = d == Direction::input ? kIn[k] : kOut[k];
         for (const auto& i : listed)
             if (i.dir == d && (i.name == want || i.name.rfind(want + " (", 0) == 0)) return i.id;
+        // Without the SoundBar driver: the first virtual bus plays into VB-CABLE, so apps can record it
+        // from "CABLE Output" (a signed virtual cable, free from vb-audio.com).
+        if (d == Direction::output && k == 0)
+            for (const auto& i : listed)
+                if (i.dir == d && i.api == "wasapi" && i.name.rfind("CABLE Input", 0) == 0) return i.id;
         return {};
     };
     int virtual_in = 0, virtual_out = 0;
@@ -299,10 +304,13 @@ bool Engine::open_devices(std::string& error) {
         std::string e;
         listed = api_->list(e);
         listed_done = true;
-        int n = 0;
-        for (const auto& i : listed)
+        int n = 0, cable = 0;
+        for (const auto& i : listed) {
             if (i.name.rfind("SoundBar ", 0) == 0) ++n;
+            if (i.api == "wasapi" && i.name.rfind("CABLE ", 0) == 0) ++cable;
+        }
         driver_endpoints_.store(n);
+        cable_endpoints_.store(cable);
     }
 
     // Inputs: every strip with a device.
@@ -879,7 +887,7 @@ nlohmann::json Engine::status() {
             {"strips", mixer_.strips()}, {"buses", mixer_.buses()}, {"cycles", cycles_.load()}, {"master", master},
             {"inputs", ins}, {"outputs", outs},
             {"vban", {{"running", vban_.running()}, {"packets_in", vban_.packets_in()}, {"packets_out", vban_.packets_out()}}},
-            {"driver", {{"endpoints", driver_endpoints_.load()}}},
+            {"driver", {{"endpoints", driver_endpoints_.load()}, {"vb_cable", cable_endpoints_.load()}}},
             {"asio", {{"available", asio_available()}, {"virtual_link", vasio_.is_open()}, {"daw_active", vasio_.daw_active()}}},
             {"mqtt", {{"on", mqtt_ != nullptr}, {"connected", mqtt_ && mqtt_->connected()}, {"error", mqtt_ ? mqtt_->last_error() : std::string()}}}};
 }
