@@ -2,20 +2,20 @@
 
 Virtual audio mixer for Windows 10/11 with its own virtual drivers – the feature set of Voicemeeter Potato + VB-Cable A–D + Hi-Fi Cable, but every count, every range and every feature can be set freely and switched off. Extra features come as **apps** from GitHub and are installed, updated and configured with one button in the **App Manager**. The interface is in English; the **language pack** app adds 30 more languages. A complete rewrite with no code from the old version.
 
-## Status: 1.0.0-alpha.3
+## Status: 1.0.0-alpha.4
 
-Download: **SoundBar-Setup-1.0.0-alpha.3.exe** under [Releases](https://github.com/Kuschel-code/SoundBar/releases) (Windows 10 2004+ / 11, x64).
+Download: **SoundBar-Setup-1.0.0-alpha.4.exe** under [Releases](https://github.com/Kuschel-code/SoundBar/releases) (Windows 10 2004+ / 11, x64).
 The installer asks for the console design (A channel strips, B matrix, C focus) and optionally installs the virtual audio driver.
 
 | Phase | Content | State |
 |---|---|---|
 | 1 | Architecture, data model, App Manager, translations, release tooling | done |
-| 2 | Engine: WASAPI, MME and DirectSound devices, clock master A1, resampler + drift control, mixer, control protocol, web UI, window, App Manager | done – ASIO open (licence) |
-| 3 | Driver `sbaudio.sys`: 8 cables + Hi-Fi cable (8 ch, 8–384 kHz), helper, Device Checker ([docs/driver.md](docs/driver.md)) | built and test-signed in CI; **Microsoft attestation signing needs the publisher's EV certificate**; virtual ASIO and ASIO Bridge open (licence) |
+| 2 | Engine: WASAPI, MME and DirectSound devices, clock master A1, resampler + drift control, mixer, control protocol, web UI, window, App Manager | done, incl. ASIO |
+| 3 | Driver `sbaudio.sys`: 8 cables + Hi-Fi cable (8 ch, 8–384 kHz), helper, Device Checker ([docs/driver.md](docs/driver.md)) | built and test-signed in CI; **Microsoft attestation signing needs the publisher's EV certificate**; virtual ASIO (`soundbar_asio64.dll`) and ASIO Bridge built |
 | 4 | Channel DSP: EQ, 3-band EQ, compressor, gate, limiter, pan, Intellipan, voice modeler, karaoke, bus modes | done |
 | 5 | Reverb, multitap delay, multiband compressor, FX1/FX2, recorder (WAV, BWF, AIFF, FLAC, MP3), VBAN audio, text, MIDI, serial, video | done |
 | 6 | MIDI learn + feedback, macro buttons, global hotkeys, volume keys, remote DLL, web remote with pairing, MQTT + Home Assistant | done |
-| 7 | Installer with design choice and driver task, profiles, release pipeline | done – interface in 31 languages; data-model labels mostly English outside English/German |
+| 7 | Installer with design choice and driver task, profiles, release pipeline | done – interface in 31 languages; all texts complete in English, German, Spanish, French, Portuguese, Italian, Russian, Chinese and Japanese |
 
 What is "open" is tracked in [docs/deviations.md](docs/deviations.md) and the app catalog ([docs/app-catalog.md](docs/app-catalog.md)).
 
@@ -57,11 +57,11 @@ After changing `model/*.toml`, `i18n/ui.toml` or a translation, run the generato
 SoundBar itself (the version must match `version.json`):
 
 ```bash
-git tag v1.0.0-alpha.3
+git tag v1.0.0-alpha.4
 ```
 
 ```bash
-git push origin v1.0.0-alpha.3
+git push origin v1.0.0-alpha.4
 ```
 
 `release.yml` builds on Windows, creates the full package and the delta, signs the manifest and the checksums with minisign and creates the release. Without a tag (started manually) it is a dry run.
@@ -83,3 +83,7 @@ git push origin app-sb.language-pack-v1.0.0
 - The development machine (Linux) has no C/C++ compiler; CI builds and tests the C++ code and the driver. UI work: `node tools/ui-dev/mock-engine.mjs` serves the UI against a mock engine.
 - The project folder is on a network drive that does not support the file permissions git needs. The git data therefore lives locally in `~/.local/share/soundbar/SoundBar.git`; the `.git` file in the project folder points to it. On other machines simply clone from GitHub.
 - The secret release key exists only as a GitHub secret and in `~/.config/klangwerk/minisign-release.key` (created before the rename; `tools/release/new_signing_key.py` now uses `~/.config/soundbar/`) – back it up offline. The public part is `keys/soundbar-release.pub`.
+
+## Notices
+
+ASIO is a trademark and software of Steinberg Media Technologies GmbH. SoundBar uses the ASIO SDK under Steinberg's licence; the SDK is not part of this repository.

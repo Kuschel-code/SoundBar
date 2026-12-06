@@ -167,6 +167,10 @@ jobs:
         with:
           python-version: "3.13"
 
+      - name: Steinberg ASIO SDK (licence accepted by the publisher; downloaded, not committed)
+        shell: pwsh
+        run: ./tools/asio/fetch_sdk.ps1 -Dest "$env:RUNNER_TEMP\asiosdk"
+
       - name: Configure
         run: cmake -S . -B build -A x64
 
@@ -215,6 +219,8 @@ jobs:
         run: |
           ./driver/build.ps1 -OutDir "$env:RUNNER_TEMP\sbaudio"
           Copy-Item build-driver\Release\sbaudio.pdb "$env:RUNNER_TEMP\sbaudio.pdb"
+          $v = (Get-Content version.json | ConvertFrom-Json).driver
+          ./driver/make_cab.ps1 -PackageDir "$env:RUNNER_TEMP\sbaudio" -PdbDir "$env:RUNNER_TEMP" -Out "$env:RUNNER_TEMP\cab\sbaudio-$v.cab"
 
       - name: Helper builds
         shell: pwsh
@@ -225,6 +231,11 @@ jobs:
           build\helper\Release\soundbar-helper.exe driver-status
           if ($LASTEXITCODE -ne 1) { Write-Error "expected 'not installed' (1), got $LASTEXITCODE"; exit 1 }
           exit 0
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: sbaudio-cab-for-attestation
+          path: ${{ runner.temp }}/cab
 
       - uses: actions/upload-artifact@v4
         with:

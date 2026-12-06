@@ -50,6 +50,10 @@ jobs:
           echo "version=$app" >> "$GITHUB_OUTPUT"
           echo "driver=$driver" >> "$GITHUB_OUTPUT"
 
+      - name: Steinberg ASIO SDK (licence accepted by the publisher; downloaded, not committed)
+        shell: pwsh
+        run: ./tools/asio/fetch_sdk.ps1 -Dest "$env:RUNNER_TEMP\asiosdk"
+
       - name: Build (Release, x64)
         shell: bash
         run: |

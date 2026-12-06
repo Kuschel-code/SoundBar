@@ -36,7 +36,7 @@ Parameters with `assume = true` in `model/parameters.toml` belong to section B.
 | MQTT | – | QoS 0, no TLS (local broker) | a local broker in the same network; TLS needs a TLS library in the engine (E8) |
 | Macro buttons, hotkeys, Device Checker | apps | built into the engine and UI (page "Macros", settings "Device check"); the app catalog entries stay for later extras | they need the engine's control path and device access directly |
 | Kernel streaming (KS) | own API | not separately; WASAPI exclusive covers low-latency direct access | KS streaming duplicates what WASAPI exclusive already does on Windows 10/11 |
-| ASIO, virtual ASIO, ASIO Bridge | built in | open – needs the Steinberg ASIO SDK, whose licence the publisher has to accept | licence decision of the publisher |
+| ASIO, virtual ASIO, ASIO Bridge | built in | built with the Steinberg ASIO SDK (licence accepted by the publisher 2026-12-06; the CI downloads the SDK, it is not in the repository). One ASIO driver at a time; one bus on an ASIO output. Virtual ASIO: 8 in (bus B1) / 8 out (first virtual input), one DAW at a time, engine clock | ASIO allows one driver per process; patch insert per channel is not built yet |
 | VBAN video | supported | FRAME sub-protocol (VBAN revision 13): the screen as JPG/PNG (GDI capture, WIC encoder, scaled to ≤ 1280 px wide); received frames are shown in the settings | – |
 | Recorder MP3 | – | through the Windows Media Foundation encoder (32/44.1/48 kHz, 128–320 kbps) | no own MP3 encoder (patents expired, but an encoder is large); FLAC is our own encoder |
 

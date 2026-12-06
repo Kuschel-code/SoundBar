@@ -2,6 +2,10 @@
 
 Format: one section `## <version>` per release; the app workflow uses it as the release text.
 
+## 1.2.0
+
+- Parameter, feature and app texts (about 1,080 strings) in Spanish, French, Portuguese (Brazil), Italian, Russian, Chinese (Simplified) and Japanese – these languages are now complete. Native review welcome.
+
 ## 1.1.0
 
 - All interface strings of SoundBar 1.0.0-alpha.3 in every language: macro buttons, profiles, device check, effects, buses, VBAN MIDI/serial/video, MQTT, MIDI learn and the special values.
