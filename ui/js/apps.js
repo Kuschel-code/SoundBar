@@ -6,6 +6,9 @@ import { setInstalledApps } from './features.js';
 
 const FILTERS = ['all', 'installed', 'updates', 'available'];
 
+// Features of the catalog that are part of SoundBar itself (nothing to install).
+const BUILTIN = [['sb.macro-buttons', 'control'], ['sb.device-checker', 'tools'], ['sb.asio-bridge', 'tools'], ['sb.web-remote', 'network'], ['sb.mqtt', 'network'], ['sb.vban-video', 'network']];
+
 function appName(a) {
   const k = 'app.' + a.id;
   const v = t(k);
@@ -17,6 +20,7 @@ function appSummary(a) {
 }
 function stateLabel(a) {
   if (a.busy) return t('ui.state.downloading');
+  if (a.state === 'builtin') return t('ui.apps.filter_builtin');
   if (a.state === 'installed') return a.enabled ? t('ui.state.on') : t('ui.state.off');
   if (a.state === 'update') return t('ui.state.update_available');
   if (a.state === 'incompatible') return t('ui.state.incompatible');
@@ -46,6 +50,7 @@ export function renderApps(scope, ctx) {
   const removeButton = (a) => h('button', { type: 'button', class: 'sb-btn', onclick: () => { if (confirm(t('ui.apps.remove_confirm', { app: appName(a) }))) act('app_remove', a, { keep_settings: false }); } }, t('ui.action.remove'));
 
   const mainButton = (a) => {
+    if (a.state === 'builtin') return h('span', { class: 'sb-hint' }, t('ui.apps.filter_builtin'));
     if (a.busy) return h('span', { class: 'sb-hint' }, t('ui.state.downloading'));
     if (a.state === 'update') return h('button', { type: 'button', class: 'sb-btn', onclick: () => act('app_install', a, { version: a.latest }) }, t('ui.action.update'));
     if (a.state === 'installed') return removeButton(a);
@@ -99,7 +104,7 @@ export function renderApps(scope, ctx) {
     drawDetail();
   };
 
-  const matches = (a, f) => f === 'all' || (f === 'installed' && (a.state === 'installed' || a.state === 'update')) ||
+  const matches = (a, f) => f === 'all' || (f === 'installed' && (a.state === 'installed' || a.state === 'update' || a.state === 'builtin')) ||
     (f === 'updates' && a.state === 'update') || (f === 'available' && a.state === 'available');
 
   const load = async () => {
@@ -107,6 +112,7 @@ export function renderApps(scope, ctx) {
     data = r.ok ? r : { apps: [], error: r.error };
     for (const a of data.apps) a.busy = false;
     setInstalledApps(ctx, data.apps);
+    for (const [id, category] of BUILTIN) if (!data.apps.some((a) => a.id === id)) data.apps.push({ id, name: id, summary: '', category, state: 'builtin', publisher: 'SoundBar' });
     draw();
   };
 

@@ -139,6 +139,8 @@ private:
     void open_vban();
     std::atomic<int> driver_endpoints_{0};
     NowPlaying now_playing_;
+    std::thread scene_fade_;
+    std::atomic<bool> scene_cancel_{false};
     std::unique_ptr<Updater> updater_;
     std::string recordings_dir_;            // cached default recordings folder (status)
     std::atomic<int> cable_endpoints_{0};   // VB-CABLE endpoints (virtual output without our driver)

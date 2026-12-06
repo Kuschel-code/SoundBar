@@ -386,14 +386,44 @@ export function simplify(ctx) {
   return { strips, buses };
 }
 
+// Scenes (Scenes app): saved mixer states, recalled with a crossfade.
+function scenesBar(scope, ctx) {
+  const { conn, store } = ctx;
+  const sel = h('select', { class: 'sb-sel', 'aria-label': t('app.sb.scenes') });
+  const name = h('input', { class: 'sb-in', placeholder: t('ui.profiles.name'), 'aria-label': t('ui.profiles.name'), maxlength: 80 });
+  const state = h('span', { class: 'sb-hint', role: 'status' });
+  const refresh = async (select) => {
+    const r = await conn.request('profiles', { action: 'list' });
+    const names = (r.profiles || []).map((p) => p.name).sort((a, b) => a.localeCompare(b));
+    sel.replaceChildren(...names.map((n) => h('option', { value: n }, n)));
+    if (select) sel.value = select;
+  };
+  store.load(['scene']);
+  const recall = async (n) => {
+    const r = await conn.request('profiles', { action: 'load', name: n, fade_ms: Number(store.get('scene.fade_ms', 500)) });
+    state.textContent = r.ok ? '' : (r.error || '');
+  };
+  sel.addEventListener('change', () => recall(sel.value));
+  const save = h('button', { type: 'button', class: 'sb-btn', onclick: async () => {
+    const n = name.value.trim();
+    if (!n) { name.focus(); return; }
+    const r = await conn.request('profiles', { action: 'save', name: n });
+    if (r.ok) { name.value = ''; refresh(r.name); } else state.textContent = r.error || '';
+  } }, t('ui.action.save'));
+  refresh();
+  return h('div', { class: 'sb-toolbar', role: 'toolbar', 'aria-label': t('app.sb.scenes') },
+    h('span', { class: 'sb-label' }, t('app.sb.scenes')), sel, name, save, state);
+}
+
 export function renderConsole(scope, ctx) {
   let details = false;
   try { details = localStorage.getItem('sb-details') === '1'; } catch { /* storage unavailable */ }
   if (!details) ctx = { ...ctx, ...simplify(ctx) };
   ctx = { ...ctx, details };
   const design = ctx.store.get('ui.console_design', 'strips');
+  const scenes = hasApp(ctx, 'sb.scenes') ? scenesBar(scope, ctx) : null;
   const body = design === 'matrix' ? designB(scope, ctx) : design === 'focus' ? designC(scope, ctx) : designA(scope, ctx);
-  return h('div', { class: 'sb-console-wrap' }, recorderBar(scope, ctx), body);
+  return h('div', { class: 'sb-console-wrap' }, recorderBar(scope, ctx), scenes, body);
 }
 
 export { tp };

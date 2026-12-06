@@ -222,6 +222,26 @@ function mqttGroup(scope, ctx) {
   return group(t('ui.settings.mqtt'), h('p', { class: 'sb-hint' }, t('ui.settings.mqtt_hint')), paramRows(scope, ctx, ['remote.mqtt']), state);
 }
 
+// App Routing app: pick a running program for a channel from a list.
+function appRoutingGroup(scope, ctx, strips) {
+  const { store } = ctx;
+  const hw = strips.filter((s) => !s.virtual);
+  const programs = (ctx.devices || []).filter((d) => d.dir === 'in' && d.kind === 'program' && d.bus === 'running');
+  const rows = programs.map((d) => {
+    const sel = h('select', { class: 'sb-sel', 'aria-label': d.name },
+      h('option', { value: '' }, t('ui.console.no_device')), hw.map((s) => h('option', { value: String(s.index) }, stripName(store, s))));
+    const current = () => hw.find((s) => store.get(`strip[${s.index}].in.device`, '') === d.id);
+    const sync = () => { const c = current(); sel.value = c ? String(c.index) : ''; };
+    sync();
+    sel.addEventListener('change', () => {
+      for (const s of hw) if (store.get(`strip[${s.index}].in.device`, '') === d.id) store.set(`strip[${s.index}].in.device`, '');
+      if (sel.value !== '') store.set(`strip[${sel.value}].in.device`, d.id);
+    });
+    return row(d.name, sel);
+  });
+  return group(t('app.sb.app-routing'), ...(rows.length ? rows : [h('p', { class: 'sb-hint' }, t('ui.console.group_programs'))]));
+}
+
 function updatesGroup(scope, ctx) {
   const { conn } = ctx;
   const info = h('p', { role: 'status' });
@@ -364,7 +384,8 @@ export function renderSettings(scope, ctx) {
         row(t('ui.settings.accent_color'), accent),
         row(paramLabel('ui.now_playing'), checkbox(sc, store, 'ui.now_playing')),
         row(t('ui.settings.scaling'), scale)),
-      profilesGroup(sc, ctx)],
+      profilesGroup(sc, ctx),
+      hasApp(ctx, 'sb.scenes') ? group(t('app.sb.scenes'), paramRows(sc, ctx, ['scene'])) : null],
     devices: (sc) => [
       h('section', { class: 'sb-set-group' }, h('h2', null, t('ui.settings.devices')),
         ctx.status.api === 'wasapi' && !(ctx.status.driver?.endpoints > 0)
@@ -372,6 +393,7 @@ export function renderSettings(scope, ctx) {
           : null,
         devRows(sc),
         row(paramLabel('engine.mute_app_source'), checkbox(sc, store, 'engine.mute_app_source'))),
+      hasApp(ctx, 'sb.app-routing') ? appRoutingGroup(sc, ctx, strips) : null,
       deviceChecker(sc, ctx)],
     engine: (sc) => [
       h('section', { class: 'sb-set-group' }, h('h2', null, t('ui.settings.engine')),

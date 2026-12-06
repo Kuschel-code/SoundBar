@@ -245,6 +245,8 @@ void Engine::stop() {
         close_devices();
     }
     saver_cv_.notify_all();
+    scene_cancel_.store(true);
+    if (scene_fade_.joinable()) scene_fade_.join();
     if (saver_.joinable()) saver_.join();
     hotkeys_.stop();
     stop_device_test();

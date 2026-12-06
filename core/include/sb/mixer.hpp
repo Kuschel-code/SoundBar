@@ -61,6 +61,9 @@ public:
     // Channel DSP parameters of the current program (nullptr for an invalid index). Control thread only.
     dsp::StripDspParams* strip_dsp(int s);
     dsp::BusDspParams* bus_dsp(int b);
+    // Scene crossfade: all fader, mute and send changes glide over this many frames (−1 = the layout's smoothing).
+    void set_ramp_override(int frames) { ramp_override_.store(frames, std::memory_order_relaxed); }
+    int ramp_frames_for_ms(double ms) const { return static_cast<int>(ms * layout_.sample_rate / 1000.0); }
     float strip_gain_reduction_db(int s);
     // Loudness in LUFS (momentary 400 ms or short-term 3 s); −144 = silence.
     float strip_lufs(int s, bool short_term);
@@ -82,6 +85,7 @@ private:
 
     MixerLayout layout_;
     std::atomic<Program*> current_{nullptr};
+    std::atomic<int> ramp_override_{-1};
     std::atomic<std::uint64_t> rt_active_{0};  // generation in use by process(); UINT64_MAX while loading
     std::vector<std::unique_ptr<Program>> retired_;
     std::unique_ptr<Program> owned_;           // the current program (owned here, published through current_)
