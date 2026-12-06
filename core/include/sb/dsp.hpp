@@ -73,6 +73,9 @@ struct ToolsParams {
     std::atomic<bool> loud_on{false};
     std::atomic<float> loud_target{-16}, loud_max_gain{12};
     std::atomic<int> loud_speed{0};
+    // Noise filter (spectral noise reduction), strength 0 … 100 %
+    std::atomic<bool> denoise_on{false};
+    std::atomic<float> denoise_amount{100};
     void copy_from(const ToolsParams& o);
 };
 
@@ -83,6 +86,8 @@ struct BusToolsParams {
     std::atomic<float> shaker_lowpass{80}, shaker_comp{3}, shaker_delay{0};
     std::atomic<int> shaker_stages{2};                              // 12 dB/oct per stage
     std::atomic<float> preamp{0};                                   // dB, from an AutoEQ import
+    std::atomic<bool> hrtf_on{false};                               // virtual surround: 5.1/7.1 bus → binaural stereo
+    std::atomic<float> hrtf_room{20};
     void copy_from(const BusToolsParams& o);
 };
 
@@ -341,6 +346,7 @@ private:
     LoudNorm norm_;
     Gate gate_;
     Compressor comp_;
+    NoiseFilter denoise_;
     ColorMod color_;
     VoiceModeler voice_;
     Eq3 eq3_;
@@ -357,6 +363,7 @@ public:
     float lufs_short_term() const { return loud_.short_term(); }
 private:
     Crossfeed crossfeed_;
+    Hrtf hrtf_;
     Shaker shaker_;
     Loudness loud_;
     BusModeMatrix mode_;

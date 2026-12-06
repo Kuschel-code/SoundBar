@@ -20,14 +20,14 @@
 | **Macro Buttons**<br>`sb.macro-buttons` | Control | Service, UI part | 6 | 8 | PS | yes | 6 |
 | **MQTT / Home Assistant**<br>`sb.mqtt` | Network | Service, UI part | 1 | 8 | – |  | 6 |
 | **Scenes**<br>`sb.scenes` | Comfort | UI part | 2 | 3 | S |  | 6 |
-| **Soundboard**<br>`sb.soundboard` | Recording & playback | Audio module, UI part | 4 | 33 | S |  | 6 |
+| **Soundboard**<br>`sb.soundboard` | Recording & playback | UI part | 1 | 24 | S |  | 6 |
 | **Web Remote**<br>`sb.web-remote` | Network | Service, UI part | 1 | 6 | S |  | 6 |
 | **A/B Compare**<br>`sb.ab-compare` | Comfort | UI part | 1 | 0 | – |  | 7 |
-| **AI Noise Filter**<br>`sb.ai-denoise` | Voice | Audio module, UI part | 1 | 2 | S |  | 7 |
+| **Noise Filter**<br>`sb.ai-denoise` | Voice | UI part | 1 | 2 | S |  | 7 |
 | **App Routing**<br>`sb.app-routing` | Comfort | UI part | 1 | 0 | S |  | 7 |
 | **Auto Latency**<br>`sb.auto-latency` | Tools | UI part | 1 | 3 | – |  | 7 |
 | **Bass Shaker**<br>`sb.bass-shaker` | Audio modules | UI part | 1 | 4 | – |  | 7 |
-| **Headphones**<br>`sb.headphones` | Headphones & room | UI part | 2 | 5 | – |  | 7 |
+| **Headphones**<br>`sb.headphones` | Headphones & room | UI part | 3 | 8 | – |  | 7 |
 | **Voicemeeter Import**<br>`sb.vm-import` | Tools | UI part | 1 | 0 | P | yes | 7 |
 | **VST3 Plug-ins**<br>`sb.vst3-host` | Audio modules | Audio module, UI part | 1 | 1 | – |  | 7 |
 
@@ -77,14 +77,14 @@ De-esser, expander, exciter and saturation for voice channels.
 - **Parameter scopes:** `strip[].deesser`, `strip[].exciter`, `strip[].expander`, `strip[].saturation`
 - **Needs:** –
 
-### AI Noise Filter (`sb.ai-denoise`)
+### Noise Filter (`sb.ai-denoise`)
 
-Removes fan, keyboard and room noise with a local neural network (RNNoise, optionally DeepFilterNet).
+Reduces steady noise such as fans, hiss and room tone (spectral noise reduction; a neural network is planned).
 
 - **Category:** Voice · **Phase:** 7
-- **Components:** Audio module, UI part
+- **Components:** UI part
 - **Features:** AI noise filter (`strip.ai_denoise`)
-- **Permissions:** Process audio inside the engine process
+- **Permissions:** –
 - **Parameter scopes:** `strip[].ai_denoise`
 - **Needs:** –
 
@@ -123,13 +123,13 @@ Spectrum and spectrogram of every bus.
 
 ### Headphones (`sb.headphones`)
 
-Crossfeed and AutoEQ import for headphones (HRTF surround is planned).
+Crossfeed, AutoEQ import and virtual surround (5.1/7.1 to headphones with a head model).
 
 - **Category:** Headphones & room · **Phase:** 7
 - **Components:** UI part
-- **Features:** Headphone crossfeed (`bus.crossfeed`), AutoEQ import (`bus.autoeq`)
+- **Features:** Headphone crossfeed (`bus.crossfeed`), HRTF surround (`bus.hrtf`), AutoEQ import (`bus.autoeq`)
 - **Permissions:** Read and write files in Documents/Recordings
-- **Parameter scopes:** `bus[].autoeq`, `bus[].crossfeed`
+- **Parameter scopes:** `bus[].autoeq`, `bus[].crossfeed`, `bus[].hrtf`
 - **Needs:** –
 
 ### Bass Shaker (`sb.bass-shaker`)
@@ -167,14 +167,14 @@ The last seconds of a bus are kept in memory and can be saved to a file with one
 
 ### Soundboard (`sb.soundboard`)
 
-Pads that play sounds through their own channel into the stream, call or headphones – with hotkeys, cue and recording straight onto a pad.
+Pads that play WAV sounds through their own channel into the stream or call – with play modes, fades, choke groups and level matching.
 
 - **Category:** Recording & playback · **Phase:** 6
-- **Components:** Audio module, UI part
-- **Features:** Soundboard (`rec.soundboard`), Soundboard: record to pad (`rec.soundboard_rec`), Soundboard: cue (`rec.soundboard_cue`), Soundboard: hotkeys (`rec.soundboard_keys`)
-- **Permissions:** Process audio inside the engine process; Read and write files in Documents/Recordings
+- **Components:** UI part
+- **Features:** Soundboard (`rec.soundboard`)
+- **Permissions:** Read and write files in Documents/Recordings
 - **Parameter scopes:** `soundboard`, `soundboard.page[]`, `soundboard.page[].pad[]`
-- **Needs:** `sb.macro-buttons`
+- **Needs:** –
 
 ### Web Remote (`sb.web-remote`)
 
@@ -280,7 +280,6 @@ Translates the interface into more than 30 languages – from Chinese, Hindi, Sp
 These features come from the extras section, but they are tied so closely to the engine or the interface that they are not apps:
 
 - Follow sample rate (bit-exact) (`eng.sr_follow`)
-- HRTF surround (`bus.hrtf`)
 - Correlation meter (`ui.correlation`)
 - Compact view (`ui.compact`)
 - Device recognition (`cmf.device_recognition`)

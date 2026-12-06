@@ -110,11 +110,11 @@ phase       = 4
 
 [[app]]
 id          = "sb.ai-denoise"
-name        = "AI Noise Filter"
-summary     = "Removes fan, keyboard and room noise with a local neural network (RNNoise, optionally DeepFilterNet)."
+name        = "Noise Filter"
+summary     = "Reduces steady noise such as fans, hiss and room tone (spectral noise reduction; a neural network is planned)."
 category    = "voice"
-components  = ["engine", "ui"]
-permissions = ["audio.process"]
+components  = ["ui"]
+permissions = []
 features    = ["strip.ai_denoise"]
 phase       = 7
 
@@ -151,11 +151,11 @@ phase       = 4
 [[app]]
 id          = "sb.headphones"
 name        = "Headphones"
-summary     = "Crossfeed and AutoEQ import for headphones (HRTF surround is planned)."
+summary     = "Crossfeed, AutoEQ import and virtual surround (5.1/7.1 to headphones with a head model)."
 category    = "headphones"
 components  = ["ui"]
 permissions = ["files.user"]
-features    = ["bus.crossfeed", "bus.autoeq"]
+features    = ["bus.crossfeed", "bus.hrtf", "bus.autoeq"]
 phase       = 7
 
 [[app]]
@@ -191,12 +191,11 @@ phase       = 5
 [[app]]
 id          = "sb.soundboard"
 name        = "Soundboard"
-summary     = "Pads that play sounds through their own channel into the stream, call or headphones – with hotkeys, cue and recording straight onto a pad."
+summary     = "Pads that play WAV sounds through their own channel into the stream or call – with play modes, fades, choke groups and level matching."
 category    = "media"
-components  = ["engine", "ui"]
-permissions = ["audio.process", "files.user"]
-features    = ["rec.soundboard", "rec.soundboard_rec", "rec.soundboard_cue", "rec.soundboard_keys"]
-depends     = ["sb.macro-buttons"]
+components  = ["ui"]
+permissions = ["files.user"]
+features    = ["rec.soundboard"]
 phase       = 6
 
 [[app]]

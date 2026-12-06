@@ -5,17 +5,17 @@
 
 id          = "sb.headphones"
 name        = "Headphones"
-summary     = "Crossfeed and AutoEQ import for headphones (HRTF surround is planned)."
+summary     = "Crossfeed, AutoEQ import and virtual surround (5.1/7.1 to headphones with a head model)."
 category    = "headphones"
 publisher   = "SoundBar"
 license     = "see repository"
 homepage    = "https://github.com/Kuschel-code/SoundBar/tree/main/apps/sb.headphones"
 permissions = ["files.user"]
-features    = ["bus.crossfeed", "bus.autoeq"]
+features    = ["bus.crossfeed", "bus.hrtf", "bus.autoeq"]
 depends     = []
 
 [requires]
-soundbar         = ">=1.0.0-alpha.9 <2.0.0"
+soundbar         = ">=1.0.0-alpha.12 <2.0.0"
 module_abi       = 0
 control_protocol = 1
 platform         = "windows-x64"

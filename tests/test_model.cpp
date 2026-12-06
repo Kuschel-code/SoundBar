@@ -92,13 +92,12 @@ TEST_CASE("Feature switches: profiles, dependencies, apps") {
     CHECK(potato.count("rec.soundboard") == 0);
 
     std::set<std::string> on;
-    const auto added = fs_.enable(on, "rec.soundboard_keys");
+    const auto added = fs_.enable(on, "rec.soundboard");
     CHECK(on.count("rec.soundboard") == 1);
     CHECK(on.count("ch.type_player") == 1);
     CHECK(on.count("rec.player") == 1);
-    CHECK(on.count("ctl.hotkeys") == 1);
-    CHECK(added.size() == 4);
-    CHECK(fs_.required_apps(on) == std::set<std::string>{"sb.soundboard", "sb.macro-buttons"});
+    CHECK(added.size() >= 2);  // the player channel type and the player come along
+    CHECK(fs_.required_apps(on) == std::set<std::string>{"sb.soundboard"});
 
     auto p = potato;
     CHECK_THROWS_AS(fs_.disable(p, "ctl.macro", false), sb::Error);

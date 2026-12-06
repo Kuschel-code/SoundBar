@@ -3,7 +3,7 @@
 
 import { h } from './dom.js';
 import { t, paramLabel, enumLabel } from './i18n.js';
-import { host, pickFolder } from './winchrome.js';
+import { host, pickFolder, pickFile } from './winchrome.js';
 
 const schemaCache = new Map();  // pattern → Promise<{key: spec}>
 
@@ -31,7 +31,7 @@ function pathControl(scope, store, key, label) {
   el.addEventListener('change', () => store.set(key, el.value));
   scope.add(store.watch(key, (v) => { if (document.activeElement !== el) el.value = v ?? ''; }));
   const browse = h('button', { type: 'button', class: 'sb-btn', onclick: async () => {
-    const path = await pickFolder();
+    const path = await (/\.(file|sofa)$/.test(key) ? pickFile() : pickFolder());
     if (path) store.set(key, path);
   } }, t('ui.action.browse'));
   const reset = h('button', { type: 'button', class: 'sb-btn', title: t('ui.action.reset'), 'aria-label': t('ui.action.reset'), onclick: () => store.set(key, '') }, '↺');

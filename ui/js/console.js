@@ -126,6 +126,7 @@ function moreDsp(scope, ctx, s) {
     if (hasApp(ctx, 'sb.voice-tools')) groups.push(k('deesser'), k('expander'), k('exciter'), k('saturation'));
     if (hasApp(ctx, 'sb.loudness')) groups.push(k('loudnorm'));
     if (hasApp(ctx, 'sb.ducking')) groups.push(k('duck'));
+    if (hasApp(ctx, 'sb.ai-denoise')) groups.push(k('ai_denoise'));
     d.append(paramRows(scope, ctx, groups, { arrays: true, exclude: [k('pan.x'), k('duck.source')] }));
     if (hasApp(ctx, 'sb.ducking')) d.append(triggerRow(scope, ctx, k('duck.source'), s.index));
   });

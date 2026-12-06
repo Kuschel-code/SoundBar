@@ -107,7 +107,7 @@ class ModelIsValid(unittest.TestCase):
         board = {p.path: p for p in r["params"] if p.path.startswith("soundboard.")}
         self.assertIn("soundboard.page[].pad[].file", board)
         self.assertTrue(all(p.app == "sb.soundboard" for p in board.values()))
-        self.assertEqual(board["soundboard.page[].pad[].hotkey"].feat, "rec.soundboard_keys")
+        self.assertNotIn("soundboard.page[].pad[].hotkey", board)  # hotkeys are not built
 
     def test_base_catalog_covers_model_and_interface(self):
         _, r = generate.build()
@@ -188,14 +188,9 @@ class RulesFindErrors(ErrorAssertions):
         self.assertError(rep, "must be preinstalled")
 
     def test_engine_component_requires_audio_permission(self):
-        rep = build_with(apps=('components  = ["engine", "ui"]\npermissions = ["audio.process", "files.user"]\nfeatures    = ["rec.soundboard"',
-                               'components  = ["engine", "ui"]\npermissions = ["files.user"]\nfeatures    = ["rec.soundboard"'))
+        rep = build_with(apps=('components  = ["ui"]\npermissions = []\nfeatures    = ["strip.ducking"]',
+                               'components  = ["engine", "ui"]\npermissions = []\nfeatures    = ["strip.ducking"]'))
         self.assertError(rep, "audio.process")
-
-    def test_feature_from_other_app_needs_depends(self):
-        # Soundboard hotkeys need ctl.hotkeys from the macro buttons app.
-        rep = build_with(apps=('depends     = ["sb.macro-buttons"]\n', ''))
-        self.assertError(rep, "needs ctl.hotkeys from app sb.macro-buttons, depends is missing")
 
     def test_app_folder_must_match_catalog(self):
         text = (APPS / "sb.soundboard" / "app.toml").read_text(encoding="utf-8")

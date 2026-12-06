@@ -1,6 +1,7 @@
 #include "sb/dsp_tools.hpp"
 
 #include "sb/dsp.hpp"
+#include "sb/fft.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -30,13 +31,14 @@ void ToolsParams::copy_from(const ToolsParams& o) {
     cp(duck_on, o.duck_on); cp(duck_source, o.duck_source); cp(duck_depth, o.duck_depth); cp(duck_threshold, o.duck_threshold);
     cp(duck_attack, o.duck_attack); cp(duck_hold, o.duck_hold); cp(duck_release, o.duck_release);
     cp(loud_on, o.loud_on); cp(loud_target, o.loud_target); cp(loud_max_gain, o.loud_max_gain); cp(loud_speed, o.loud_speed);
+    cp(denoise_on, o.denoise_on); cp(denoise_amount, o.denoise_amount);
 }
 
 void BusToolsParams::copy_from(const BusToolsParams& o) {
     auto cp = [](auto& a, const auto& b) { a.store(b.load()); };
     cp(crossfeed_level, o.crossfeed_level); cp(crossfeed_cutoff, o.crossfeed_cutoff); cp(crossfeed_on, o.crossfeed_on);
     cp(shaker, o.shaker); cp(shaker_lowpass, o.shaker_lowpass); cp(shaker_comp, o.shaker_comp); cp(shaker_delay, o.shaker_delay);
-    cp(shaker_stages, o.shaker_stages); cp(preamp, o.preamp);
+    cp(shaker_stages, o.shaker_stages); cp(preamp, o.preamp); cp(hrtf_on, o.hrtf_on); cp(hrtf_room, o.hrtf_room);
 }
 
 // ─── De-esser ───────────────────────────────────────────────────────────────
@@ -241,6 +243,110 @@ void LoudNorm::process(const ToolsParams& p, float short_term_lufs, float* buf, 
         for (int c = 0; c < channels; ++c) f[c] = static_cast<float>(f[c] * g);
     }
     prev_lin_ = target;
+}
+
+// ─── Noise filter ───────────────────────────────────────────────────────────
+
+void NoiseFilter::prepare(double, int) {
+    for (auto& c : ch_) c = Chan{};
+    for (int i = 0; i < kN; ++i) window_[static_cast<std::size_t>(i)] = static_cast<float>(std::sin(3.14159265358979323846 * (i + 0.5) / kN));  // sqrt-Hann
+}
+
+void NoiseFilter::frame(Chan& c, double amount) {
+    std::vector<double> re(kN), im(kN, 0.0);
+    for (int i = 0; i < kN; ++i) re[static_cast<std::size_t>(i)] = static_cast<double>(c.in[static_cast<std::size_t>(i)]) * window_[static_cast<std::size_t>(i)];
+    fft_inplace(re, im);
+    const double strength = 1.0 + 2.0 * amount;      // over-subtraction 1 … 3
+    const double floor_gain = 0.06 + 0.5 * (1.0 - amount) * (1.0 - amount);  // a stronger setting may turn bins down further
+    for (int k = 0; k <= kN / 2; ++k) {
+        const auto ku = static_cast<std::size_t>(k);
+        const double mag = std::hypot(re[ku], im[ku]) + 1e-9;
+        if (!c.primed) { c.noise[ku] = mag; c.smooth[ku] = mag; c.gain[ku] = 1.0; }
+        c.smooth[ku] = 0.7 * c.smooth[ku] + 0.3 * mag;
+        c.noise[ku] = c.smooth[ku] < c.noise[ku] ? c.smooth[ku] : c.noise[ku] * 1.0015;  // minimum with a slow rise
+        double g = 1.0 - strength * c.noise[ku] / c.smooth[ku];
+        g = std::clamp(g, floor_gain, 1.0);
+        c.gain[ku] = 0.5 * c.gain[ku] + 0.5 * g;
+        re[ku] *= c.gain[ku];
+        im[ku] *= c.gain[ku];
+        if (k > 0 && k < kN / 2) { re[static_cast<std::size_t>(kN) - ku] = re[ku]; im[static_cast<std::size_t>(kN) - ku] = -im[ku]; }
+    }
+    c.primed = true;
+    // inverse FFT through conjugation
+    for (auto& v : im) v = -v;
+    fft_inplace(re, im);
+    // overlap-add: the first half joins the tail of the previous frame and is finished, the second half is the new tail
+    for (int i = 0; i < kHop; ++i) {
+        const auto iu = static_cast<std::size_t>(i);
+        c.next[iu] = c.tail[iu] + static_cast<float>(re[iu] / kN * window_[iu]);
+        c.tail[iu] = static_cast<float>(re[iu + kHop] / kN * window_[iu + kHop]);
+    }
+}
+
+void NoiseFilter::process(const ToolsParams& p, float* buf, int frames, int channels) {
+    if (!p.denoise_on.load(std::memory_order_relaxed)) {
+        for (auto& c : ch_) { c.fill = 0; c.primed = false; c.ready.fill(0.0f); c.tail.fill(0.0f); c.in.fill(0.0f); }
+        return;
+    }
+    const double amount = std::clamp(p.denoise_amount.load(std::memory_order_relaxed) / 100.0, 0.0, 1.0);
+    const int ch = std::min(channels, kMaxDspChannels);
+    for (int i = 0; i < frames; ++i) {
+        for (int k = 0; k < ch; ++k) {
+            Chan& c = ch_[static_cast<std::size_t>(k)];
+            float& x = buf[i * channels + k];
+            const float y = c.ready[static_cast<std::size_t>(c.fill)];  // the finished hop is played while the next one is collected
+            c.in[static_cast<std::size_t>(kHop + c.fill)] = x;
+            x = y;
+            if (++c.fill == kHop) {
+                frame(c, amount);
+                c.ready = c.next;
+                for (int j = 0; j < kHop; ++j) c.in[static_cast<std::size_t>(j)] = c.in[static_cast<std::size_t>(kHop + j)];
+                c.fill = 0;
+            }
+        }
+    }
+}
+
+// ─── Virtual surround ───────────────────────────────────────────────────────
+
+void Hrtf::prepare(double fs) {
+    fs_ = fs;
+    for (auto& l : line_) l.fill(0.0f);
+    for (auto& s : shadow_) s.reset();
+    pos_ = 0;
+    static const double angle[8] = {-30, 30, 0, 0, -110, 110, -150, 150};  // degrees, − = left
+    for (int s = 0; s < 8; ++s) {
+        const double a = std::fabs(angle[s]) * 3.14159265358979323846 / 180.0;
+        // Woodworth: interaural time difference of a source at azimuth a (head radius 8.75 cm)
+        const double itd = s == 2 || s == 3 ? 0.0 : (0.0875 / 343.0) * (a + std::sin(std::min(a, 1.5707963)));
+        delay_[static_cast<std::size_t>(s)] = std::clamp(static_cast<int>(std::lround(itd * fs)), 0, kLine - 1);
+        coef_[static_cast<std::size_t>(s)] = design(FilterType::lp, fs, 5000.0 - 3200.0 * std::sin(std::min(a, 1.5707963)), 0.6, 0);
+    }
+    ready_ = true;
+}
+
+void Hrtf::process(const BusToolsParams& p, float* buf, int frames, int channels) {
+    if (!p.hrtf_on.load(std::memory_order_relaxed) || channels < 6 || !ready_) return;
+    const int speakers = std::min(channels, 8);
+    static const int side[8] = {-1, 1, 0, 0, -1, 1, -1, 1};  // which ear is near
+    for (int i = 0; i < frames; ++i) {
+        float* f = buf + i * channels;
+        double l = 0, r = 0;
+        for (int s = 0; s < speakers; ++s) {
+            const auto su = static_cast<std::size_t>(s);
+            const float x = f[s];
+            if (s == 3) { l += 0.5 * x; r += 0.5 * x; continue; }  // LFE: same on both ears
+            line_[su][pos_ & (kLine - 1)] = x;
+            const float far_x = shadow_[su].process(coef_[su], line_[su][(pos_ - static_cast<std::size_t>(delay_[su])) & (kLine - 1)]) * (s == 2 ? 1.0f : 0.8f);
+            const double near_g = s == 2 ? 0.7 : 1.0;
+            if (side[s] <= 0) { l += near_g * x; r += far_x * (s == 2 ? 0.7 : 1.0); }
+            else { r += near_g * x; l += far_x; }
+        }
+        ++pos_;
+        for (int c = 0; c < channels; ++c) f[c] = 0.0f;
+        f[0] = static_cast<float>(l * 0.45);
+        f[1] = static_cast<float>(r * 0.45);
+    }
 }
 
 // ─── Crossfeed ──────────────────────────────────────────────────────────────

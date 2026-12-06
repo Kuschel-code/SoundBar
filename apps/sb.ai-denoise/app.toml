@@ -1,0 +1,25 @@
+# Source of the app package (tools/release/make_app_package.py, format: docs/apps.md 3–4).
+# Feature pack: the code runs inside SoundBar; installing the package switches the feature on in the interface.
+# id, name, summary, category, permissions, features, depends and the components must
+# match model/apps.toml – model/generate.py checks this.
+
+id          = "sb.ai-denoise"
+name        = "Noise Filter"
+summary     = "Reduces steady noise such as fans, hiss and room tone (spectral noise reduction; a neural network is planned)."
+category    = "voice"
+publisher   = "SoundBar"
+license     = "see repository"
+homepage    = "https://github.com/Kuschel-code/SoundBar/tree/main/apps/sb.ai-denoise"
+permissions = []
+features    = ["strip.ai_denoise"]
+depends     = []
+
+[requires]
+soundbar         = ">=1.0.0-alpha.12 <2.0.0"
+module_abi       = 0
+control_protocol = 1
+platform         = "windows-x64"
+
+[components.ui]
+entry         = "ui/index.js"
+settings_page = false
