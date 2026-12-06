@@ -6,6 +6,7 @@ name: CI
 on:
   push:
   pull_request:
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -183,7 +184,7 @@ jobs:
           set -o pipefail
           for i in 1 2 3; do
             echo "=== run $i"
-            build/tests/Debug/sb_tests.exe --duration=true --no-colors=true 2>&1 | grep -vE "^\s*$" | tail -n 120
+            build/tests/Debug/sb_tests.exe --duration=true --no-colors=true 2>&1 | grep -vE "^\s*$"
           done
 
       - name: Try sbtool
