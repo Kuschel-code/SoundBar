@@ -99,6 +99,7 @@
   "ui.action.check_now": "Перевірити зараз",
   "ui.action.close": "Закрити",
   "ui.action.install": "Встановити",
+  "ui.action.minimize": "Згорнути",
   "ui.action.open": "Відкрити",
   "ui.action.remove": "Видалити",
   "ui.action.repair": "Відновити",
@@ -344,6 +345,17 @@
   "ui.update.rejected_signature": "Оновлення відхилено: підпис недійсний.",
   "ui.update.restart_now": "Перезапустити зараз",
   "ui.update.rolled_back": "Версія {version} не запустилася коректно. SoundBar повернувся до {previous}.",
-  "ui.update.skip": "Пропустити цю версію"
+  "ui.update.skip": "Пропустити цю версію",
+  "ui.welcome.begin": "Почати",
+  "ui.welcome.design_hint": "Усі три показують той самий мікшер. Перемкнутися можна будь-коли в налаштуваннях.",
+  "ui.welcome.design_title": "Оберіть пульт",
+  "ui.welcome.finish": "Почати мікшувати",
+  "ui.welcome.focus_desc": "Один канал великим планом – для стримерів із саундбордом і сценами.",
+  "ui.welcome.look_title": "Зробіть під себе",
+  "ui.welcome.matrix_desc": "Спершу маршрутизація: входи × виходи з рівнем у кожній комірці.",
+  "ui.welcome.next": "Далі",
+  "ui.welcome.strips_desc": "Класичний пульт: канали поруч, шини праворуч.",
+  "ui.welcome.tagline": "Усі звуки вашого ПК в одному мікшері: спрямовуйте, обробляйте й надсилайте куди завгодно.",
+  "ui.welcome.title": "Ласкаво просимо до SoundBar"
  }
 }

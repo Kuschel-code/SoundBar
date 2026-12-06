@@ -1088,6 +1088,7 @@
   "param.ui.theme": "Thème",
   "param.ui.theme_file": "Thème personnalisé (JSON)",
   "param.ui.view": "Vue",
+  "param.ui.welcome_done": "Écran de bienvenue vu",
   "param.undo.depth": "Pas",
   "param.update.channel": "Canal",
   "param.update.delta": "Mises à jour delta",
@@ -1179,6 +1180,7 @@
   "ui.action.check_now": "Vérifier maintenant",
   "ui.action.close": "Fermer",
   "ui.action.install": "Installer",
+  "ui.action.minimize": "Réduire",
   "ui.action.open": "Ouvrir",
   "ui.action.remove": "Supprimer",
   "ui.action.repair": "Réparer",
@@ -1420,6 +1422,17 @@
   "ui.update.rejected_signature": "La mise à jour a été refusée : la signature n’est pas valide.",
   "ui.update.restart_now": "Redémarrer maintenant",
   "ui.update.rolled_back": "La version {version} n’a pas démarré correctement. SoundBar est revenu à {previous}.",
-  "ui.update.skip": "Ignorer cette version"
+  "ui.update.skip": "Ignorer cette version",
+  "ui.welcome.begin": "Commencer",
+  "ui.welcome.design_hint": "Les trois affichent le même mixeur. Vous pouvez changer à tout moment dans les réglages.",
+  "ui.welcome.design_title": "Choisissez votre console",
+  "ui.welcome.finish": "Commencer à mixer",
+  "ui.welcome.focus_desc": "Une voie en grand, pour les streamers avec soundboard et scènes.",
+  "ui.welcome.look_title": "Personnalisez",
+  "ui.welcome.matrix_desc": "Le routage d’abord : entrées × sorties avec un niveau dans chaque cellule.",
+  "ui.welcome.next": "Continuer",
+  "ui.welcome.strips_desc": "Une console classique : voies côte à côte, bus à droite.",
+  "ui.welcome.tagline": "Tous les sons de votre PC dans une seule table de mixage : routez-les, façonnez-les et envoyez-les où vous voulez.",
+  "ui.welcome.title": "Bienvenue dans SoundBar"
  }
 }

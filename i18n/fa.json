@@ -99,6 +99,7 @@
   "ui.action.check_now": "بررسی اکنون",
   "ui.action.close": "بستن",
   "ui.action.install": "نصب",
+  "ui.action.minimize": "کوچک کردن",
   "ui.action.open": "باز کردن",
   "ui.action.remove": "حذف",
   "ui.action.repair": "تعمیر",
@@ -340,6 +341,17 @@
   "ui.update.rejected_signature": "به‌روزرسانی رد شد: امضا نامعتبر است.",
   "ui.update.restart_now": "راه‌اندازی مجدد اکنون",
   "ui.update.rolled_back": "نسخه {version} به‌درستی اجرا نشد. SoundBar به {previous} بازگشت.",
-  "ui.update.skip": "رد کردن این نسخه"
+  "ui.update.skip": "رد کردن این نسخه",
+  "ui.welcome.begin": "شروع",
+  "ui.welcome.design_hint": "هر سه یک میکسر را نشان می‌دهند. هر زمان می‌توانید در تنظیمات تغییر دهید.",
+  "ui.welcome.design_title": "کنسول خود را انتخاب کنید",
+  "ui.welcome.finish": "شروع میکس",
+  "ui.welcome.focus_desc": "یک کانال بزرگ – برای استریمرهایی با ساندبرد و صحنه.",
+  "ui.welcome.look_title": "شخصی‌سازی کنید",
+  "ui.welcome.matrix_desc": "ابتدا مسیریابی: ورودی × خروجی با یک سطح در هر خانه.",
+  "ui.welcome.next": "ادامه",
+  "ui.welcome.strips_desc": "کنسول کلاسیک: کانال‌ها کنار هم، باس‌ها در سمت راست.",
+  "ui.welcome.tagline": "همهٔ صداهای رایانهٔ شما در یک میکسر: مسیریابی کنید، شکل دهید و به هر جا که می‌خواهید بفرستید.",
+  "ui.welcome.title": "به SoundBar خوش آمدید"
  }
 }

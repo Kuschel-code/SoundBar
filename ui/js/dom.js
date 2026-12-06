@@ -1,7 +1,9 @@
 // Tiny DOM helpers – no framework.
 
+const SVG_TAGS = new Set(['svg', 'path', 'rect', 'circle', 'ellipse', 'line', 'g', 'defs', 'linearGradient', 'radialGradient', 'stop']);
+
 export function h(tag, props, ...children) {
-  const el = document.createElementNS(tag === 'svg' || tag === 'path' || tag === 'rect' ? 'http://www.w3.org/2000/svg' : 'http://www.w3.org/1999/xhtml', tag);
+  const el = document.createElementNS(SVG_TAGS.has(tag) ? 'http://www.w3.org/2000/svg' : 'http://www.w3.org/1999/xhtml', tag);
   if (props) {
     for (const [k, v] of Object.entries(props)) {
       if (v === undefined || v === null || v === false) continue;
@@ -37,4 +39,8 @@ export const icons = {
     h('rect', { x: 2, y: 8, width: 3, height: 8, rx: 0.5, fill: 'currentColor' }),
     h('rect', { x: 7.5, y: 3, width: 3, height: 13, rx: 0.5, fill: 'currentColor' }),
     h('rect', { x: 13, y: 6, width: 3, height: 10, rx: 0.5, fill: 'currentColor' })),
+  minimize: () => h('svg', { width: 10, height: 10, viewBox: '0 0 10 10', 'aria-hidden': 'true' },
+    h('path', { d: 'M0 5.5h10', stroke: 'currentColor', 'stroke-width': 1 })),
+  close: () => h('svg', { width: 10, height: 10, viewBox: '0 0 10 10', 'aria-hidden': 'true' },
+    h('path', { d: 'M0.5 0.5l9 9M9.5 0.5l-9 9', stroke: 'currentColor', 'stroke-width': 1 })),
 };

@@ -1088,6 +1088,7 @@
   "param.ui.theme": "Тема",
   "param.ui.theme_file": "Своя тема (JSON)",
   "param.ui.view": "Вид",
+  "param.ui.welcome_done": "Экран приветствия показан",
   "param.undo.depth": "Шаги",
   "param.update.channel": "Канал",
   "param.update.delta": "Дельта-обновления",
@@ -1179,6 +1180,7 @@
   "ui.action.check_now": "Проверить сейчас",
   "ui.action.close": "Закрыть",
   "ui.action.install": "Установить",
+  "ui.action.minimize": "Свернуть",
   "ui.action.open": "Открыть",
   "ui.action.remove": "Удалить",
   "ui.action.repair": "Восстановить",
@@ -1424,6 +1426,17 @@
   "ui.update.rejected_signature": "Обновление отклонено: подпись недействительна.",
   "ui.update.restart_now": "Перезапустить",
   "ui.update.rolled_back": "Версия {version} не запустилась корректно. SoundBar вернулся к {previous}.",
-  "ui.update.skip": "Пропустить эту версию"
+  "ui.update.skip": "Пропустить эту версию",
+  "ui.welcome.begin": "Начать",
+  "ui.welcome.design_hint": "Все три показывают один и тот же микшер. Переключиться можно в любой момент в настройках.",
+  "ui.welcome.design_title": "Выберите пульт",
+  "ui.welcome.finish": "Начать микшировать",
+  "ui.welcome.focus_desc": "Один канал крупно – для стримеров с саундбордом и сценами.",
+  "ui.welcome.look_title": "Настройте под себя",
+  "ui.welcome.matrix_desc": "Сначала маршрутизация: входы × выходы с уровнем в каждой ячейке.",
+  "ui.welcome.next": "Далее",
+  "ui.welcome.strips_desc": "Классический пульт: каналы рядом, шины справа.",
+  "ui.welcome.tagline": "Все звуки вашего ПК в одном микшере: направляйте, обрабатывайте и отправляйте куда угодно.",
+  "ui.welcome.title": "Добро пожаловать в SoundBar"
  }
 }

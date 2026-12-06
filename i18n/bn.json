@@ -99,6 +99,7 @@
   "ui.action.check_now": "এখনই পরীক্ষা করুন",
   "ui.action.close": "বন্ধ করুন",
   "ui.action.install": "ইনস্টল করুন",
+  "ui.action.minimize": "ছোট করুন",
   "ui.action.open": "খুলুন",
   "ui.action.remove": "সরান",
   "ui.action.repair": "মেরামত করুন",
@@ -340,6 +341,17 @@
   "ui.update.rejected_signature": "আপডেট প্রত্যাখ্যাত: স্বাক্ষর অবৈধ।",
   "ui.update.restart_now": "এখনই রিস্টার্ট করুন",
   "ui.update.rolled_back": "সংস্করণ {version} ঠিকমতো চালু হয়নি। SoundBar {previous}-এ ফিরে গেছে।",
-  "ui.update.skip": "এই সংস্করণ এড়িয়ে যান"
+  "ui.update.skip": "এই সংস্করণ এড়িয়ে যান",
+  "ui.welcome.begin": "শুরু করুন",
+  "ui.welcome.design_hint": "তিনটিই একই মিক্সার দেখায়। যেকোনো সময় সেটিংসে বদলাতে পারবেন।",
+  "ui.welcome.design_title": "আপনার কনসোল বেছে নিন",
+  "ui.welcome.finish": "মিক্সিং শুরু করুন",
+  "ui.welcome.focus_desc": "একটি চ্যানেল বড় করে – সাউন্ডবোর্ড ও সিন ব্যবহারকারী স্ট্রিমারদের জন্য।",
+  "ui.welcome.look_title": "নিজের মতো সাজান",
+  "ui.welcome.matrix_desc": "আগে রাউটিং: ইনপুট × আউটপুট, প্রতিটি ঘরে একটি লেভেল।",
+  "ui.welcome.next": "চালিয়ে যান",
+  "ui.welcome.strips_desc": "ক্লাসিক কনসোল: চ্যানেল পাশাপাশি, বাস ডানদিকে।",
+  "ui.welcome.tagline": "আপনার পিসির সব শব্দ একটি মিক্সারে: রুট করুন, গড়ে তুলুন এবং যেখানে খুশি পাঠান।",
+  "ui.welcome.title": "SoundBar-এ স্বাগতম"
  }
 }

@@ -99,6 +99,7 @@
   "ui.action.check_now": "Kiểm tra ngay",
   "ui.action.close": "Đóng",
   "ui.action.install": "Cài đặt",
+  "ui.action.minimize": "Thu nhỏ",
   "ui.action.open": "Mở",
   "ui.action.remove": "Gỡ bỏ",
   "ui.action.repair": "Sửa chữa",
@@ -338,6 +339,17 @@
   "ui.update.rejected_signature": "Bản cập nhật đã bị từ chối: chữ ký không hợp lệ.",
   "ui.update.restart_now": "Khởi động lại ngay",
   "ui.update.rolled_back": "Phiên bản {version} không khởi động đúng. SoundBar đã quay lại {previous}.",
-  "ui.update.skip": "Bỏ qua phiên bản này"
+  "ui.update.skip": "Bỏ qua phiên bản này",
+  "ui.welcome.begin": "Bắt đầu",
+  "ui.welcome.design_hint": "Cả ba đều hiển thị cùng một bàn trộn. Bạn có thể đổi bất cứ lúc nào trong phần Cài đặt.",
+  "ui.welcome.design_title": "Chọn bàn điều khiển",
+  "ui.welcome.finish": "Bắt đầu trộn",
+  "ui.welcome.focus_desc": "Một kênh hiển thị lớn – dành cho streamer dùng soundboard và cảnh.",
+  "ui.welcome.look_title": "Tùy chỉnh theo ý bạn",
+  "ui.welcome.matrix_desc": "Định tuyến trước: đầu vào × đầu ra với mức âm ở mỗi ô.",
+  "ui.welcome.next": "Tiếp tục",
+  "ui.welcome.strips_desc": "Bàn điều khiển cổ điển: các kênh cạnh nhau, bus ở bên phải.",
+  "ui.welcome.tagline": "Mọi âm thanh trên máy tính của bạn trong một bàn trộn: định tuyến, tinh chỉnh và gửi đến bất cứ đâu.",
+  "ui.welcome.title": "Chào mừng đến với SoundBar"
  }
 }

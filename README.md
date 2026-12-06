@@ -2,9 +2,9 @@
 
 Virtual audio mixer for Windows 10/11 with its own virtual drivers – the feature set of Voicemeeter Potato + VB-Cable A–D + Hi-Fi Cable, but every count, every range and every feature can be set freely and switched off. Extra features come as **apps** from GitHub and are installed, updated and configured with one button in the **App Manager**. The interface is in English; the **language pack** app adds 30 more languages. A complete rewrite with no code from the old version.
 
-## Status: 1.0.0-alpha.6
+## Status: 1.0.0-alpha.7
 
-Download: **SoundBar-Setup-1.0.0-alpha.6.exe** under [Releases](https://github.com/Kuschel-code/SoundBar/releases) (Windows 10 2004+ / 11, x64).
+Download: **SoundBar-Setup-1.0.0-alpha.7.exe** under [Releases](https://github.com/Kuschel-code/SoundBar/releases) (Windows 10 2004+ / 11, x64).
 The installer asks for the console design (A channel strips, B matrix, C focus). No driver is needed: SoundBar captures the sound of programs directly, and for a virtual microphone (Discord, OBS …) it uses the free **VB-CABLE** (vb-audio.com) automatically. The own driver `sbaudio.sys` is optional and runs only in Windows test mode.
 
 | Phase | Content | State |
@@ -15,7 +15,7 @@ The installer asks for the console design (A channel strips, B matrix, C focus).
 | 4 | Channel DSP: EQ, 3-band EQ, compressor, gate, limiter, pan, Intellipan, voice modeler, karaoke, bus modes | done |
 | 5 | Reverb, multitap delay, multiband compressor, FX1/FX2, recorder (WAV, BWF, AIFF, FLAC, MP3), VBAN audio, text, MIDI, serial, video | done |
 | 6 | MIDI learn + feedback, macro buttons, global hotkeys, volume keys, remote DLL, web remote with pairing, MQTT + Home Assistant | done |
-| 7 | Installer with design choice and driver task, profiles, release pipeline | done – interface in 31 languages; all texts complete in English, German, Spanish, French, Portuguese, Italian, Russian, Chinese and Japanese |
+| 7 | Installer, welcome screen with design choice (A/B/C), driver task, profiles, release pipeline | done – interface in 31 languages; all texts complete in English, German, Spanish, French, Portuguese, Italian, Russian, Chinese and Japanese |
 
 **Testing on Windows:** Start menu → *SoundBar Self-test* checks the installation, driver, ASIO and engine, plays a test tone, listens to the microphone and writes `SoundBar-Selftest-<date>.txt` to the desktop – please attach that file to bug reports.
 

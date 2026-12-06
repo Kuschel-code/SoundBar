@@ -1,6 +1,6 @@
-// Settings page: language, console design, appearance, devices and engine.
+// Settings page: language, console design, appearance, devices and engine – split into categories (side list).
 
-import { h } from './dom.js';
+import { h, Scope } from './dom.js';
 import { t, paramLabel, enumLabel, availableLanguages } from './i18n.js';
 import { deviceSelect, layoutInfo, stripName, busName } from './console.js';
 import { paramRows, paramTable, boolChips, schemaFor } from './forms.js';
@@ -282,44 +282,75 @@ export function renderSettings(scope, ctx) {
   scope.add(store.watch('ui.scale', (v) => { scale.value = String(v); }));
 
   const { strips, buses } = layoutInfo(store, ctx.counts);
-  const devRows = [
+  const devRows = (sc) => [
     ...buses.filter((b) => b.type !== 'virtual').map((b) =>
       row(`${busName(store, b)}${b.index === 0 ? ' · ' + t('ui.settings.master_clock') : ''}`,
-        deviceSelect(scope, store, `bus[${b.index}].out.device`, ctx.devices, 'out', { allowDefault: b.index === 0 }))),
+        deviceSelect(sc, store, `bus[${b.index}].out.device`, ctx.devices, 'out', { allowDefault: b.index === 0 }))),
     ...strips.filter((s) => !s.virtual).map((s) =>
-      row(stripName(store, s), deviceSelect(scope, store, `strip[${s.index}].in.device`, ctx.devices, 'in'))),
+      row(stripName(store, s), deviceSelect(sc, store, `strip[${s.index}].in.device`, ctx.devices, 'in'))),
   ];
 
-  return h('div', { class: 'sb-settings sb-scroll' },
-    h('section', { class: 'sb-set-group' }, h('h2', null, t('ui.settings.general')),
-      row(t('ui.settings.language'), lang, t('ui.settings.language_hint')),
-      row(paramLabel('ui.console_design'), enumSelect(scope, store, 'ui.console_design', ['strips', 'matrix', 'focus']))),
-    h('section', { class: 'sb-set-group' }, h('h2', null, t('ui.settings.appearance')),
-      row(t('ui.settings.theme'), enumSelect(scope, store, 'ui.theme', ['dark', 'light', 'contrast'])),
-      row(t('ui.settings.accent_color'), accent),
-      row(t('ui.settings.scaling'), scale)),
-    h('section', { class: 'sb-set-group' }, h('h2', null, t('ui.settings.devices')),
-      ctx.status.api === 'wasapi' && !(ctx.status.driver?.endpoints > 0)
-        ? h('p', { class: 'sb-hint' }, t(ctx.status.driver?.vb_cable > 0 ? 'ui.settings.vb_cable_ok' : 'ui.settings.virtual_mic_hint'))
-        : null,
-      devRows),
-    deviceChecker(scope, ctx),
-    profilesGroup(scope, ctx),
-    effects(scope, ctx),
-    busesGroup(scope, ctx, buses),
-    recorderGroup(scope, ctx, strips, buses),
-    network(scope, ctx),
-    midiGroup(scope, ctx, strips, buses),
-    group(t('ui.settings.keys'), paramRows(scope, ctx, ['volkeys', 'macro.columns'])),
-    webRemote(scope, ctx),
-    mqttGroup(scope, ctx),
-    h('section', { class: 'sb-set-group' }, h('h2', null, t('ui.settings.engine')),
-      row(paramLabel('engine.sr_source'), enumSelect(scope, store, 'engine.sr_source', ['a1', 'preferred'])),
-      row(paramLabel('engine.sr'), (() => {
-        const sel = h('select', { class: 'sb-sel', 'aria-label': paramLabel('engine.sr') },
-          [32000, 44100, 48000, 88200, 96000, 176400, 192000].map((v) => h('option', { value: v }, v.toLocaleString() + ' Hz')));
-        sel.addEventListener('change', () => store.set('engine.sr', Number(sel.value)));
-        scope.add(store.watch('engine.sr', (v) => { sel.value = String(v); }));
-        return sel;
-      })())));
+  const sections = {
+    general: (sc) => [
+      h('section', { class: 'sb-set-group' }, h('h2', null, t('ui.settings.general')),
+        row(t('ui.settings.language'), lang, t('ui.settings.language_hint')),
+        row(paramLabel('ui.console_design'), enumSelect(sc, store, 'ui.console_design', ['strips', 'matrix', 'focus']))),
+      h('section', { class: 'sb-set-group' }, h('h2', null, t('ui.settings.appearance')),
+        row(t('ui.settings.theme'), enumSelect(sc, store, 'ui.theme', ['dark', 'light', 'contrast'])),
+        row(t('ui.settings.accent_color'), accent),
+        row(t('ui.settings.scaling'), scale))],
+    devices: (sc) => [
+      h('section', { class: 'sb-set-group' }, h('h2', null, t('ui.settings.devices')),
+        ctx.status.api === 'wasapi' && !(ctx.status.driver?.endpoints > 0)
+          ? h('p', { class: 'sb-hint' }, t(ctx.status.driver?.vb_cable > 0 ? 'ui.settings.vb_cable_ok' : 'ui.settings.virtual_mic_hint'))
+          : null,
+        devRows(sc)),
+      deviceChecker(sc, ctx)],
+    engine: (sc) => [
+      h('section', { class: 'sb-set-group' }, h('h2', null, t('ui.settings.engine')),
+        row(paramLabel('engine.sr_source'), enumSelect(sc, store, 'engine.sr_source', ['a1', 'preferred'])),
+        row(paramLabel('engine.sr'), (() => {
+          const sel = h('select', { class: 'sb-sel', 'aria-label': paramLabel('engine.sr') },
+            [32000, 44100, 48000, 88200, 96000, 176400, 192000].map((v) => h('option', { value: v }, v.toLocaleString() + ' Hz')));
+          sel.addEventListener('change', () => store.set('engine.sr', Number(sel.value)));
+          sc.add(store.watch('engine.sr', (v) => { sel.value = String(v); }));
+          return sel;
+        })())),
+      busesGroup(sc, ctx, buses)],
+    effects: (sc) => [effects(sc, ctx)],
+    recorder: (sc) => [recorderGroup(sc, ctx, strips, buses)],
+    network: (sc) => [network(sc, ctx)],
+    remote: (sc) => [webRemote(sc, ctx)],
+    mqtt: (sc) => [mqttGroup(sc, ctx)],
+    midi: (sc) => [midiGroup(sc, ctx, strips, buses)],
+    keys: (sc) => [group(t('ui.settings.keys'), paramRows(sc, ctx, ['volkeys', 'macro.columns']))],
+    profiles: (sc) => [profilesGroup(sc, ctx)],
+  };
+  // Category names reuse the group titles (already translated).
+  const labels = {
+    general: t('ui.settings.general'), devices: t('ui.settings.devices'), engine: t('ui.settings.engine'), effects: t('ui.settings.effects'),
+    recorder: t('ui.settings.recorder'), network: t('ui.settings.network'), remote: t('ui.settings.web_remote'), mqtt: t('ui.settings.mqtt'),
+    midi: t('ui.settings.midi'), keys: t('ui.settings.keys'), profiles: t('ui.profiles.title'),
+  };
+  let current = 'general';
+  try { const saved = sessionStorage.getItem('sb-settings-tab'); if (saved && sections[saved]) current = saved; } catch { /* storage unavailable */ }
+
+  const content = h('div', { class: 'sb-set-content sb-scroll' });
+  const nav = h('nav', { class: 'sb-set-nav', 'aria-label': t('ui.nav.settings') });
+  let tabScope = null;
+  scope.add(() => { if (tabScope) tabScope.dispose(); });
+  const show = (key) => {
+    current = key;
+    try { sessionStorage.setItem('sb-settings-tab', key); } catch { /* storage unavailable */ }
+    if (tabScope) tabScope.dispose();
+    tabScope = new Scope();
+    content.replaceChildren(...sections[key](tabScope));
+    content.scrollTop = 0;
+    for (const b of nav.children) b.setAttribute('aria-current', b.dataset.key === key ? 'true' : 'false');
+  };
+  for (const key of Object.keys(sections)) {
+    nav.append(h('button', { type: 'button', class: 'sb-set-tab', 'data-key': key, onclick: () => show(key) }, labels[key]));
+  }
+  show(current);
+  return h('div', { class: 'sb-settings' }, nav, content);
 }

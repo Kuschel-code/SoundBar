@@ -99,6 +99,7 @@
   "ui.action.check_now": "ఇప్పుడే తనిఖీ చేయండి",
   "ui.action.close": "మూసివేయండి",
   "ui.action.install": "ఇన్‌స్టాల్ చేయండి",
+  "ui.action.minimize": "కనిష్ఠీకరించు",
   "ui.action.open": "తెరవండి",
   "ui.action.remove": "తీసివేయండి",
   "ui.action.repair": "మరమ్మతు చేయండి",
@@ -340,6 +341,17 @@
   "ui.update.rejected_signature": "అప్‌డేట్ తిరస్కరించబడింది: సంతకం చెల్లదు.",
   "ui.update.restart_now": "ఇప్పుడే రీస్టార్ట్ చేయండి",
   "ui.update.rolled_back": "వెర్షన్ {version} సరిగ్గా ప్రారంభం కాలేదు. SoundBar {previous}కి తిరిగి వెళ్లింది.",
-  "ui.update.skip": "ఈ వెర్షన్‌ను దాటవేయండి"
+  "ui.update.skip": "ఈ వెర్షన్‌ను దాటవేయండి",
+  "ui.welcome.begin": "ప్రారంభించు",
+  "ui.welcome.design_hint": "మూడూ ఒకే మిక్సర్‌ను చూపిస్తాయి. సెట్టింగ్స్‌లో ఎప్పుడైనా మార్చుకోవచ్చు.",
+  "ui.welcome.design_title": "మీ కన్సోల్‌ను ఎంచుకోండి",
+  "ui.welcome.finish": "మిక్సింగ్ ప్రారంభించు",
+  "ui.welcome.focus_desc": "ఒక ఛానెల్ పెద్దగా – సౌండ్‌బోర్డ్, సీన్‌లు వాడే స్ట్రీమర్ల కోసం.",
+  "ui.welcome.look_title": "మీ శైలిలో మార్చుకోండి",
+  "ui.welcome.matrix_desc": "ముందు రూటింగ్: ఇన్‌పుట్ × అవుట్‌పుట్, ప్రతి గడిలో ఒక స్థాయి.",
+  "ui.welcome.next": "కొనసాగించు",
+  "ui.welcome.strips_desc": "క్లాసిక్ కన్సోల్: ఛానెల్స్ పక్కపక్కన, బస్‌లు కుడివైపు.",
+  "ui.welcome.tagline": "మీ పీసీలోని అన్ని శబ్దాలు ఒకే మిక్సర్‌లో: రూట్ చేయండి, తీర్చిదిద్దండి, కావలసిన చోటికి పంపండి.",
+  "ui.welcome.title": "SoundBar కు స్వాగతం"
  }
 }

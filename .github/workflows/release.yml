@@ -61,6 +61,17 @@ jobs:
           cmake --build build --config Release --parallel
           cmake --install build --config Release --prefix dist/app
 
+      - name: Bundled apps (language pack – installed offline at the first start)
+        shell: bash
+        run: |
+          python model/generate.py --check
+          app=apps/sb.language-pack
+          version=$(grep -m1 -oE '^## [0-9]+\.[0-9]+\.[0-9]+[^ ]*' "$app/CHANGELOG.md" | cut -c4-)
+          python "$app/prepare.py" build/stage-lang
+          python tools/release/make_app_package.py --app "$app" --stage build/stage-lang --version "$version" --out build/bundled
+          mkdir -p dist/app/bundled-apps
+          cp build/bundled/*.sbapp dist/app/bundled-apps/
+
       - name: Driver package (Microsoft-signed if present in driver/signed, else test-signed)
         shell: pwsh
         run: |

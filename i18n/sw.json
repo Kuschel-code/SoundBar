@@ -99,6 +99,7 @@
   "ui.action.check_now": "Angalia sasa",
   "ui.action.close": "Funga",
   "ui.action.install": "Sakinisha",
+  "ui.action.minimize": "Punguza",
   "ui.action.open": "Fungua",
   "ui.action.remove": "Ondoa",
   "ui.action.repair": "Rekebisha",
@@ -340,6 +341,17 @@
   "ui.update.rejected_signature": "Sasisho limekataliwa: sahihi si halali.",
   "ui.update.restart_now": "Anzisha upya sasa",
   "ui.update.rolled_back": "Toleo {version} halikuanza ipasavyo. SoundBar imerudi kwenye {previous}.",
-  "ui.update.skip": "Ruka toleo hili"
+  "ui.update.skip": "Ruka toleo hili",
+  "ui.welcome.begin": "Anza",
+  "ui.welcome.design_hint": "Zote tatu zinaonyesha kichanganyaji kimoja. Unaweza kubadilisha wakati wowote kwenye Mipangilio.",
+  "ui.welcome.design_title": "Chagua kiweko chako",
+  "ui.welcome.finish": "Anza kuchanganya",
+  "ui.welcome.focus_desc": "Njia moja kubwa – kwa wanaorusha moja kwa moja wenye soundboard na matukio.",
+  "ui.welcome.look_title": "Fanya iwe yako",
+  "ui.welcome.matrix_desc": "Uelekezaji kwanza: pembejeo × matokeo, kiwango katika kila seli.",
+  "ui.welcome.next": "Endelea",
+  "ui.welcome.strips_desc": "Kiweko cha kawaida: njia kando kwa kando, mabasi upande wa kulia.",
+  "ui.welcome.tagline": "Sauti zote za kompyuta yako katika kichanganyaji kimoja: zielekeze, ziumbe na uzitume popote unapotaka.",
+  "ui.welcome.title": "Karibu kwenye SoundBar"
  }
 }

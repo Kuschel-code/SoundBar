@@ -99,6 +99,7 @@
   "ui.action.check_now": "હમણાં તપાસો",
   "ui.action.close": "બંધ કરો",
   "ui.action.install": "ઇન્સ્ટોલ કરો",
+  "ui.action.minimize": "નાનું કરો",
   "ui.action.open": "ખોલો",
   "ui.action.remove": "દૂર કરો",
   "ui.action.repair": "સુધારો",
@@ -340,6 +341,17 @@
   "ui.update.rejected_signature": "અપડેટ નકારાયું: હસ્તાક્ષર અમાન્ય છે.",
   "ui.update.restart_now": "હમણાં ફરી શરૂ કરો",
   "ui.update.rolled_back": "સંસ્કરણ {version} બરાબર શરૂ થયું નહીં. SoundBar {previous} પર પાછું ગયું.",
-  "ui.update.skip": "આ સંસ્કરણ છોડો"
+  "ui.update.skip": "આ સંસ્કરણ છોડો",
+  "ui.welcome.begin": "શરૂ કરો",
+  "ui.welcome.design_hint": "ત્રણેય એ જ મિક્સર બતાવે છે. તમે ક્યારેય પણ સેટિંગ્સમાં બદલી શકો છો.",
+  "ui.welcome.design_title": "તમારું કન્સોલ પસંદ કરો",
+  "ui.welcome.finish": "મિક્સિંગ શરૂ કરો",
+  "ui.welcome.focus_desc": "એક ચેનલ મોટી – સાઉન્ડબોર્ડ અને સીન વાપરતા સ્ટ્રીમર માટે.",
+  "ui.welcome.look_title": "તમારા પ્રમાણે બનાવો",
+  "ui.welcome.matrix_desc": "પહેલાં રૂટિંગ: ઇનપુટ × આઉટપુટ, દરેક ખાનામાં એક સ્તર.",
+  "ui.welcome.next": "આગળ",
+  "ui.welcome.strips_desc": "ક્લાસિક કન્સોલ: ચેનલ બાજુ બાજુમાં, બસ જમણી બાજુ.",
+  "ui.welcome.tagline": "તમારા પીસીના બધા અવાજ એક મિક્સરમાં: તેમને રૂટ કરો, ઘડો અને જ્યાં ઇચ્છો ત્યાં મોકલો.",
+  "ui.welcome.title": "SoundBar માં આપનું સ્વાગત છે"
  }
 }

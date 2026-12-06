@@ -99,6 +99,7 @@
   "ui.action.check_now": "ابھی جانچیں",
   "ui.action.close": "بند کریں",
   "ui.action.install": "انسٹال کریں",
+  "ui.action.minimize": "چھوٹا کریں",
   "ui.action.open": "کھولیں",
   "ui.action.remove": "ہٹائیں",
   "ui.action.repair": "مرمت کریں",
@@ -340,6 +341,17 @@
   "ui.update.rejected_signature": "اپ ڈیٹ مسترد کر دی گئی: دستخط درست نہیں۔",
   "ui.update.restart_now": "ابھی ری اسٹارٹ کریں",
   "ui.update.rolled_back": "ورژن {version} درست طریقے سے شروع نہیں ہوا۔ SoundBar {previous} پر واپس آ گیا۔",
-  "ui.update.skip": "یہ ورژن چھوڑ دیں"
+  "ui.update.skip": "یہ ورژن چھوڑ دیں",
+  "ui.welcome.begin": "شروع کریں",
+  "ui.welcome.design_hint": "تینوں ایک ہی مکسر دکھاتے ہیں۔ آپ کسی بھی وقت سیٹنگز میں تبدیل کر سکتے ہیں۔",
+  "ui.welcome.design_title": "اپنا کنسول منتخب کریں",
+  "ui.welcome.finish": "مکسنگ شروع کریں",
+  "ui.welcome.focus_desc": "ایک بڑا چینل – ساؤنڈ بورڈ اور مناظر والے اسٹریمرز کے لیے۔",
+  "ui.welcome.look_title": "اپنے انداز میں ڈھالیں",
+  "ui.welcome.matrix_desc": "پہلے روٹنگ: ان پٹ × آؤٹ پٹ، ہر خانے میں ایک لیول۔",
+  "ui.welcome.next": "جاری رکھیں",
+  "ui.welcome.strips_desc": "کلاسک کنسول: چینل ساتھ ساتھ، بسیں دائیں طرف۔",
+  "ui.welcome.tagline": "آپ کے پی سی کی تمام آوازیں ایک مکسر میں: انہیں روٹ کریں، ڈھالیں اور جہاں چاہیں بھیجیں۔",
+  "ui.welcome.title": "SoundBar میں خوش آمدید"
  }
 }

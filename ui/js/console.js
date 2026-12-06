@@ -1,5 +1,5 @@
 // The three console designs (docs/design/README.md): A channel strips, B matrix, C focus.
-// Chosen in the installer and in the settings (ui.console_design); all share the same controls.
+// Chosen on the welcome screen and in the settings (ui.console_design); all share the same controls.
 
 import { paramRows } from './forms.js';
 import { h, Scope } from './dom.js';

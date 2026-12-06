@@ -1088,6 +1088,7 @@
   "param.ui.theme": "Theme",
   "param.ui.theme_file": "Eigenes Theme (JSON)",
   "param.ui.view": "Ansicht",
+  "param.ui.welcome_done": "Willkommensbildschirm gesehen",
   "param.undo.depth": "Schritte",
   "param.update.channel": "Kanal",
   "param.update.delta": "Delta-Updates",
@@ -1179,6 +1180,7 @@
   "ui.action.check_now": "Jetzt prüfen",
   "ui.action.close": "Schließen",
   "ui.action.install": "Installieren",
+  "ui.action.minimize": "Minimieren",
   "ui.action.open": "Öffnen",
   "ui.action.remove": "Entfernen",
   "ui.action.repair": "Reparieren",
@@ -1420,6 +1422,17 @@
   "ui.update.rejected_signature": "Das Update wurde verworfen: Die Signatur ist ungültig.",
   "ui.update.restart_now": "Jetzt neu starten",
   "ui.update.rolled_back": "Version {version} ist nicht sauber gestartet. SoundBar ist zu {previous} zurückgekehrt.",
-  "ui.update.skip": "Diese Version überspringen"
+  "ui.update.skip": "Diese Version überspringen",
+  "ui.welcome.begin": "Los geht’s",
+  "ui.welcome.design_hint": "Alle drei zeigen denselben Mixer. Du kannst jederzeit in den Einstellungen wechseln.",
+  "ui.welcome.design_title": "Wähle dein Pult",
+  "ui.welcome.finish": "Mixen starten",
+  "ui.welcome.focus_desc": "Ein Kanal groß – für Streamer mit Soundboard und Szenen.",
+  "ui.welcome.look_title": "Gib ihm deine Note",
+  "ui.welcome.matrix_desc": "Routing zuerst: Eingänge × Ausgänge mit einem Pegel in jeder Zelle.",
+  "ui.welcome.next": "Weiter",
+  "ui.welcome.strips_desc": "Ein klassisches Pult: Kanäle nebeneinander, Busse rechts.",
+  "ui.welcome.tagline": "Jeder Ton deines PCs in einem Mixer – leite ihn um, forme ihn und schick ihn, wohin du willst.",
+  "ui.welcome.title": "Willkommen bei SoundBar"
  }
 }

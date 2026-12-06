@@ -99,6 +99,7 @@
   "ui.action.check_now": "இப்போது சரிபார்",
   "ui.action.close": "மூடு",
   "ui.action.install": "நிறுவு",
+  "ui.action.minimize": "சிறிதாக்கு",
   "ui.action.open": "திற",
   "ui.action.remove": "அகற்று",
   "ui.action.repair": "சரிசெய்",
@@ -340,6 +341,17 @@
   "ui.update.rejected_signature": "புதுப்பிப்பு நிராகரிக்கப்பட்டது: கையொப்பம் செல்லாது.",
   "ui.update.restart_now": "இப்போது மறுதொடக்கம் செய்",
   "ui.update.rolled_back": "பதிப்பு {version} சரியாகத் தொடங்கவில்லை. SoundBar {previous} க்குத் திரும்பியது.",
-  "ui.update.skip": "இந்தப் பதிப்பைத் தவிர்"
+  "ui.update.skip": "இந்தப் பதிப்பைத் தவிர்",
+  "ui.welcome.begin": "தொடங்கு",
+  "ui.welcome.design_hint": "மூன்றும் ஒரே மிக்சரைக் காட்டுகின்றன. எப்போது வேண்டுமானாலும் அமைப்புகளில் மாற்றலாம்.",
+  "ui.welcome.design_title": "உங்கள் கன்சோலைத் தேர்ந்தெடுக்கவும்",
+  "ui.welcome.finish": "கலக்கத் தொடங்கு",
+  "ui.welcome.focus_desc": "ஒரு சேனல் பெரிதாக – சவுண்ட்போர்டு மற்றும் காட்சிகள் பயன்படுத்தும் ஸ்ட்ரீமர்களுக்கு.",
+  "ui.welcome.look_title": "உங்கள் பாணியில் அமையுங்கள்",
+  "ui.welcome.matrix_desc": "முதலில் ரூட்டிங்: உள்ளீடு × வெளியீடு, ஒவ்வொரு கட்டத்திலும் ஒரு நிலை.",
+  "ui.welcome.next": "தொடர்க",
+  "ui.welcome.strips_desc": "கிளாசிக் கன்சோல்: சேனல்கள் அருகருகே, பஸ்கள் வலப்புறம்.",
+  "ui.welcome.tagline": "உங்கள் கணினியின் அனைத்து ஒலிகளும் ஒரே மிக்சரில்: வழிநடத்துங்கள், வடிவமையுங்கள், விரும்பிய இடத்துக்கு அனுப்புங்கள்.",
+  "ui.welcome.title": "SoundBar-க்கு வரவேற்கிறோம்"
  }
 }

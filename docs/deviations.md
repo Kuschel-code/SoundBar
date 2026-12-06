@@ -27,7 +27,7 @@ Parameters with `assume = true` in `model/parameters.toml` belong to section B.
 | Built in despite being an extra | – | follow sample rate, compact view, device recognition, undo/redo, diagnostics | too closely tied to the engine or the controls for an app |
 | Product name | – | **SoundBar** (working title before: KlangWerk); app IDs `sb.*`, packages `.sbapp`, manifest `soundbar-app.json` | client decision (2026-12-05) |
 | UI technology | – | plain ES modules instead of Svelte/Vite (architecture.md E2) | no dependencies to download or update, smaller attack surface |
-| Console design | one fixed layout | three designs (channel strips, matrix, focus), chosen in the installer and switchable in the settings | client decision (2026-12-05) |
+| Console design | one fixed layout | three designs (channel strips, matrix, focus), chosen on the welcome screen at the first start and switchable in the settings | client decision (2026-12-05) |
 | Language | – | English base; 30 more languages from the language pack app `sb.language-pack` (docs/i18n.md) | client decision (2026-12-05) |
 | Version number | – | the rewrite starts at 1.0.0-alpha.1 (driver 1.0.0.1) | new product name and repository, so no collision with older tags; releases without a manifest are ignored by the updater |
 | Virtual devices without a signed driver | own driver | default: app/loopback capture without a driver + VB-CABLE for the virtual microphone (bus B1 → "CABLE Input"); own driver optional (test mode) | a kernel driver needs Microsoft attestation signing, which requires a company EV certificate (publisher decision 2026-12-06: no company) |

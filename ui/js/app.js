@@ -10,6 +10,8 @@ import { renderSettings } from './settings.js';
 import { renderApps } from './apps.js';
 import { renderMacros } from './macros.js';
 import { applyTheme } from './theme.js';
+import { enableDrag, windowButtons, host } from './winchrome.js';
+import { showWelcome } from './welcome.js';
 
 const params = new URLSearchParams(location.search);
 let token = params.get('token');
@@ -39,7 +41,12 @@ function header() {
     state.textContent = s === 'open' ? `${ctx.status.sample_rate ?? ''} Hz · ${t('ui.status.engine_running')}` : t(s === 'connecting' ? 'ui.status.connecting' : 'ui.status.disconnected');
     state.dataset.state = s;
   }));
-  return h('header', { class: 'sb-top' }, h('div', { class: 'sb-brand' }, icons.logo(), h('span', null, 'SoundBar')), nav, state);
+  const top = h('header', { class: 'sb-top' }, h('div', { class: 'sb-brand' }, icons.logo(), h('span', null, 'SoundBar')), nav, state);
+  // Inside soundbar.exe the window has no Windows title bar: the top bar moves it and carries the window buttons.
+  enableDrag(top);
+  const buttons = windowButtons();
+  if (buttons) top.append(buttons);
+  return top;
 }
 
 function footer() {
@@ -85,6 +92,8 @@ async function loadAll() {
   ctx.buses = info.buses;
   applyTheme(store);
   render();
+  // First start: welcome screen with the console design choice (only in the SoundBar window, or with ?welcome in a browser).
+  if (!store.get('ui.welcome_done', false) && (host() || params.has('welcome'))) showWelcome(ctx, () => render());
 }
 
 // Re-render when the layout or language changes; theme changes apply without re-rendering.
@@ -116,6 +125,19 @@ window.addEventListener('hashchange', () => {
 conn.onState((s) => {
   if (s === 'open') loadAll();
 });
+
+// Programs start and stop all the time: look for new capture sources every few seconds and refresh the lists
+// (not while a list is open or a field has the focus).
+setInterval(async () => {
+  if (!rendered || conn.state !== 'open' || document.hidden || (page !== 'console' && page !== 'settings')) return;
+  const r = await conn.request('devices');
+  if (!r.ok || !Array.isArray(r.devices)) return;
+  const ids = (list) => list.map((d) => d.dir + d.id).sort().join('\n');
+  if (ids(r.devices) === ids(ctx.devices)) return;
+  if (document.activeElement && /^(SELECT|INPUT|TEXTAREA)$/.test(document.activeElement.tagName)) return;
+  ctx.devices = r.devices;
+  render();
+}, 4000);
 
 // Meters at about 30 frames/s while the console is visible.
 let polling = false;

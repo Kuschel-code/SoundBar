@@ -99,6 +99,7 @@
   "ui.action.check_now": "التحقق الآن",
   "ui.action.close": "إغلاق",
   "ui.action.install": "تثبيت",
+  "ui.action.minimize": "تصغير",
   "ui.action.open": "فتح",
   "ui.action.remove": "إزالة",
   "ui.action.repair": "إصلاح",
@@ -348,6 +349,17 @@
   "ui.update.rejected_signature": "تم رفض التحديث: التوقيع غير صالح.",
   "ui.update.restart_now": "إعادة التشغيل الآن",
   "ui.update.rolled_back": "لم يبدأ الإصدار {version} بشكل صحيح. عاد SoundBar إلى {previous}.",
-  "ui.update.skip": "تخطي هذا الإصدار"
+  "ui.update.skip": "تخطي هذا الإصدار",
+  "ui.welcome.begin": "ابدأ",
+  "ui.welcome.design_hint": "تعرض الثلاثة الخلاط نفسه. يمكنك التبديل في أي وقت من الإعدادات.",
+  "ui.welcome.design_title": "اختر وحدة التحكم",
+  "ui.welcome.finish": "ابدأ المزج",
+  "ui.welcome.focus_desc": "قناة واحدة كبيرة – للمبثّين الذين يستخدمون لوحة الأصوات والمشاهد.",
+  "ui.welcome.look_title": "خصّصه على ذوقك",
+  "ui.welcome.matrix_desc": "التوجيه أولًا: المداخل × المخارج مع مستوى في كل خلية.",
+  "ui.welcome.next": "متابعة",
+  "ui.welcome.strips_desc": "وحدة كلاسيكية: قنوات جنبًا إلى جنب والناقلات على اليمين.",
+  "ui.welcome.tagline": "كل أصوات حاسوبك في خلاط واحد: وجّهها وشكّلها وأرسلها إلى أي مكان تريده.",
+  "ui.welcome.title": "مرحبًا بك في SoundBar"
  }
 }

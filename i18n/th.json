@@ -99,6 +99,7 @@
   "ui.action.check_now": "ตรวจสอบตอนนี้",
   "ui.action.close": "ปิด",
   "ui.action.install": "ติดตั้ง",
+  "ui.action.minimize": "ย่อหน้าต่าง",
   "ui.action.open": "เปิด",
   "ui.action.remove": "ลบออก",
   "ui.action.repair": "ซ่อมแซม",
@@ -338,6 +339,17 @@
   "ui.update.rejected_signature": "อัปเดตถูกปฏิเสธ: ลายเซ็นไม่ถูกต้อง",
   "ui.update.restart_now": "รีสตาร์ทตอนนี้",
   "ui.update.rolled_back": "เวอร์ชัน {version} เริ่มทำงานไม่ถูกต้อง SoundBar จึงกลับไปใช้ {previous}",
-  "ui.update.skip": "ข้ามเวอร์ชันนี้"
+  "ui.update.skip": "ข้ามเวอร์ชันนี้",
+  "ui.welcome.begin": "เริ่มเลย",
+  "ui.welcome.design_hint": "ทั้งสามแบบแสดงมิกเซอร์เดียวกัน เปลี่ยนได้ทุกเมื่อในการตั้งค่า",
+  "ui.welcome.design_title": "เลือกคอนโซลของคุณ",
+  "ui.welcome.finish": "เริ่มมิกซ์",
+  "ui.welcome.focus_desc": "ช่องเดียวขนาดใหญ่ – สำหรับสตรีมเมอร์ที่ใช้ซาวด์บอร์ดและซีน",
+  "ui.welcome.look_title": "ปรับให้เป็นสไตล์คุณ",
+  "ui.welcome.matrix_desc": "เน้นการจัดเส้นทาง: อินพุต × เอาต์พุต พร้อมระดับในทุกช่อง",
+  "ui.welcome.next": "ต่อไป",
+  "ui.welcome.strips_desc": "คอนโซลคลาสสิก: ช่องเรียงข้างกัน บัสอยู่ด้านขวา",
+  "ui.welcome.tagline": "เสียงทั้งหมดในพีซีของคุณในมิกเซอร์เดียว: จัดเส้นทาง ปรับแต่ง และส่งไปที่ใดก็ได้",
+  "ui.welcome.title": "ยินดีต้อนรับสู่ SoundBar"
  }
 }
