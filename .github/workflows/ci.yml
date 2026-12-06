@@ -216,6 +216,18 @@ jobs:
             build/tests/Debug/sb_tests.exe --duration=true --no-colors=true 2>&1 | grep -vE "^\s*$"
           done
 
+      - name: Engine test, 15 repeats (hunts the rare crash; reports, does not fail)
+        shell: bash
+        continue-on-error: true
+        run: |
+          bad=0
+          for i in $(seq 1 15); do
+            if ! build/tests/Debug/sb_tests.exe --test-case="Engine with null devices*" --no-colors=true > "engine-$i.log" 2>&1; then
+              bad=$((bad+1)); echo "::warning::engine test run $i crashed"; grep -vE "^\s*$" "engine-$i.log" | tail -6
+            fi
+          done
+          echo "engine test crashes: $bad of 15"
+
       - name: Try sbtool
         shell: bash
         run: |

@@ -13,6 +13,7 @@
 #include <chrono>
 #include <filesystem>
 #include <fstream>
+#include <memory>
 #include <string>
 #include <thread>
 #include <utility>
@@ -128,7 +129,8 @@ TEST_CASE("Engine with null devices: control server end to end") {
     eo.buses = 2;
     std::string err;
     {
-        sb::engine::Engine engine(eo);
+        auto engine_owner = std::make_unique<sb::engine::Engine>(eo);
+        auto& engine = *engine_owner;
         REQUIRE_MESSAGE(engine.start(err), err);
         sb::engine::ServerOptions so;
         so.port = 0;  // any free port
