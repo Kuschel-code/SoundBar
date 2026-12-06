@@ -11,8 +11,6 @@
 
 namespace sb::engine {
 
-};
-
 nlohmann::json Engine::device_test(const nlohmann::json& req) {
     const std::string action = req.value("action", std::string("status"));
     if (action == "stop") {
