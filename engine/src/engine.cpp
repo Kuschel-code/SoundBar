@@ -217,6 +217,7 @@ void Engine::stop() {
     saver_cv_.notify_all();
     if (saver_.joinable()) saver_.join();
     hotkeys_.stop();
+    stop_device_test();
     midi_io_.close();
     if (mqtt_) mqtt_->stop();
     recorder_.stop();
@@ -610,6 +611,7 @@ bool Engine::extra_op(const nlohmann::json& req, nlohmann::json& reply, ControlC
     else if (op == "schema") r = schema(req.value("paths", nlohmann::json::array()));
     else if (op == "profiles") r = profiles(req);
     else if (op == "macro") r = macro(req);
+    else if (op == "device_test") r = device_test(req);
     else if (op.rfind("app", 0) == 0) {
         if (!apps_) {
             r = {{"ok", false}, {"error", "the App Manager is not enabled"}, {"apps", nlohmann::json::array()}};

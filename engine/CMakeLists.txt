@@ -8,6 +8,7 @@ add_library(sb_engine STATIC
   src/profiles.cpp
   src/hotkeys.cpp
   src/mp3_writer.cpp
+  src/device_test.cpp
   src/server.cpp
   src/null_device.cpp
   src/wasapi_device.cpp

@@ -192,6 +192,47 @@ function profilesGroup(scope, ctx) {
     h('div', { class: 'sb-learn' }, name, save), status, list);
 }
 
+function deviceChecker(scope, ctx) {
+  const { conn } = ctx;
+  const list = (ctx.devices || []);
+  const sel = h('select', { class: 'sb-sel', 'aria-label': t('ui.checker.device') },
+    list.map((d) => h('option', { value: `${d.dir}|${d.id}` }, `${d.dir === 'in' ? '🎙' : '🔊'} ${d.name}`)));
+  const tone = h('input', { type: 'number', class: 'sb-in sb-mono', value: 1000, min: 20, max: 20000, step: 1, 'aria-label': t('ui.checker.tone') });
+  const status = h('div', { class: 'sb-hint', role: 'status' });
+  const meters = h('div', { class: 'sb-check-meters' });
+  let timer = null;
+  const stop = async () => {
+    clearInterval(timer);
+    timer = null;
+    await conn.request('device_test', { action: 'stop' });
+    run.textContent = t('ui.checker.start');
+    run.setAttribute('aria-pressed', 'false');
+    meters.replaceChildren();
+    status.textContent = '';
+  };
+  const run = h('button', { type: 'button', class: 'sb-btn', 'aria-pressed': 'false', onclick: async () => {
+    if (timer) { stop(); return; }
+    const [dir, ...rest] = sel.value.split('|');
+    const r = await conn.request('device_test', { action: 'start', dir, id: rest.join('|'), tone_hz: Number(tone.value) || 1000, level_db: -20 });
+    if (!r.ok) { status.textContent = r.error || ''; return; }
+    run.textContent = t('ui.checker.stop');
+    run.setAttribute('aria-pressed', 'true');
+    status.textContent = t(dir === 'in' ? 'ui.checker.listening' : 'ui.checker.playing', { device: r.device, rate: r.sample_rate, channels: r.channels });
+    timer = setInterval(async () => {
+      const s = await conn.request('device_test', { action: 'status' });
+      if (!s.running) { stop(); return; }
+      meters.replaceChildren(...(s.peaks || []).map((db, i) => {
+        const pct = Math.max(0, Math.min(100, (db + 60) / 60 * 100));
+        return h('div', { class: 'sb-check-row' }, h('span', { class: 'sb-mono' }, `${i + 1}`),
+          h('div', { class: 'sb-check-bar' }, h('div', { style: { width: pct + '%' } })), h('span', { class: 'sb-mono' }, db <= -144 ? '−∞' : db.toFixed(1)));
+      }));
+    }, 150);
+  } }, t('ui.checker.start'));
+  scope.add(() => { if (timer) { clearInterval(timer); conn.request('device_test', { action: 'stop' }); } });
+  return group(t('ui.checker.title'), h('p', { class: 'sb-hint' }, t('ui.checker.hint')),
+    row(t('ui.checker.device'), sel), row(t('ui.checker.tone'), tone), h('div', { class: 'sb-learn' }, run), status, meters);
+}
+
 export function renderSettings(scope, ctx) {
   const { store } = ctx;
 
@@ -226,6 +267,7 @@ export function renderSettings(scope, ctx) {
       row(t('ui.settings.theme'), enumSelect(scope, store, 'ui.theme', ['dark', 'light', 'contrast'])),
       row(t('ui.settings.accent_color'), accent),
       row(t('ui.settings.scaling'), scale)),
+    deviceChecker(scope, ctx),
     h('section', { class: 'sb-set-group' }, h('h2', null, t('ui.settings.devices')),
       ctx.status.api === 'wasapi' && !(ctx.status.driver?.endpoints > 0) ? h('p', { class: 'sb-hint' }, t('ui.settings.driver_missing')) : null,
       devRows),

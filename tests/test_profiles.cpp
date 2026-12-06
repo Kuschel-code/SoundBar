@@ -1,7 +1,10 @@
 // Profiles, macro buttons and hotkey parsing in the engine (null devices, no server).
 #include <doctest/doctest.h>
 
+#include <chrono>
 #include <filesystem>
+#include <mutex>
+#include <thread>
 
 #include "sb/engine/engine.hpp"
 #include "sb/engine/hotkeys.hpp"
@@ -121,5 +124,33 @@ TEST_CASE("Engine: profiles and macro buttons") {
     CHECK(get("bus[1].gain").get<double>() == doctest::Approx(0.0));
     CHECK(req({{"op", "macro"}, {"action", "set"}, {"buttons", {{{"hotkey", "Bogus+1"}}}}})["ok"] == false);
     CHECK(fs::exists(state / "macros.json"));
+    engine.stop();
+}
+
+TEST_CASE("Engine: device checker with null devices") {
+    const fs::path model_dir = SB_MODEL_DIR;
+    if (!fs::exists(model_dir / "params.json")) return;
+    sb::engine::EngineOptions eo;
+    eo.model_dir = model_dir;
+    eo.api = "null";
+    eo.null_tone_hz = 1000;
+    eo.strips = 1;
+    eo.buses = 1;
+    sb::engine::Engine engine(eo);
+    std::string err;
+    REQUIRE_MESSAGE(engine.start(err), err);
+    sb::ControlClient c;
+    auto r = engine.handle({{"op", "device_test"}, {"action", "start"}, {"dir", "in"}, {"id", "null:in:0"}}, c);
+    REQUIRE_MESSAGE(r["ok"] == true, r.dump());
+    std::this_thread::sleep_for(std::chrono::milliseconds(200));
+    r = engine.handle({{"op", "device_test"}, {"action", "status"}}, c);
+    CHECK(r["running"] == true);
+    REQUIRE(!r["peaks"].empty());
+    CHECK(r["peaks"][0].get<double>() > -40.0);  // the null input plays a tone
+    r = engine.handle({{"op", "device_test"}, {"action", "start"}, {"dir", "out"}, {"id", ""}, {"tone_hz", 440}}, c);
+    CHECK(r["ok"] == true);
+    CHECK(r["dir"] == "out");
+    r = engine.handle({{"op", "device_test"}, {"action", "stop"}}, c);
+    CHECK(r["running"] == false);
     engine.stop();
 }

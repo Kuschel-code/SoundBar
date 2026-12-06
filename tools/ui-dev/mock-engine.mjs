@@ -146,6 +146,7 @@ function set(key, value, source) {
 let phase = 0;
 let macros = [{ label: 'Talk', mode: 'push', hotkey: 'Ctrl+F1', on: 'Strip(0).Mute = 0', off: 'Strip(0).Mute = 1' }, { label: 'Music down', mode: 'toggle', on: 'Bus(0).Gain = -20', off: 'Bus(0).Gain = 0', color: '#e0b050' }];
 const profiles = new Map();
+let testDev = null;
 const rec = { on: false, t0: 0 };
 function handle(req, client) {
   const r = { id: req.id, op: req.op, ok: true };
@@ -192,6 +193,13 @@ function handle(req, client) {
     case 'i18n': return { ...r, ...i18n(req.language) };
     case 'schema': return { ...r, ...schema(req.paths) };
     case 'pair_devices': return { ...r, devices: [] };
+    case 'device_test': {
+      if (req.action === 'start') testDev = { dir: req.dir, device: req.id };
+      if (req.action === 'stop') testDev = null;
+      if (!testDev) return { ...r, running: false };
+      return { ...r, running: true, device: testDev.device, dir: testDev.dir, sample_rate: 48000, channels: 2,
+        peaks: testDev.dir === 'in' ? [-12 - 6 * Math.random(), -15 - 6 * Math.random()] : [] };
+    }
     case 'macro': {
       if (req.action === 'set') { macros = req.buttons || []; return { ...r, buttons: macros.length }; }
       if (req.action === 'press' && macros[req.index]?.mode === 'toggle') macros[req.index].state = !macros[req.index].state;

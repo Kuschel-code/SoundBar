@@ -211,3 +211,9 @@ h3 { margin: 12px 0 4px; }
 .sb-macro-edit-row { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr) minmax(0, 1.4fr) 36px auto; gap: 6px; align-items: center; }
 .sb-script { height: auto; min-height: 44px; padding: 4px; resize: vertical; }
 @media (max-width: 640px) { .sb-macro-edit-row { grid-template-columns: 1fr 1fr; } }
+
+/* Device checker */
+.sb-check-meters { display: grid; gap: 4px; margin-top: 6px; }
+.sb-check-row { display: grid; grid-template-columns: 24px 1fr 56px; gap: 8px; align-items: center; font-size: 12px; }
+.sb-check-bar { height: 8px; background: var(--line); border-radius: 2px; overflow: hidden; }
+.sb-check-bar > div { height: 100%; background: var(--ok); }

@@ -52,6 +52,16 @@ struct EngineOptions {
     bool fetch_catalog = true;                     // download the catalog at start
 };
 
+// Device Checker state: one device opened next to the mix (device_test.cpp).
+struct DeviceTest {
+    std::unique_ptr<AudioDevice> dev;
+    Direction dir = Direction::output;
+    double phase = 0, inc = 0;
+    float amp = 0.1f;
+    int channel = -1;  // −1 = all
+    std::array<std::atomic<float>, 32> peaks{};
+};
+
 class Engine {
 public:
     explicit Engine(EngineOptions opt);
@@ -82,6 +92,7 @@ public:
     nlohmann::json midi(const nlohmann::json& req);
     nlohmann::json profiles(const nlohmann::json& req);
     nlohmann::json macro(const nlohmann::json& req);
+    nlohmann::json device_test(const nlohmann::json& req);
     std::uint64_t cycles() const { return cycles_.load(); }
 
 private:
@@ -152,6 +163,8 @@ private:
         std::vector<float> send_buf, ret_buf, ret_stereo;
     };
     std::array<ExtSlot, 2> ext_;
+    std::unique_ptr<DeviceTest> test_;
+    void stop_device_test();
     void open_ext();
     std::vector<InputPort*> strip_port_;    // per strip, nullptr = no device (read by the mix thread)
     std::vector<OutputPort*> bus_port_;     // per bus, nullptr = no device or master
