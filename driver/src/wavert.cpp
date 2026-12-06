@@ -16,6 +16,12 @@ KSDATARANGE_AUDIO g_streamRanges[] = {{
     96000,  // max rate
 }};
 PKSDATARANGE g_streamRangePtrs[] = {PKSDATARANGE(&g_streamRanges[0])};
+KSDATARANGE_AUDIO g_hifiRanges[] = {{
+    {sizeof(KSDATARANGE_AUDIO), 0, 0, 0, STATICGUIDOF(KSDATAFORMAT_TYPE_AUDIO), STATICGUIDOF(KSDATAFORMAT_SUBTYPE_PCM),
+     STATICGUIDOF(KSDATAFORMAT_SPECIFIER_WAVEFORMATEX)},
+    kMaxCableChannels, 16, 32, 8000, 384000,
+}};
+PKSDATARANGE g_hifiRangePtrs[] = {PKSDATARANGE(&g_hifiRanges[0])};
 
 KSDATARANGE g_bridgeRanges[] = {{
     sizeof(KSDATARANGE), 0, 0, 0, STATICGUIDOF(KSDATAFORMAT_TYPE_AUDIO), STATICGUIDOF(KSDATAFORMAT_SUBTYPE_ANALOG),
@@ -41,6 +47,23 @@ PCPIN_DESCRIPTOR g_capturePins[] = {
       &PINNAME_CAPTURE, nullptr, 0}},
 };
 
+PCPIN_DESCRIPTOR g_hifiRenderPins[] = {
+    {1, 1, 0, nullptr,
+     {0, nullptr, 0, nullptr, SIZEOF_ARRAY(g_hifiRangePtrs), g_hifiRangePtrs, KSPIN_DATAFLOW_IN, KSPIN_COMMUNICATION_SINK,
+      &KSCATEGORY_AUDIO, nullptr, 0}},
+    {0, 0, 0, nullptr,
+     {0, nullptr, 0, nullptr, SIZEOF_ARRAY(g_bridgeRangePtrs), g_bridgeRangePtrs, KSPIN_DATAFLOW_OUT, KSPIN_COMMUNICATION_NONE,
+      &KSCATEGORY_AUDIO, nullptr, 0}},
+};
+PCPIN_DESCRIPTOR g_hifiCapturePins[] = {
+    {0, 0, 0, nullptr,
+     {0, nullptr, 0, nullptr, SIZEOF_ARRAY(g_bridgeRangePtrs), g_bridgeRangePtrs, KSPIN_DATAFLOW_IN, KSPIN_COMMUNICATION_NONE,
+      &KSCATEGORY_AUDIO, nullptr, 0}},
+    {1, 1, 0, nullptr,
+     {0, nullptr, 0, nullptr, SIZEOF_ARRAY(g_hifiRangePtrs), g_hifiRangePtrs, KSPIN_DATAFLOW_OUT, KSPIN_COMMUNICATION_SINK,
+      &PINNAME_CAPTURE, nullptr, 0}},
+};
+
 PCNODE_DESCRIPTOR g_renderNodes[] = {{0, nullptr, &KSNODETYPE_DAC, nullptr}};
 PCNODE_DESCRIPTOR g_captureNodes[] = {{0, nullptr, &KSNODETYPE_ADC, nullptr}};
 
@@ -60,6 +83,13 @@ PCFILTER_DESCRIPTOR g_captureFilter = {
     0, nullptr, sizeof(PCPIN_DESCRIPTOR), SIZEOF_ARRAY(g_capturePins), g_capturePins, sizeof(PCNODE_DESCRIPTOR),
     SIZEOF_ARRAY(g_captureNodes), g_captureNodes, SIZEOF_ARRAY(g_captureConnections), g_captureConnections, 0, nullptr};
 
+PCFILTER_DESCRIPTOR g_hifiRenderFilter = {
+    0, nullptr, sizeof(PCPIN_DESCRIPTOR), SIZEOF_ARRAY(g_hifiRenderPins), g_hifiRenderPins, sizeof(PCNODE_DESCRIPTOR),
+    SIZEOF_ARRAY(g_renderNodes), g_renderNodes, SIZEOF_ARRAY(g_renderConnections), g_renderConnections, 0, nullptr};
+PCFILTER_DESCRIPTOR g_hifiCaptureFilter = {
+    0, nullptr, sizeof(PCPIN_DESCRIPTOR), SIZEOF_ARRAY(g_hifiCapturePins), g_hifiCapturePins, sizeof(PCNODE_DESCRIPTOR),
+    SIZEOF_ARRAY(g_captureNodes), g_captureNodes, SIZEOF_ARRAY(g_captureConnections), g_captureConnections, 0, nullptr};
+
 constexpr ULONG kRenderStreamPin = 0;
 constexpr ULONG kCaptureStreamPin = 1;
 constexpr ULONG kChunk = 256;  // frames per conversion step
@@ -68,7 +98,7 @@ struct Format {
     ULONG rate = 0, channels = 0, bytes = 0, blockAlign = 0;
 };
 
-bool parse_format(PKSDATAFORMAT f, Format& out) {
+bool parse_format(PKSDATAFORMAT f, Format& out, bool hifi) {
     if (f == nullptr || f->FormatSize < sizeof(KSDATAFORMAT_WAVEFORMATEX)) return false;
     if (!IsEqualGUIDAligned(f->MajorFormat, KSDATAFORMAT_TYPE_AUDIO) || !IsEqualGUIDAligned(f->Specifier, KSDATAFORMAT_SPECIFIER_WAVEFORMATEX))
         return false;
@@ -80,9 +110,9 @@ bool parse_format(PKSDATAFORMAT f, Format& out) {
     } else if (w->wFormatTag != WAVE_FORMAT_PCM) {
         return false;
     }
-    if (w->nChannels < 1 || w->nChannels > 2) return false;
+    if (w->nChannels < 1 || w->nChannels > (hifi ? kMaxCableChannels : 2u)) return false;
     if (w->wBitsPerSample != 16 && w->wBitsPerSample != 24 && w->wBitsPerSample != 32) return false;
-    if (w->nSamplesPerSec < 44100 || w->nSamplesPerSec > 96000) return false;
+    if (hifi ? (w->nSamplesPerSec < 8000 || w->nSamplesPerSec > 384000) : (w->nSamplesPerSec < 44100 || w->nSamplesPerSec > 96000)) return false;
     if (w->nBlockAlign != w->nChannels * (w->wBitsPerSample / 8)) return false;
     out.rate = w->nSamplesPerSec;
     out.channels = w->nChannels;
@@ -141,7 +171,7 @@ private:
     LONGLONG m_runStart;
     ULONGLONG m_framesBase;  // frames at the last start
     ULONGLONG m_framesDone;  // frames moved so far
-    LONG m_scratch[2 * kChunk];
+    LONG m_scratch[kMaxCableChannels * kChunk];
 };
 
 NTSTATUS CMiniportWaveRTStream::Init(PPORTWAVERTSTREAM port, ULONG cable, BOOLEAN capture, const Format& format) {
@@ -208,24 +238,23 @@ void CMiniportWaveRTStream::UpdateLocked() {
         ULONG n = todo < kChunk ? static_cast<ULONG>(todo) : kChunk;
         if (n > bufferFrames - pos) n = bufferFrames - pos;
         UCHAR* p = m_buffer + static_cast<SIZE_T>(pos) * m_format.blockAlign;
-        const ULONG ch = m_format.channels, b = m_format.bytes;
+        const ULONG ch = m_format.channels, b = m_format.bytes, cc = m_cable->channels;
         if (!m_capture) {
             for (ULONG i = 0; i < n; ++i) {
                 const UCHAR* f = p + static_cast<SIZE_T>(i) * m_format.blockAlign;
-                const LONG l = read_sample(f, b);
-                m_scratch[2 * i] = l;
-                m_scratch[2 * i + 1] = ch > 1 ? read_sample(f + b, b) : l;
+                LONG* o = m_scratch + cc * i;
+                for (ULONG k = 0; k < cc; ++k) o[k] = k < ch ? read_sample(f + k * b, b) : (ch == 1 && k == 1 ? o[0] : 0);
             }
             CableWrite(m_cable, m_scratch, n, m_format.rate);
         } else {
             CableRead(m_cable, m_scratch, n, m_format.rate);
             for (ULONG i = 0; i < n; ++i) {
                 UCHAR* f = p + static_cast<SIZE_T>(i) * m_format.blockAlign;
-                if (ch > 1) {
-                    write_sample(f, b, m_scratch[2 * i]);
-                    write_sample(f + b, b, m_scratch[2 * i + 1]);
+                const LONG* s = m_scratch + cc * i;
+                if (ch == 1 && cc >= 2) {
+                    write_sample(f, b, (s[0] >> 1) + (s[1] >> 1));
                 } else {
-                    write_sample(f, b, (m_scratch[2 * i] >> 1) + (m_scratch[2 * i + 1] >> 1));
+                    for (ULONG k = 0; k < ch; ++k) write_sample(f + k * b, b, k < cc ? s[k] : 0);
                 }
             }
         }
@@ -376,7 +405,8 @@ STDMETHODIMP_(NTSTATUS) CMiniportWaveRT::Init(PUNKNOWN, PRESOURCELIST, PPORTWAVE
 }
 
 STDMETHODIMP_(NTSTATUS) CMiniportWaveRT::GetDescription(PPCFILTER_DESCRIPTOR* description) {
-    *description = m_capture ? &g_captureFilter : &g_renderFilter;
+    if (m_cable == kHifiCable) *description = m_capture ? &g_hifiCaptureFilter : &g_hifiRenderFilter;
+    else *description = m_capture ? &g_captureFilter : &g_renderFilter;
     return STATUS_SUCCESS;
 }
 
@@ -399,7 +429,7 @@ STDMETHODIMP_(NTSTATUS) CMiniportWaveRT::NewStream(PMINIPORTWAVERTSTREAM* outStr
     *outStream = nullptr;
     if (capture != m_capture || pin != (m_capture ? kCaptureStreamPin : kRenderStreamPin)) return STATUS_INVALID_PARAMETER;
     Format f;
-    if (!parse_format(format, f)) return STATUS_NO_MATCH;
+    if (!parse_format(format, f, m_cable == kHifiCable)) return STATUS_NO_MATCH;
     auto* stream = new (POOL_FLAG_NON_PAGED, SB_POOLTAG) CMiniportWaveRTStream(nullptr);
     if (stream == nullptr) return STATUS_INSUFFICIENT_RESOURCES;
     stream->AddRef();

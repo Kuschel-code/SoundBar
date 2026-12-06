@@ -16,14 +16,19 @@
 
 // ─── Cables ──────────────────────────────────────────────────────────────────
 // The table defines the endpoints; names come from the INF (pin name GUIDs, driver/make_inf.py).
-constexpr ULONG kCableCount = 8;
-constexpr ULONG kRingFrames = 32768;      // per cable, stereo int32 (≈ 0.68 s at 48 kHz)
-constexpr ULONG kReaderLatencyMs = 10;    // capture side starts this far behind the writer
-constexpr ULONG kTimerPeriodUs = 1000;    // position/copy timer (high resolution)
+constexpr ULONG kCableCount = 9;         // 8 standard cables + the Hi-Fi cable
+constexpr ULONG kHifiCable = 8;
+constexpr ULONG kRingFrames = 32768;     // standard cables: stereo int32 (≈ 0.68 s at 48 kHz)
+constexpr ULONG kHifiRingFrames = 65536; // Hi-Fi cable: 8 channels (≈ 0.17 s at 384 kHz)
+constexpr ULONG kMaxCableChannels = 8;
+constexpr ULONG kReaderLatencyMs = 10;   // capture side starts this far behind the writer
+constexpr ULONG kTimerPeriodUs = 1000;   // position/copy timer (high resolution)
 
 struct Cable {
     KSPIN_LOCK lock;
-    LONG* ring;           // kRingFrames × 2 samples, left-justified 32 bit
+    LONG* ring;           // frames × channels samples, left-justified 32 bit
+    ULONG channels;       // 2, or 8 for the Hi-Fi cable
+    ULONG frames;         // ring capacity in frames
     ULONGLONG written;    // frames written in total (writer clock)
     ULONG writerRate;     // Hz of the active writer, 0 = none
     BOOLEAN readerSynced;
@@ -33,9 +38,9 @@ struct Cable {
 NTSTATUS CablesInit();
 void CablesFree();
 Cable* CableGet(ULONG index);
-// Writer side: `frames` stereo frames (int32) at `rate`.
+// Writer side: `count` frames with the cable's channel count (int32) at `rate`.
 void CableWrite(Cable* c, const LONG* frames, ULONG count, ULONG rate);
-// Reader side: fills `out` (stereo int32) with `count` frames; silence where the writer is behind.
+// Reader side: fills `out` (cable channels, int32) with `count` frames; silence where the writer is behind.
 void CableRead(Cable* c, LONG* out, ULONG count, ULONG rate);
 void CableWriterStop(Cable* c);
 void CableReaderReset(Cable* c);

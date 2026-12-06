@@ -7,7 +7,7 @@ SoundBar's virtual devices come from its own kernel driver: one root-enumerated 
 
 ## Endpoints
 
-Every cable is a pair: what is played into the render endpoint comes out of the capture endpoint.
+Nine cables (18 endpoints). Every cable is a pair: what is played into the render endpoint comes out of the capture endpoint.
 
 | Cable | Apps play into (render) | Comes out at (capture) | Used by the engine as |
 |---|---|---|---|
@@ -19,8 +19,9 @@ Every cable is a pair: what is played into the render endpoint comes out of the 
 | 5 | SoundBar VAIO3 Output (engine) | SoundBar VAIO3 Output | virtual output B3 |
 | 6 | SoundBar Cable A Input | SoundBar Cable A Output | standalone cable |
 | 7 | SoundBar Cable B Input | SoundBar Cable B Output | standalone cable |
+| 8 | SoundBar Hi-Fi Cable Input | SoundBar Hi-Fi Cable Output | Hi-Fi cable: up to 8 channels, 8–384 kHz |
 
-Formats: PCM 16/24/32 bit, 1–2 channels, 44.1–96 kHz. The cables work without the engine (like a
+Formats: PCM 16/24/32 bit, 1–2 channels, 44.1–96 kHz; the Hi-Fi cable 1–8 channels, 8–384 kHz. The cables work without the engine (like a
 hardware loopback). Latency of a cable: about 10 ms plus the Windows audio engine buffers.
 
 ## How it works
@@ -77,4 +78,4 @@ Exit code 3010 means a restart is required.
 ## Checks before a release (architecture.md, quality gates)
 
 Driver Verifier (standard settings + I/O verification) on the test machine, sleep/hibernate cycles,
-playback/recording on all 16 endpoints, uninstall without leftovers (`pnputil /enum-drivers`).
+playback/recording on all 18 endpoints, uninstall without leftovers (`pnputil /enum-drivers`).

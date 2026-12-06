@@ -23,6 +23,7 @@ CABLES = [
     ("SoundBar VAIO3 Output (engine)", "SoundBar VAIO3 Output"),
     ("SoundBar Cable A Input", "SoundBar Cable A Output"),
     ("SoundBar Cable B Input", "SoundBar Cable B Output"),
+    ("SoundBar Hi-Fi Cable Input", "SoundBar Hi-Fi Cable Output"),  # 8 channels, 8 … 384 kHz
 ]
 
 KS = {
