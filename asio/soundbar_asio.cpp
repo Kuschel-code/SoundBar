@@ -8,6 +8,8 @@
 #include <windows.h>
 #include <objbase.h>
 #include <shellapi.h>
+#include <mmsystem.h>
+#include <olectl.h>
 
 #include "asiosys.h"
 #include "asio.h"
