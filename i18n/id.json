@@ -339,6 +339,17 @@
   "ui.update.rejected_signature": "Pembaruan ditolak: tanda tangan tidak valid.",
   "ui.update.restart_now": "Mulai ulang sekarang",
   "ui.update.rolled_back": "Versi {version} tidak dapat dimulai dengan benar. SoundBar kembali ke {previous}.",
-  "ui.update.skip": "Lewati versi ini"
+  "ui.update.skip": "Lewati versi ini",
+  "ui.welcome.begin": "Mulai",
+  "ui.welcome.design_hint": "Ketiganya menampilkan mixer yang sama. Anda bisa beralih kapan saja di Pengaturan.",
+  "ui.welcome.design_title": "Pilih konsol Anda",
+  "ui.welcome.finish": "Mulai mencampur",
+  "ui.welcome.focus_desc": "Satu kanal besar – untuk streamer dengan soundboard dan scene.",
+  "ui.welcome.look_title": "Buat jadi milik Anda",
+  "ui.welcome.matrix_desc": "Perutean dulu: input × output dengan level di setiap sel.",
+  "ui.welcome.next": "Lanjut",
+  "ui.welcome.strips_desc": "Konsol klasik: kanal berdampingan, bus di sebelah kanan.",
+  "ui.welcome.tagline": "Semua suara di PC Anda dalam satu mixer: arahkan, bentuk, dan kirim ke mana pun Anda mau.",
+  "ui.welcome.title": "Selamat datang di SoundBar"
  }
 }

@@ -341,6 +341,17 @@
   "ui.update.rejected_signature": "अपडेट नाकारले: स्वाक्षरी अवैध आहे.",
   "ui.update.restart_now": "आता रीस्टार्ट करा",
   "ui.update.rolled_back": "आवृत्ती {version} नीट सुरू झाली नाही. SoundBar {previous} वर परत गेले.",
-  "ui.update.skip": "ही आवृत्ती वगळा"
+  "ui.update.skip": "ही आवृत्ती वगळा",
+  "ui.welcome.begin": "सुरू करा",
+  "ui.welcome.design_hint": "तिन्ही एकच मिक्सर दाखवतात. तुम्ही केव्हाही सेटिंग्जमध्ये बदलू शकता.",
+  "ui.welcome.design_title": "तुमचा कन्सोल निवडा",
+  "ui.welcome.finish": "मिक्सिंग सुरू करा",
+  "ui.welcome.focus_desc": "एक चॅनेल मोठे – साउंडबोर्ड आणि सीन वापरणाऱ्या स्ट्रीमरसाठी.",
+  "ui.welcome.look_title": "तुमच्या पद्धतीने सजवा",
+  "ui.welcome.matrix_desc": "आधी रूटिंग: इनपुट × आउटपुट, प्रत्येक खान्यात एक पातळी.",
+  "ui.welcome.next": "पुढे",
+  "ui.welcome.strips_desc": "क्लासिक कन्सोल: चॅनेल शेजारी शेजारी, बस उजवीकडे.",
+  "ui.welcome.tagline": "तुमच्या पीसीतील सर्व आवाज एका मिक्सरमध्ये: रूट करा, घडवा आणि हवे तिथे पाठवा.",
+  "ui.welcome.title": "SoundBar मध्ये आपले स्वागत आहे"
  }
 }

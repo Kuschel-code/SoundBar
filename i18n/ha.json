@@ -341,6 +341,17 @@
   "ui.update.rejected_signature": "An ƙi sabuntawar: sa hannun ba daidai ba ne.",
   "ui.update.restart_now": "Sake kunnawa yanzu",
   "ui.update.rolled_back": "Siga {version} ba ta fara daidai ba. SoundBar ta koma {previous}.",
-  "ui.update.skip": "Tsallake wannan siga"
+  "ui.update.skip": "Tsallake wannan siga",
+  "ui.welcome.begin": "Fara",
+  "ui.welcome.design_hint": "Dukansu uku suna nuna mahaɗa ɗaya. Za ka iya canzawa a kowane lokaci a Saituna.",
+  "ui.welcome.design_title": "Zaɓi na’urarka",
+  "ui.welcome.finish": "Fara haɗawa",
+  "ui.welcome.focus_desc": "Hanya ɗaya babba – ga masu watsa shirye-shirye masu soundboard da fage.",
+  "ui.welcome.look_title": "Sanya shi naka",
+  "ui.welcome.matrix_desc": "Karkatarwa da farko: shigarwa × fitarwa da matakin sauti a kowane akwati.",
+  "ui.welcome.next": "Ci gaba",
+  "ui.welcome.strips_desc": "Na’ura ta gargajiya: hanyoyi a gefe da gefe, bas a dama.",
+  "ui.welcome.tagline": "Duk sautin kwamfutarka a cikin mahaɗa ɗaya: karkatar da shi, tsara shi, ka aika shi duk inda kake so.",
+  "ui.welcome.title": "Barka da zuwa SoundBar"
  }
 }

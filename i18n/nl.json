@@ -341,6 +341,17 @@
   "ui.update.rejected_signature": "De update is geweigerd: de handtekening is ongeldig.",
   "ui.update.restart_now": "Nu opnieuw starten",
   "ui.update.rolled_back": "Versie {version} startte niet goed. SoundBar is teruggegaan naar {previous}.",
-  "ui.update.skip": "Deze versie overslaan"
+  "ui.update.skip": "Deze versie overslaan",
+  "ui.welcome.begin": "Beginnen",
+  "ui.welcome.design_hint": "Alle drie tonen dezelfde mixer. Je kunt altijd wisselen in de instellingen.",
+  "ui.welcome.design_title": "Kies je console",
+  "ui.welcome.finish": "Begin met mixen",
+  "ui.welcome.focus_desc": "Eén kanaal groot, voor streamers met soundboard en scènes.",
+  "ui.welcome.look_title": "Maak het van jou",
+  "ui.welcome.matrix_desc": "Eerst de routing: ingangen × uitgangen met een niveau in elke cel.",
+  "ui.welcome.next": "Verder",
+  "ui.welcome.strips_desc": "Een klassieke console: kanalen naast elkaar, bussen rechts.",
+  "ui.welcome.tagline": "Alle geluiden van je pc in één mixer: stuur ze door, vorm ze en stuur ze waarheen je maar wilt.",
+  "ui.welcome.title": "Welkom bij SoundBar"
  }
 }

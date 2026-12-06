@@ -1419,6 +1419,17 @@
   "ui.update.rejected_signature": "更新は拒否されました: 署名が無効です。",
   "ui.update.restart_now": "今すぐ再起動",
   "ui.update.rolled_back": "バージョン {version} が正しく起動しなかったため、SoundBar は {previous} に戻りました。",
-  "ui.update.skip": "このバージョンをスキップ"
+  "ui.update.skip": "このバージョンをスキップ",
+  "ui.welcome.begin": "はじめる",
+  "ui.welcome.design_hint": "3 つとも同じミキサーです。設定からいつでも切り替えられます。",
+  "ui.welcome.design_title": "コンソールを選ぶ",
+  "ui.welcome.finish": "ミキシングを始める",
+  "ui.welcome.focus_desc": "1 つのチャンネルを大きく表示。サウンドボードやシーンを使う配信者向け。",
+  "ui.welcome.look_title": "自分好みに",
+  "ui.welcome.matrix_desc": "ルーティング優先：入力 × 出力、各セルにレベル。",
+  "ui.welcome.next": "続ける",
+  "ui.welcome.strips_desc": "クラシックなコンソール：チャンネルを横に並べ、バスは右側。",
+  "ui.welcome.tagline": "PC のすべての音を 1 つのミキサーに。ルーティングして整え、好きな場所へ送れます。",
+  "ui.welcome.title": "SoundBar へようこそ"
  }
 }

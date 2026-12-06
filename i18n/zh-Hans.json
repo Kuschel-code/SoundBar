@@ -1419,6 +1419,17 @@
   "ui.update.rejected_signature": "更新已被拒绝：签名无效。",
   "ui.update.restart_now": "立即重启",
   "ui.update.rolled_back": "版本 {version} 未能正常启动，SoundBar 已恢复到 {previous}。",
-  "ui.update.skip": "跳过此版本"
+  "ui.update.skip": "跳过此版本",
+  "ui.welcome.begin": "开始",
+  "ui.welcome.design_hint": "三种界面显示的是同一个调音台，你可以随时在设置中切换。",
+  "ui.welcome.design_title": "选择你的调音台",
+  "ui.welcome.finish": "开始混音",
+  "ui.welcome.focus_desc": "单个通道放大显示，适合带音效板和场景的主播。",
+  "ui.welcome.look_title": "打造你的风格",
+  "ui.welcome.matrix_desc": "路由优先：输入 × 输出，每个格子都有电平。",
+  "ui.welcome.next": "继续",
+  "ui.welcome.strips_desc": "经典调音台：通道并排，总线在右侧。",
+  "ui.welcome.tagline": "电脑上的所有声音汇聚到一个调音台：路由、塑形，送到你想要的任何地方。",
+  "ui.welcome.title": "欢迎使用 SoundBar"
  }
 }

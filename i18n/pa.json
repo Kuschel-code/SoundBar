@@ -341,6 +341,17 @@
   "ui.update.rejected_signature": "ਅੱਪਡੇਟ ਰੱਦ ਕੀਤਾ ਗਿਆ: ਦਸਤਖਤ ਅਵੈਧ ਹਨ।",
   "ui.update.restart_now": "ਹੁਣੇ ਮੁੜ-ਚਾਲੂ ਕਰੋ",
   "ui.update.rolled_back": "ਸੰਸਕਰਣ {version} ਠੀਕ ਤਰ੍ਹਾਂ ਸ਼ੁਰੂ ਨਹੀਂ ਹੋਇਆ। SoundBar {previous} 'ਤੇ ਵਾਪਸ ਆ ਗਿਆ।",
-  "ui.update.skip": "ਇਹ ਸੰਸਕਰਣ ਛੱਡੋ"
+  "ui.update.skip": "ਇਹ ਸੰਸਕਰਣ ਛੱਡੋ",
+  "ui.welcome.begin": "ਸ਼ੁਰੂ ਕਰੋ",
+  "ui.welcome.design_hint": "ਤਿੰਨੋਂ ਇੱਕੋ ਮਿਕਸਰ ਦਿਖਾਉਂਦੇ ਹਨ। ਤੁਸੀਂ ਕਦੇ ਵੀ ਸੈਟਿੰਗਾਂ ਵਿੱਚ ਬਦਲ ਸਕਦੇ ਹੋ।",
+  "ui.welcome.design_title": "ਆਪਣਾ ਕਨਸੋਲ ਚੁਣੋ",
+  "ui.welcome.finish": "ਮਿਕਸਿੰਗ ਸ਼ੁਰੂ ਕਰੋ",
+  "ui.welcome.focus_desc": "ਇੱਕ ਚੈਨਲ ਵੱਡਾ – ਸਾਊਂਡਬੋਰਡ ਅਤੇ ਸੀਨ ਵਰਤਣ ਵਾਲੇ ਸਟ੍ਰੀਮਰਾਂ ਲਈ।",
+  "ui.welcome.look_title": "ਆਪਣੇ ਅੰਦਾਜ਼ ਵਿੱਚ ਢਾਲੋ",
+  "ui.welcome.matrix_desc": "ਪਹਿਲਾਂ ਰੂਟਿੰਗ: ਇਨਪੁੱਟ × ਆਊਟਪੁੱਟ, ਹਰ ਖਾਨੇ ਵਿੱਚ ਇੱਕ ਪੱਧਰ।",
+  "ui.welcome.next": "ਅੱਗੇ",
+  "ui.welcome.strips_desc": "ਕਲਾਸਿਕ ਕਨਸੋਲ: ਚੈਨਲ ਨਾਲ-ਨਾਲ, ਬੱਸ ਸੱਜੇ ਪਾਸੇ।",
+  "ui.welcome.tagline": "ਤੁਹਾਡੇ ਪੀਸੀ ਦੀਆਂ ਸਾਰੀਆਂ ਆਵਾਜ਼ਾਂ ਇੱਕ ਮਿਕਸਰ ਵਿੱਚ: ਉਨ੍ਹਾਂ ਨੂੰ ਰੂਟ ਕਰੋ, ਢਾਲੋ ਅਤੇ ਜਿੱਥੇ ਚਾਹੋ ਭੇਜੋ।",
+  "ui.welcome.title": "SoundBar ਵਿੱਚ ਜੀ ਆਇਆਂ ਨੂੰ"
  }
 }

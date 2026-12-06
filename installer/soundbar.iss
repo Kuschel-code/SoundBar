@@ -1,7 +1,7 @@
 ﻿; SoundBar installer (Inno Setup 6) – architecture.md E5.
 ;   iscc /DAppVersion=1.0.0-alpha.6 /DSourceDir=..\dist\app /DOutputDir=..\dist\release /DDriverSigning=test installer\soundbar.iss
-; The user picks the console design here (A channel strips, B matrix, C focus); it is written to
-; {app}\defaults.json and applied by the engine on its first start (setting ui.console_design).
+; The console design (A channel strips, B matrix, C focus), theme and accent color are chosen on the
+; welcome screen at the first start of SoundBar (ui/js/welcome.js), not in this installer.
 
 #ifndef AppVersion
   #define AppVersion "0.0.0-dev"
@@ -82,36 +82,3 @@ Filename: "{app}\bin\soundbar-helper.exe"; Parameters: "driver-remove ""{app}\dr
 
 [UninstallDelete]
 Type: files; Name: "{app}\defaults.json"
-
-[Code]
-var
-  DesignPage: TInputOptionWizardPage;
-
-procedure InitializeWizard;
-begin
-  DesignPage := CreateInputOptionPage(wpSelectTasks,
-    'Console design', 'How should the SoundBar console look?',
-    'All three designs show the same mixer. You can switch at any time under Settings → Console design.',
-    True, False);
-  DesignPage.Add('A – Channel strips: a classic console, channels side by side, buses on the right');
-  DesignPage.Add('B – Matrix: routing first, inputs × outputs with a level per cell');
-  DesignPage.Add('C – Focus: one channel large, for streamers with soundboard and scenes');
-  DesignPage.SelectedValueIndex := 0;
-end;
-
-function DesignKey: String;
-begin
-  case DesignPage.SelectedValueIndex of
-    1: Result := 'matrix';
-    2: Result := 'focus';
-  else
-    Result := 'strips';
-  end;
-end;
-
-procedure CurStepChanged(CurStep: TSetupStep);
-begin
-  if CurStep = ssPostInstall then
-    SaveStringToFile(ExpandConstant('{app}\defaults.json'),
-      '{"format": 1, "values": {"ui.console_design": "' + DesignKey + '"}}', False);
-end;

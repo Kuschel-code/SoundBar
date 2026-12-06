@@ -341,6 +341,17 @@
   "ui.update.rejected_signature": "Güncelleme reddedildi: imza geçersiz.",
   "ui.update.restart_now": "Şimdi yeniden başlat",
   "ui.update.rolled_back": "{version} sürümü düzgün başlamadı. SoundBar {previous} sürümüne döndü.",
-  "ui.update.skip": "Bu sürümü atla"
+  "ui.update.skip": "Bu sürümü atla",
+  "ui.welcome.begin": "Başla",
+  "ui.welcome.design_hint": "Üçü de aynı mikseri gösterir. İstediğiniz zaman ayarlardan değiştirebilirsiniz.",
+  "ui.welcome.design_title": "Konsolunuzu seçin",
+  "ui.welcome.finish": "Karıştırmaya başla",
+  "ui.welcome.focus_desc": "Büyük tek kanal – soundboard ve sahneleri olan yayıncılar için.",
+  "ui.welcome.look_title": "Kendinize göre ayarlayın",
+  "ui.welcome.matrix_desc": "Önce yönlendirme: girişler × çıkışlar, her hücrede bir seviye.",
+  "ui.welcome.next": "Devam",
+  "ui.welcome.strips_desc": "Klasik bir konsol: kanallar yan yana, baralar sağda.",
+  "ui.welcome.tagline": "Bilgisayarınızdaki tüm sesler tek bir mikserde: yönlendirin, şekillendirin ve istediğiniz yere gönderin.",
+  "ui.welcome.title": "SoundBar’a hoş geldiniz"
  }
 }

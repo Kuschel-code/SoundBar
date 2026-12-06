@@ -1087,6 +1087,7 @@
   "param.ui.theme": "Theme",
   "param.ui.theme_file": "Custom theme (JSON)",
   "param.ui.view": "View",
+  "param.ui.welcome_done": "Welcome screen seen",
   "param.undo.depth": "Steps",
   "param.update.channel": "Channel",
   "param.update.delta": "Delta updates",
@@ -1420,6 +1421,17 @@
   "ui.update.rejected_signature": "The update was rejected: the signature is invalid.",
   "ui.update.restart_now": "Restart now",
   "ui.update.rolled_back": "Version {version} did not start correctly. SoundBar went back to {previous}.",
-  "ui.update.skip": "Skip this version"
+  "ui.update.skip": "Skip this version",
+  "ui.welcome.begin": "Begin",
+  "ui.welcome.design_hint": "All three show the same mixer. You can switch at any time under Settings.",
+  "ui.welcome.design_title": "Choose your console",
+  "ui.welcome.finish": "Start mixing",
+  "ui.welcome.focus_desc": "One channel large – for streamers with soundboard and scenes.",
+  "ui.welcome.look_title": "Make it yours",
+  "ui.welcome.matrix_desc": "Routing first: inputs × outputs with a level in every cell.",
+  "ui.welcome.next": "Continue",
+  "ui.welcome.strips_desc": "A classic console: channels side by side, buses on the right.",
+  "ui.welcome.tagline": "Every sound on your PC in one mixer – route it, shape it and send it wherever you want.",
+  "ui.welcome.title": "Welcome to SoundBar"
  }
 }

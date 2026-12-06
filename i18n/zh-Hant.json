@@ -339,6 +339,17 @@
   "ui.update.rejected_signature": "更新已遭拒絕：簽章無效。",
   "ui.update.restart_now": "立即重新啟動",
   "ui.update.rolled_back": "版本 {version} 無法正常啟動，SoundBar 已回復到 {previous}。",
-  "ui.update.skip": "略過此版本"
+  "ui.update.skip": "略過此版本",
+  "ui.welcome.begin": "開始",
+  "ui.welcome.design_hint": "三種介面顯示的是同一個混音器，你可以隨時在設定中切換。",
+  "ui.welcome.design_title": "選擇你的混音台",
+  "ui.welcome.finish": "開始混音",
+  "ui.welcome.focus_desc": "單一通道放大顯示，適合使用音效板與場景的實況主。",
+  "ui.welcome.look_title": "打造你的風格",
+  "ui.welcome.matrix_desc": "路由優先：輸入 × 輸出，每個格子都有電平。",
+  "ui.welcome.next": "繼續",
+  "ui.welcome.strips_desc": "經典混音台：通道並排，匯流排在右側。",
+  "ui.welcome.tagline": "電腦上的所有聲音匯集到一個混音器：路由、塑形，送到你想要的任何地方。",
+  "ui.welcome.title": "歡迎使用 SoundBar"
  }
 }

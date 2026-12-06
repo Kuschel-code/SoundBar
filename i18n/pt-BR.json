@@ -1421,6 +1421,17 @@
   "ui.update.rejected_signature": "A atualização foi rejeitada: a assinatura é inválida.",
   "ui.update.restart_now": "Reiniciar agora",
   "ui.update.rolled_back": "A versão {version} não iniciou corretamente. O SoundBar voltou para {previous}.",
-  "ui.update.skip": "Pular esta versão"
+  "ui.update.skip": "Pular esta versão",
+  "ui.welcome.begin": "Começar",
+  "ui.welcome.design_hint": "Os três mostram o mesmo mixer. Você pode trocar a qualquer momento nas configurações.",
+  "ui.welcome.design_title": "Escolha seu console",
+  "ui.welcome.finish": "Começar a mixar",
+  "ui.welcome.focus_desc": "Um canal grande, para streamers com soundboard e cenas.",
+  "ui.welcome.look_title": "Deixe do seu jeito",
+  "ui.welcome.matrix_desc": "Roteamento primeiro: entradas × saídas com um nível em cada célula.",
+  "ui.welcome.next": "Continuar",
+  "ui.welcome.strips_desc": "Um console clássico: canais lado a lado, buses à direita.",
+  "ui.welcome.tagline": "Todo o som do seu PC em um só mixer: roteie, molde e envie para onde quiser.",
+  "ui.welcome.title": "Bem-vindo ao SoundBar"
  }
 }

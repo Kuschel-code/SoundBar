@@ -341,6 +341,17 @@
   "ui.update.rejected_signature": "अपडेट अस्वीकार किया गया: हस्ताक्षर अमान्य है।",
   "ui.update.restart_now": "अभी रीस्टार्ट करें",
   "ui.update.rolled_back": "संस्करण {version} ठीक से शुरू नहीं हुआ। SoundBar {previous} पर लौट गया।",
-  "ui.update.skip": "यह संस्करण छोड़ें"
+  "ui.update.skip": "यह संस्करण छोड़ें",
+  "ui.welcome.begin": "शुरू करें",
+  "ui.welcome.design_hint": "तीनों एक ही मिक्सर दिखाते हैं। आप कभी भी सेटिंग में बदल सकते हैं।",
+  "ui.welcome.design_title": "अपना कंसोल चुनें",
+  "ui.welcome.finish": "मिक्सिंग शुरू करें",
+  "ui.welcome.focus_desc": "एक चैनल बड़ा – साउंडबोर्ड और सीन वाले स्ट्रीमर के लिए।",
+  "ui.welcome.look_title": "इसे अपना बनाएँ",
+  "ui.welcome.matrix_desc": "पहले रूटिंग: इनपुट × आउटपुट, हर खाने में एक स्तर।",
+  "ui.welcome.next": "आगे बढ़ें",
+  "ui.welcome.strips_desc": "क्लासिक कंसोल: चैनल साथ-साथ, बस दाईं ओर।",
+  "ui.welcome.tagline": "आपके पीसी की सारी आवाज़ें एक मिक्सर में: उन्हें रूट करें, ढालें और जहाँ चाहें भेजें।",
+  "ui.welcome.title": "SoundBar में आपका स्वागत है"
  }
 }

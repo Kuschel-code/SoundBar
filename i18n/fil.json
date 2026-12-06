@@ -341,6 +341,17 @@
   "ui.update.rejected_signature": "Tinanggihan ang update: hindi wasto ang lagda.",
   "ui.update.restart_now": "I-restart ngayon",
   "ui.update.rolled_back": "Hindi nagsimula nang maayos ang bersyon {version}. Bumalik ang SoundBar sa {previous}.",
-  "ui.update.skip": "Laktawan ang bersyong ito"
+  "ui.update.skip": "Laktawan ang bersyong ito",
+  "ui.welcome.begin": "Simulan",
+  "ui.welcome.design_hint": "Iisang mixer ang ipinapakita ng tatlo. Maaari kang magpalit anumang oras sa Settings.",
+  "ui.welcome.design_title": "Piliin ang iyong console",
+  "ui.welcome.finish": "Simulan ang pag-mix",
+  "ui.welcome.focus_desc": "Isang channel na malaki – para sa mga streamer na may soundboard at scene.",
+  "ui.welcome.look_title": "Gawing iyo",
+  "ui.welcome.matrix_desc": "Routing muna: mga input × output na may level sa bawat cell.",
+  "ui.welcome.next": "Magpatuloy",
+  "ui.welcome.strips_desc": "Klasikong console: magkakatabing channel, mga bus sa kanan.",
+  "ui.welcome.tagline": "Lahat ng tunog ng iyong PC sa iisang mixer: i-route, hubugin, at ipadala kahit saan mo gusto.",
+  "ui.welcome.title": "Maligayang pagdating sa SoundBar"
  }
 }

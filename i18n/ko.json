@@ -339,6 +339,17 @@
   "ui.update.rejected_signature": "업데이트가 거부되었습니다. 서명이 올바르지 않습니다.",
   "ui.update.restart_now": "지금 다시 시작",
   "ui.update.rolled_back": "버전 {version}이(가) 제대로 시작되지 않아 SoundBar가 {previous}(으)로 되돌아갔습니다.",
-  "ui.update.skip": "이 버전 건너뛰기"
+  "ui.update.skip": "이 버전 건너뛰기",
+  "ui.welcome.begin": "시작",
+  "ui.welcome.design_hint": "세 가지 모두 같은 믹서를 보여 줍니다. 설정에서 언제든 바꿀 수 있습니다.",
+  "ui.welcome.design_title": "콘솔 선택",
+  "ui.welcome.finish": "믹싱 시작",
+  "ui.welcome.focus_desc": "채널 하나를 크게 – 사운드보드와 장면을 쓰는 스트리머용.",
+  "ui.welcome.look_title": "나만의 스타일로",
+  "ui.welcome.matrix_desc": "라우팅 우선: 입력 × 출력, 각 칸에 레벨 표시.",
+  "ui.welcome.next": "계속",
+  "ui.welcome.strips_desc": "클래식 콘솔: 채널을 나란히, 버스는 오른쪽에.",
+  "ui.welcome.tagline": "PC의 모든 소리를 하나의 믹서로: 라우팅하고, 다듬고, 원하는 곳으로 보내세요.",
+  "ui.welcome.title": "SoundBar에 오신 것을 환영합니다"
  }
 }

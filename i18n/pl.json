@@ -345,6 +345,17 @@
   "ui.update.rejected_signature": "Aktualizacja została odrzucona: podpis jest nieprawidłowy.",
   "ui.update.restart_now": "Uruchom ponownie teraz",
   "ui.update.rolled_back": "Wersja {version} nie uruchomiła się poprawnie. SoundBar wrócił do {previous}.",
-  "ui.update.skip": "Pomiń tę wersję"
+  "ui.update.skip": "Pomiń tę wersję",
+  "ui.welcome.begin": "Zaczynamy",
+  "ui.welcome.design_hint": "Wszystkie trzy pokazują ten sam mikser. Możesz zmienić wybór w dowolnym momencie w ustawieniach.",
+  "ui.welcome.design_title": "Wybierz swoją konsolę",
+  "ui.welcome.finish": "Zacznij miksować",
+  "ui.welcome.focus_desc": "Jeden kanał w dużym widoku – dla streamerów z soundboardem i scenami.",
+  "ui.welcome.look_title": "Dopasuj do siebie",
+  "ui.welcome.matrix_desc": "Najpierw routing: wejścia × wyjścia z poziomem w każdej komórce.",
+  "ui.welcome.next": "Dalej",
+  "ui.welcome.strips_desc": "Klasyczna konsola: kanały obok siebie, szyny po prawej.",
+  "ui.welcome.tagline": "Każdy dźwięk z Twojego komputera w jednym mikserze: kieruj go, kształtuj i wysyłaj, dokąd chcesz.",
+  "ui.welcome.title": "Witaj w SoundBar"
  }
 }
