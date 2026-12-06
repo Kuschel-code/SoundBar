@@ -48,7 +48,16 @@ function effects(scope, ctx) {
   return group(t('ui.settings.effects'),
     h('h3', null, t('ui.settings.reverb')), paramRows(scope, ctx, ['fx.reverb']),
     h('h3', null, t('ui.settings.delay')), paramRows(scope, ctx, ['fx.delay'], { exclude: ['fx.delay.tap'] }),
-    h('h3', null, t('ui.settings.delay_taps')), paramTable(scope, ctx, 'fx.delay.tap[*]', { fields: ['on', 'time', 'gain', 'pan'] }));
+    h('h3', null, t('ui.settings.delay_taps')), paramTable(scope, ctx, 'fx.delay.tap[*]', { fields: ['on', 'time', 'gain', 'pan'] }),
+    h('h3', null, t('ui.settings.mbcomp')), paramRows(scope, ctx, ['fx.mbcomp.link']),
+    paramTable(scope, ctx, 'fx.mbcomp.xover[*]', { rowLabel: (i) => `${i + 1}|${i + 2}` }),
+    paramTable(scope, ctx, 'fx.mbcomp.band[*]'),
+    h('h3', null, t('ui.settings.ext_fx')), paramTable(scope, ctx, 'fx.ext.slot[*]', { rowLabel: (i) => `FX${i + 1}` }));
+}
+
+function busesGroup(scope, ctx, buses) {
+  return group(t('ui.settings.buses'),
+    paramTable(scope, ctx, 'bus[*]', { fields: ['mode', 'mono', 'limit', 'delay'], rowLabel: (i) => busName(ctx.store, buses[i] || { index: i }) }));
 }
 
 function recorderGroup(scope, ctx, strips, buses) {
@@ -66,6 +75,7 @@ function network(scope, ctx) {
     paramTable(scope, ctx, 'vban.in[*]', { fields: ['on', 'name', 'ip', 'port', 'route', 'quality'] }),
     h('h3', null, t('ui.settings.vban_out')),
     paramTable(scope, ctx, 'vban.out[*]', { fields: ['on', 'name', 'ip', 'port', 'sr', 'channels', 'bits', 'route'] }),
+    h('h3', null, t('ui.settings.vban_midi')), paramRows(scope, ctx, ['vban.midi', 'vban.serial']),
     h('h3', null, t('ui.settings.vban_text')),
     h('p', { class: 'sb-hint' }, t('ui.settings.vban_text_hint')),
     paramRows(scope, ctx, ['vban.text']));
@@ -267,12 +277,13 @@ export function renderSettings(scope, ctx) {
       row(t('ui.settings.theme'), enumSelect(scope, store, 'ui.theme', ['dark', 'light', 'contrast'])),
       row(t('ui.settings.accent_color'), accent),
       row(t('ui.settings.scaling'), scale)),
-    deviceChecker(scope, ctx),
     h('section', { class: 'sb-set-group' }, h('h2', null, t('ui.settings.devices')),
       ctx.status.api === 'wasapi' && !(ctx.status.driver?.endpoints > 0) ? h('p', { class: 'sb-hint' }, t('ui.settings.driver_missing')) : null,
       devRows),
+    deviceChecker(scope, ctx),
     profilesGroup(scope, ctx),
     effects(scope, ctx),
+    busesGroup(scope, ctx, buses),
     recorderGroup(scope, ctx, strips, buses),
     network(scope, ctx),
     midiGroup(scope, ctx, strips, buses),

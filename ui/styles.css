@@ -217,3 +217,7 @@ h3 { margin: 12px 0 4px; }
 .sb-check-row { display: grid; grid-template-columns: 24px 1fr 56px; gap: 8px; align-items: center; font-size: 12px; }
 .sb-check-bar { height: 8px; background: var(--line); border-radius: 2px; overflow: hidden; }
 .sb-check-bar > div { height: 100%; background: var(--ok); }
+
+.sb-more { margin-top: 8px; border-top: 1px solid var(--line); padding-top: 6px; }
+.sb-more summary { cursor: pointer; color: var(--text2); font-size: 12px; }
+.sb-more .sb-set-row { grid-template-columns: 1fr; gap: 2px; padding: 4px 0; }

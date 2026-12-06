@@ -79,6 +79,7 @@ updates_count = { one = "{n} update", other = "{n} updates" }
 missing_for_profile = { one = "{n} app is missing for “{profile}”", other = "{n} apps are missing for “{profile}”" }
 
 [ui.console]
+more = "More: sends, 3-band EQ, karaoke, voice, Intellipan"
 input_default = "Input {n}"
 virtual_default = "Virtual {n}"
 default_device = "Default device"
@@ -192,6 +193,10 @@ mqtt_hint = "Publishes faders and mutes to an MQTT broker; Home Assistant finds 
 mqtt_connected = "Connected to the broker."
 mqtt_disconnected = "Not connected."
 keys = "Keyboard"
+mbcomp = "Multiband compressor (in the delay slot)"
+ext_fx = "External effects FX1/FX2"
+buses = "Buses"
+vban_midi = "VBAN MIDI and serial"
 driver_missing = "The SoundBar virtual devices are not installed: virtual inputs and outputs stay silent. Run the installer again and choose the driver."
 
 [ui.profiles]

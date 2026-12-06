@@ -4,38 +4,38 @@
 
 SoundBar is written in English. The **language pack** app (`sb.language-pack`) adds 30 more languages; it is installed and updated through the App Manager. Format and rules: [i18n.md](i18n.md).
 
-**1403 strings** in the English base (231 interface strings, 1172 from the data model). Missing strings fall back to English.
+**1408 strings** in the English base (236 interface strings, 1172 from the data model). Missing strings fall back to English.
 
 | Code | Language | Native name | Direction | Interface | Data model | Total | Status |
 |---|---|---|---|---|---|---|---|
 | `en` | English | English | ltr | 100 % | 100 % | 100 % | base language |
-| `zh-Hans` | Chinese (Simplified) | 简体中文 | ltr | 60 % | 8 % | 16 % | interface and app catalog; native review welcome |
-| `zh-Hant` | Chinese (Traditional) | 繁體中文 | ltr | 60 % | 8 % | 16 % | interface and app catalog; native review welcome |
-| `hi` | Hindi | हिन्दी | ltr | 60 % | 8 % | 16 % | interface and app catalog; native review welcome |
-| `es` | Spanish | Español | ltr | 60 % | 8 % | 16 % | interface and app catalog; native review welcome |
-| `ar` | Arabic | العربية | rtl | 60 % | 8 % | 16 % | interface and app catalog; native review welcome |
-| `fr` | French | Français | ltr | 60 % | 8 % | 16 % | interface and app catalog; native review welcome |
-| `bn` | Bengali | বাংলা | ltr | 60 % | 8 % | 16 % | interface and app catalog; native review welcome |
-| `pt-BR` | Portuguese (Brazil) | Português (Brasil) | ltr | 60 % | 8 % | 16 % | interface and app catalog; native review welcome |
-| `ru` | Russian | Русский | ltr | 60 % | 8 % | 16 % | interface and app catalog; native review welcome |
-| `id` | Indonesian | Bahasa Indonesia | ltr | 60 % | 8 % | 16 % | interface and app catalog; native review welcome |
-| `ur` | Urdu | اردو | rtl | 60 % | 8 % | 16 % | interface and app catalog; native review welcome |
+| `zh-Hans` | Chinese (Simplified) | 简体中文 | ltr | 59 % | 8 % | 16 % | interface and app catalog; native review welcome |
+| `zh-Hant` | Chinese (Traditional) | 繁體中文 | ltr | 59 % | 8 % | 16 % | interface and app catalog; native review welcome |
+| `hi` | Hindi | हिन्दी | ltr | 59 % | 8 % | 16 % | interface and app catalog; native review welcome |
+| `es` | Spanish | Español | ltr | 59 % | 8 % | 16 % | interface and app catalog; native review welcome |
+| `ar` | Arabic | العربية | rtl | 59 % | 8 % | 16 % | interface and app catalog; native review welcome |
+| `fr` | French | Français | ltr | 59 % | 8 % | 16 % | interface and app catalog; native review welcome |
+| `bn` | Bengali | বাংলা | ltr | 59 % | 8 % | 16 % | interface and app catalog; native review welcome |
+| `pt-BR` | Portuguese (Brazil) | Português (Brasil) | ltr | 59 % | 8 % | 16 % | interface and app catalog; native review welcome |
+| `ru` | Russian | Русский | ltr | 59 % | 8 % | 16 % | interface and app catalog; native review welcome |
+| `id` | Indonesian | Bahasa Indonesia | ltr | 59 % | 8 % | 16 % | interface and app catalog; native review welcome |
+| `ur` | Urdu | اردو | rtl | 59 % | 8 % | 16 % | interface and app catalog; native review welcome |
 | `de` | German | Deutsch | ltr | 100 % | 100 % | 100 % | complete |
-| `ja` | Japanese | 日本語 | ltr | 60 % | 8 % | 16 % | interface and app catalog; native review welcome |
-| `mr` | Marathi | मराठी | ltr | 60 % | 8 % | 16 % | interface and app catalog; native review welcome |
-| `vi` | Vietnamese | Tiếng Việt | ltr | 60 % | 8 % | 16 % | interface and app catalog; native review welcome |
-| `te` | Telugu | తెలుగు | ltr | 60 % | 8 % | 16 % | interface and app catalog; native review welcome |
-| `ha` | Hausa | Hausa | ltr | 60 % | 8 % | 16 % | interface and app catalog; native review welcome |
-| `tr` | Turkish | Türkçe | ltr | 60 % | 8 % | 16 % | interface and app catalog; native review welcome |
-| `pa` | Punjabi | ਪੰਜਾਬੀ | ltr | 60 % | 8 % | 16 % | interface and app catalog; native review welcome |
-| `sw` | Swahili | Kiswahili | ltr | 60 % | 8 % | 16 % | interface and app catalog; native review welcome |
-| `fil` | Filipino | Filipino | ltr | 60 % | 8 % | 16 % | interface and app catalog; native review welcome |
-| `ta` | Tamil | தமிழ் | ltr | 60 % | 8 % | 16 % | interface and app catalog; native review welcome |
-| `fa` | Persian | فارسی | rtl | 60 % | 8 % | 16 % | interface and app catalog; native review welcome |
-| `ko` | Korean | 한국어 | ltr | 60 % | 8 % | 16 % | interface and app catalog; native review welcome |
-| `th` | Thai | ไทย | ltr | 60 % | 8 % | 16 % | interface and app catalog; native review welcome |
-| `it` | Italian | Italiano | ltr | 60 % | 8 % | 16 % | interface and app catalog; native review welcome |
-| `gu` | Gujarati | ગુજરાતી | ltr | 60 % | 8 % | 16 % | interface and app catalog; native review welcome |
-| `pl` | Polish | Polski | ltr | 60 % | 8 % | 16 % | interface and app catalog; native review welcome |
-| `uk` | Ukrainian | Українська | ltr | 60 % | 8 % | 16 % | interface and app catalog; native review welcome |
-| `nl` | Dutch | Nederlands | ltr | 60 % | 8 % | 16 % | interface and app catalog; native review welcome |
+| `ja` | Japanese | 日本語 | ltr | 59 % | 8 % | 16 % | interface and app catalog; native review welcome |
+| `mr` | Marathi | मराठी | ltr | 59 % | 8 % | 16 % | interface and app catalog; native review welcome |
+| `vi` | Vietnamese | Tiếng Việt | ltr | 59 % | 8 % | 16 % | interface and app catalog; native review welcome |
+| `te` | Telugu | తెలుగు | ltr | 59 % | 8 % | 16 % | interface and app catalog; native review welcome |
+| `ha` | Hausa | Hausa | ltr | 59 % | 8 % | 16 % | interface and app catalog; native review welcome |
+| `tr` | Turkish | Türkçe | ltr | 59 % | 8 % | 16 % | interface and app catalog; native review welcome |
+| `pa` | Punjabi | ਪੰਜਾਬੀ | ltr | 59 % | 8 % | 16 % | interface and app catalog; native review welcome |
+| `sw` | Swahili | Kiswahili | ltr | 59 % | 8 % | 16 % | interface and app catalog; native review welcome |
+| `fil` | Filipino | Filipino | ltr | 59 % | 8 % | 16 % | interface and app catalog; native review welcome |
+| `ta` | Tamil | தமிழ் | ltr | 59 % | 8 % | 16 % | interface and app catalog; native review welcome |
+| `fa` | Persian | فارسی | rtl | 59 % | 8 % | 16 % | interface and app catalog; native review welcome |
+| `ko` | Korean | 한국어 | ltr | 59 % | 8 % | 16 % | interface and app catalog; native review welcome |
+| `th` | Thai | ไทย | ltr | 59 % | 8 % | 16 % | interface and app catalog; native review welcome |
+| `it` | Italian | Italiano | ltr | 59 % | 8 % | 16 % | interface and app catalog; native review welcome |
+| `gu` | Gujarati | ગુજરાતી | ltr | 59 % | 8 % | 16 % | interface and app catalog; native review welcome |
+| `pl` | Polish | Polski | ltr | 59 % | 8 % | 16 % | interface and app catalog; native review welcome |
+| `uk` | Ukrainian | Українська | ltr | 59 % | 8 % | 16 % | interface and app catalog; native review welcome |
+| `nl` | Dutch | Nederlands | ltr | 59 % | 8 % | 16 % | interface and app catalog; native review welcome |
