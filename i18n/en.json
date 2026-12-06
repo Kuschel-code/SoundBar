@@ -7,7 +7,7 @@
   "app.sb.ai-denoise": "AI Noise Filter",
   "app.sb.ai-denoise.summary": "Removes fan, keyboard and room noise with a local neural network (RNNoise, optionally DeepFilterNet).",
   "app.sb.analyzer": "Analyzer",
-  "app.sb.analyzer.summary": "Spectrum, spectrogram and correlation meter for every channel and bus.",
+  "app.sb.analyzer.summary": "Spectrum and spectrogram of every bus.",
   "app.sb.app-routing": "App Routing",
   "app.sb.app-routing.summary": "Assign running apps to a channel from a list without opening the Windows settings.",
   "app.sb.asio-bridge": "ASIO Bridge",

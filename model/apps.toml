@@ -141,11 +141,11 @@ phase       = 5
 [[app]]
 id          = "sb.analyzer"
 name        = "Analyzer"
-summary     = "Spectrum, spectrogram and correlation meter for every channel and bus."
+summary     = "Spectrum and spectrogram of every bus."
 category    = "analysis"
-components  = ["engine", "ui"]
-permissions = ["audio.process"]
-features    = ["ui.spectrum", "ui.spectrogram", "ui.correlation"]
+components  = ["ui"]
+permissions = []
+features    = ["ui.spectrum", "ui.spectrogram"]
 phase       = 4
 
 [[app]]

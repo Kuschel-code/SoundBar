@@ -11,7 +11,7 @@
 | **Language Pack**<br>`sb.language-pack` | Tools | Language data | 1 | 0 | – |  | 1 |
 | **ASIO Bridge**<br>`sb.asio-bridge` | Tools | Service, UI part | 1 | 6 | P | yes | 3 |
 | **Device Checker**<br>`sb.device-checker` | Tools | UI part | 1 | 0 | PS | yes | 3 |
-| **Analyzer**<br>`sb.analyzer` | Analysis | Audio module, UI part | 3 | 3 | S |  | 4 |
+| **Analyzer**<br>`sb.analyzer` | Analysis | UI part | 2 | 3 | S |  | 4 |
 | **Ducking**<br>`sb.ducking` | Audio modules | UI part | 1 | 7 | S |  | 4 |
 | **Voice Tools**<br>`sb.voice-tools` | Voice | UI part | 4 | 15 | S |  | 4 |
 | **Loudness (LUFS)**<br>`sb.loudness` | Analysis | UI part | 2 | 8 | S |  | 5 |
@@ -112,12 +112,12 @@ Loudness in LUFS (EBU R128) per bus and automatic normalization of a channel to 
 
 ### Analyzer (`sb.analyzer`)
 
-Spectrum, spectrogram and correlation meter for every channel and bus.
+Spectrum and spectrogram of every bus.
 
 - **Category:** Analysis · **Phase:** 4
-- **Components:** Audio module, UI part
-- **Features:** Spectrum (`ui.spectrum`), Spectrogram (`ui.spectrogram`), Correlation meter (`ui.correlation`)
-- **Permissions:** Process audio inside the engine process
+- **Components:** UI part
+- **Features:** Spectrum (`ui.spectrum`), Spectrogram (`ui.spectrogram`)
+- **Permissions:** –
 - **Parameter scopes:** `analysis`
 - **Needs:** –
 
@@ -281,6 +281,7 @@ These features come from the extras section, but they are tied so closely to the
 
 - Follow sample rate (bit-exact) (`eng.sr_follow`)
 - HRTF surround (`bus.hrtf`)
+- Correlation meter (`ui.correlation`)
 - Compact view (`ui.compact`)
 - Device recognition (`cmf.device_recognition`)
 - Undo/Redo (`cmf.undo`)

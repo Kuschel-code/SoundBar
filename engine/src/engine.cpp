@@ -726,6 +726,12 @@ void Engine::mix_cycle(float* master_out, int frames, int channels) {
             vasio_.write(bus_buf_[static_cast<std::size_t>(vasio_bus_)].data(), n, layout.bus_channels[static_cast<std::size_t>(vasio_bus_)]);
         if (vban_.running())
             for (std::size_t b = 0; b < bus_buf_.size(); ++b) vban_.push_bus(static_cast<int>(b), bus_buf_[b].data(), n, layout.bus_channels[b]);
+        {
+            const long long asked = analyzer_asked_ms_.load(std::memory_order_relaxed);
+            const long long now = std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now().time_since_epoch()).count();
+            if (asked != 0 && now - asked < 2500)
+                for (std::size_t b = 0; b < bus_buf_.size() && b < analyzer_.size(); ++b) analyzer_[b].push(bus_buf_[b].data(), n, layout.bus_channels[b]);
+        }
         const auto rb = static_cast<std::size_t>(rec_bus_.load(std::memory_order_relaxed));
         if (rb < bus_buf_.size()) recorder_.push(bus_buf_[rb].data(), n, layout.bus_channels[rb]);
         done += n;
@@ -787,6 +793,7 @@ bool Engine::extra_op(const nlohmann::json& req, nlohmann::json& reply, ControlC
     if (op == "meters") r = meters();
     else if (op == "devices") r = devices();
     else if (op == "autoeq") r = autoeq(req);
+    else if (op == "spectrum") r = spectrum(req);
     else if (op == "now_playing") r = now_playing_.json(req.value("thumb", false));
     else if (op == "update") {
         if (!updater_) {
@@ -952,6 +959,23 @@ nlohmann::json Engine::autoeq(const nlohmann::json& req) {
     control_->set(base + "autoeq.preamp", std::clamp(eq.preamp_db, -24.0, 6.0), "autoeq");
     control_->set(base + "eq.on", true, "autoeq");
     return {{"ok", true}, {"filters", n}, {"preamp", eq.preamp_db}};
+}
+
+// Spectrum of one bus for the Analyzer app: log-spaced bands in dBFS from the newest samples.
+nlohmann::json Engine::spectrum(const nlohmann::json& req) {
+    const int bus = req.value("bus", 0);
+    if (bus < 0 || bus >= mixer_.buses() || bus >= static_cast<int>(analyzer_.size())) return {{"ok", false}, {"error", "unknown bus"}};
+    analyzer_asked_ms_.store(std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now().time_since_epoch()).count(),
+                             std::memory_order_relaxed);
+    std::size_t n = 4096;
+    const int want = req.value("size", 4096);
+    for (std::size_t s : {512u, 1024u, 2048u, 4096u, 8192u, 16384u, 32768u}) if (static_cast<int>(s) == want) n = s;
+    std::vector<float> x(n);
+    analyzer_[static_cast<std::size_t>(bus)].newest(x.data(), n);
+    const auto db = spectrum_bands_db(x.data(), n, engine_rate_, std::clamp(req.value("bands", 96), 8, 512));
+    nlohmann::json bands = nlohmann::json::array();
+    for (float v : db) bands.push_back(std::round(v * 10.0f) / 10.0f);
+    return {{"ok", true}, {"bands", bands}, {"sample_rate", engine_rate_}};
 }
 
 nlohmann::json Engine::devices() {

@@ -224,3 +224,24 @@ TEST_CASE("AutoEQ files are parsed into EQ filters") {
     CHECK_FALSE(eq.filters[2].on);
     CHECK(eq.filters[2].type == "hshelf");
 }
+
+#include "sb/fft.hpp"
+
+TEST_CASE("Spectrum shows a sine at its level and frequency") {
+    std::vector<float> x(4096);
+    for (std::size_t i = 0; i < x.size(); ++i) x[i] = static_cast<float>(0.5 * std::sin(2 * kPi * 1000.0 * static_cast<double>(i) / fs));
+    const auto bands = sb::spectrum_bands_db(x.data(), x.size(), fs, 96);
+    REQUIRE(bands.size() == 96);
+    std::size_t best = 0;
+    for (std::size_t i = 1; i < bands.size(); ++i) if (bands[i] > bands[best]) best = i;
+    const double f = 20.0 * std::pow(1000.0, (static_cast<double>(best) + 0.5) / 96.0);  // 20 Hz … 20 kHz
+    CHECK(f > 800.0);
+    CHECK(f < 1250.0);
+    CHECK(bands[best] == doctest::Approx(-6.0).epsilon(0.3));  // 0.5 amplitude = −6 dBFS
+    sb::SampleRing ring;
+    std::vector<float> in(2 * 1000, 0.25f);
+    ring.push(in.data(), 1000, 2);
+    std::vector<float> out(1000);
+    ring.newest(out.data(), 1000);
+    CHECK(out.front() == doctest::Approx(0.25f));
+}
