@@ -1,5 +1,5 @@
 ﻿; SoundBar installer (Inno Setup 6) – architecture.md E5.
-;   iscc /DAppVersion=1.0.0-alpha.4 /DSourceDir=..\dist\app /DOutputDir=..\dist\release /DDriverSigning=test installer\soundbar.iss
+;   iscc /DAppVersion=1.0.0-alpha.5 /DSourceDir=..\dist\app /DOutputDir=..\dist\release /DDriverSigning=test installer\soundbar.iss
 ; The user picks the console design here (A channel strips, B matrix, C focus); it is written to
 ; {app}\defaults.json and applied by the engine on its first start (setting ui.console_design).
 
@@ -58,6 +58,8 @@ Source: "{#SourceDir}\*"; DestDir: "{app}"; Flags: recursesubdirs createallsubdi
 
 [Icons]
 Name: "{group}\SoundBar"; Filename: "{app}\bin\soundbar.exe"
+Name: "{group}\SoundBar Self-test"; Filename: "{sys}\WindowsPowerShell\v1.0\powershell.exe"; \
+  Parameters: "-NoProfile -ExecutionPolicy Bypass -File ""{app}\bin\soundbar-selftest.ps1"""; WorkingDir: "{app}\bin"
 Name: "{autodesktop}\SoundBar"; Filename: "{app}\bin\soundbar.exe"; Tasks: desktopicon
 
 [Registry]
