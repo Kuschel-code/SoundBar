@@ -2,16 +2,16 @@
 
 Virtual audio mixer for Windows 10/11 with its own virtual drivers – the feature set of Voicemeeter Potato + VB-Cable A–D + Hi-Fi Cable, but every count, every range and every feature can be set freely and switched off. Extra features come as **apps** from GitHub and are installed, updated and configured with one button in the **App Manager**. The interface is in English; the **language pack** app adds 30 more languages. A complete rewrite with no code from the old version.
 
-## Status: 1.0.0-alpha.5
+## Status: 1.0.0-alpha.6
 
-Download: **SoundBar-Setup-1.0.0-alpha.5.exe** under [Releases](https://github.com/Kuschel-code/SoundBar/releases) (Windows 10 2004+ / 11, x64).
-The installer asks for the console design (A channel strips, B matrix, C focus) and optionally installs the virtual audio driver.
+Download: **SoundBar-Setup-1.0.0-alpha.6.exe** under [Releases](https://github.com/Kuschel-code/SoundBar/releases) (Windows 10 2004+ / 11, x64).
+The installer asks for the console design (A channel strips, B matrix, C focus). No driver is needed: SoundBar captures the sound of programs directly, and for a virtual microphone (Discord, OBS …) it uses the free **VB-CABLE** (vb-audio.com) automatically. The own driver `sbaudio.sys` is optional and runs only in Windows test mode.
 
 | Phase | Content | State |
 |---|---|---|
 | 1 | Architecture, data model, App Manager, translations, release tooling | done |
 | 2 | Engine: WASAPI, MME and DirectSound devices, clock master A1, resampler + drift control, mixer, control protocol, web UI, window, App Manager | done, incl. ASIO |
-| 3 | Driver `sbaudio.sys`: 8 cables + Hi-Fi cable (8 ch, 8–384 kHz), helper, Device Checker ([docs/driver.md](docs/driver.md)) | built and test-signed in CI; **Microsoft attestation signing needs the publisher's EV certificate**; virtual ASIO (`soundbar_asio64.dll`) and ASIO Bridge built |
+| 3 | Driver `sbaudio.sys`: 8 cables + Hi-Fi cable (8 ch, 8–384 kHz), helper, Device Checker ([docs/driver.md](docs/driver.md)) | optional (Windows test mode); without it SoundBar uses app capture and VB-CABLE; virtual ASIO (`soundbar_asio64.dll`) and ASIO Bridge built |
 | 4 | Channel DSP: EQ, 3-band EQ, compressor, gate, limiter, pan, Intellipan, voice modeler, karaoke, bus modes | done |
 | 5 | Reverb, multitap delay, multiband compressor, FX1/FX2, recorder (WAV, BWF, AIFF, FLAC, MP3), VBAN audio, text, MIDI, serial, video | done |
 | 6 | MIDI learn + feedback, macro buttons, global hotkeys, volume keys, remote DLL, web remote with pairing, MQTT + Home Assistant | done |
@@ -59,11 +59,11 @@ After changing `model/*.toml`, `i18n/ui.toml` or a translation, run the generato
 SoundBar itself (the version must match `version.json`):
 
 ```bash
-git tag v1.0.0-alpha.5
+git tag v1.0.0-alpha.6
 ```
 
 ```bash
-git push origin v1.0.0-alpha.5
+git push origin v1.0.0-alpha.6
 ```
 
 `release.yml` builds on Windows, creates the full package and the delta, signs the manifest and the checksums with minisign and creates the release. Without a tag (started manually) it is a dry run.

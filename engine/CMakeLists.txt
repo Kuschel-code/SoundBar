@@ -16,11 +16,12 @@ add_library(sb_engine STATIC
   src/wasapi_device.cpp
   src/mme_device.cpp
   src/asio_device.cpp
-  src/virtual_asio_link.cpp)
+  src/virtual_asio_link.cpp
+  src/app_capture.cpp)
 target_include_directories(sb_engine PUBLIC include)
 target_link_libraries(sb_engine PUBLIC sb_core sb_sdk)
 if(WIN32)
-  target_link_libraries(sb_engine PUBLIC ws2_32 ole32 avrt winmm user32 mfplat mfreadwrite mfuuid dsound dxguid windowscodecs gdi32)
+  target_link_libraries(sb_engine PUBLIC ws2_32 ole32 avrt winmm user32 mfplat mfreadwrite mfuuid dsound dxguid windowscodecs gdi32 mmdevapi)
 else()
   find_package(Threads REQUIRED)
   target_link_libraries(sb_engine PUBLIC Threads::Threads)

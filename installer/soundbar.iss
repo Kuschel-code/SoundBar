@@ -1,5 +1,5 @@
 ﻿; SoundBar installer (Inno Setup 6) – architecture.md E5.
-;   iscc /DAppVersion=1.0.0-alpha.5 /DSourceDir=..\dist\app /DOutputDir=..\dist\release /DDriverSigning=test installer\soundbar.iss
+;   iscc /DAppVersion=1.0.0-alpha.6 /DSourceDir=..\dist\app /DOutputDir=..\dist\release /DDriverSigning=test installer\soundbar.iss
 ; The user picks the console design here (A channel strips, B matrix, C focus); it is written to
 ; {app}\defaults.json and applied by the engine on its first start (setting ui.console_design).
 
@@ -50,7 +50,7 @@ Name: "desktopicon"; Description: "Create a desktop shortcut"; GroupDescription:
 #if DriverSigning == "microsoft"
 Name: "driver"; Description: "Install the SoundBar virtual audio devices (inputs, outputs, cables)"; GroupDescription: "Driver:"
 #else
-Name: "driver"; Description: "Install the virtual audio devices – test-signed alpha driver, needs Windows test mode (docs/driver.md)"; GroupDescription: "Driver:"; Flags: unchecked
+Name: "driver"; Description: "Own virtual audio devices (optional, only in Windows test mode). Not needed: app sound works without a driver, and VB-CABLE gives you a virtual microphone"; GroupDescription: "Driver:"; Flags: unchecked
 #endif
 
 [Files]
@@ -71,6 +71,7 @@ Filename: "{app}\bin\soundbar-helper.exe"; Parameters: "driver-install ""{app}\d
   StatusMsg: "Installing the virtual audio devices …"; Flags: runhidden waituntilterminated; Tasks: driver
 Filename: "{sys}\regsvr32.exe"; Parameters: "/s ""{app}\bin\soundbar_asio64.dll"""; StatusMsg: "Registering the virtual ASIO driver …"; \
   Flags: runhidden waituntilterminated; Check: FileExists(ExpandConstant('{app}\bin\soundbar_asio64.dll'))
+Filename: "https://vb-audio.com/Cable/"; Description: "Get VB-CABLE (free virtual microphone for Discord, OBS …) – opens vb-audio.com"; Flags: shellexec postinstall skipifsilent unchecked
 Filename: "{app}\bin\soundbar.exe"; Description: "Start SoundBar"; Flags: nowait postinstall skipifsilent
 
 [UninstallRun]

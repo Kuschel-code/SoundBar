@@ -6,6 +6,7 @@ name: CI
 on:
   push:
   pull_request:
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -177,8 +178,14 @@ jobs:
       - name: Build
         run: cmake --build build --config Debug --parallel
 
-      - name: Tests
-        run: ctest --test-dir build -C Debug --output-on-failure
+      - name: Tests (three runs; durations show the last finished test case if one crashes)
+        shell: bash
+        run: |
+          set -o pipefail
+          for i in 1 2 3; do
+            echo "=== run $i"
+            build/tests/Debug/sb_tests.exe --duration=true --no-colors=true 2>&1 | grep -vE "^\s*$"
+          done
 
       - name: Try sbtool
         shell: bash

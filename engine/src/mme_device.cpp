@@ -345,6 +345,7 @@ public:
         e.dir = Direction::input;
         DirectSoundCaptureEnumerateW(ds_enum, &e);
         for (auto& d : asio_list()) out.push_back(d);
+        for (auto& d : capture_list()) out.push_back(d);
         return out;
     }
 
@@ -353,6 +354,13 @@ public:
         const int ch = cfg.channels > 0 ? cfg.channels : 2;
         const int buffer = cfg.buffer_frames > 0 ? cfg.buffer_frames : rate / 50;  // 20 ms
         if (cfg.id.rfind("asio:", 0) == 0) return asio_open(dir, cfg, error);
+        if (cfg.id.rfind("app:", 0) == 0 || cfg.id.rfind("loop:", 0) == 0) {
+            if (dir != Direction::input) {
+                error = "app and loopback capture are inputs";
+                return nullptr;
+            }
+            return capture_open(cfg, error);
+        }
         if (cfg.id.rfind("mme:", 0) == 0) {
             const auto p = cfg.id.rfind(':');
             const UINT index = static_cast<UINT>(std::strtoul(cfg.id.c_str() + p + 1, nullptr, 10));

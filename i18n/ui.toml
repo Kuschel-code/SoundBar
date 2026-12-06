@@ -199,6 +199,8 @@ buses = "Buses"
 vban_midi = "VBAN MIDI and serial"
 vban_video = "VBAN video"
 video_none = "No incoming video stream."
+vb_cable_ok = "VB-CABLE found: bus B1 plays into it, apps such as Discord or OBS record it from “CABLE Output”. App sound needs no driver: choose an app as the device of an input."
+virtual_mic_hint = "No virtual microphone yet: install the free VB-CABLE (vb-audio.com). SoundBar then plays bus B1 into it and apps record it from “CABLE Output”. App sound needs no driver: choose an app as the device of an input."
 driver_missing = "The SoundBar virtual devices are not installed: virtual inputs and outputs stay silent. Run the installer again and choose the driver."
 
 [ui.profiles]
