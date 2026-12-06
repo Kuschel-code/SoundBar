@@ -292,6 +292,8 @@
   "ui.settings.vban_out": "Rafuka masu fita",
   "ui.settings.vban_text": "Umarnin nesa (rubutun VBAN)",
   "ui.settings.vban_text_hint": "Adiresoshin da ke cikin jerin ne kawai za su iya aika umarni.",
+  "ui.settings.vban_video": "Bidiyon VBAN",
+  "ui.settings.video_none": "Babu rafin bidiyo mai shigowa.",
   "ui.settings.web_remote": "Sarrafa ta yanar gizo",
   "ui.soundboard.cue": "Saurara tukuna",
   "ui.soundboard.empty": "Fanko",

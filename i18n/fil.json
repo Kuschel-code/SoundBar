@@ -292,6 +292,8 @@
   "ui.settings.vban_out": "Mga papalabas na stream",
   "ui.settings.vban_text": "Mga remote na utos (VBAN text)",
   "ui.settings.vban_text_hint": "Ang mga address lang sa listahan ang puwedeng magpadala ng utos.",
+  "ui.settings.vban_video": "VBAN video",
+  "ui.settings.video_none": "Walang papasok na video stream.",
   "ui.settings.web_remote": "Web remote",
   "ui.soundboard.cue": "Cue",
   "ui.soundboard.empty": "Walang laman",

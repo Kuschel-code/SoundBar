@@ -292,6 +292,8 @@
   "ui.settings.vban_out": "Uitgaande streams",
   "ui.settings.vban_text": "Externe opdrachten (VBAN-tekst)",
   "ui.settings.vban_text_hint": "Alleen adressen uit de lijst mogen opdrachten sturen.",
+  "ui.settings.vban_video": "VBAN-video",
+  "ui.settings.video_none": "Geen inkomende videostream.",
   "ui.settings.web_remote": "Webafstandsbediening",
   "ui.soundboard.cue": "Voorbeluisteren",
   "ui.soundboard.empty": "Leeg",

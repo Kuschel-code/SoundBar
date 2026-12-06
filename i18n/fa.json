@@ -292,6 +292,8 @@
   "ui.settings.vban_out": "جریان‌های خروجی",
   "ui.settings.vban_text": "فرمان‌های از راه دور (متن VBAN)",
   "ui.settings.vban_text_hint": "فقط نشانی‌های فهرست می‌توانند فرمان بفرستند.",
+  "ui.settings.vban_video": "ویدیوی VBAN",
+  "ui.settings.video_none": "جریان ویدیویی ورودی وجود ندارد.",
   "ui.settings.web_remote": "کنترل از راه دور وب",
   "ui.soundboard.cue": "پیش‌شنود",
   "ui.soundboard.empty": "خالی",

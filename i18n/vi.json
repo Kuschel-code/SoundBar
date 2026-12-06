@@ -290,6 +290,8 @@
   "ui.settings.vban_out": "Luồng ra",
   "ui.settings.vban_text": "Lệnh từ xa (văn bản VBAN)",
   "ui.settings.vban_text_hint": "Chỉ các địa chỉ trong danh sách mới được gửi lệnh.",
+  "ui.settings.vban_video": "Video VBAN",
+  "ui.settings.video_none": "Không có luồng video đến.",
   "ui.settings.web_remote": "Điều khiển qua web",
   "ui.soundboard.cue": "Nghe thử",
   "ui.soundboard.empty": "Trống",

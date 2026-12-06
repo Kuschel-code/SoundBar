@@ -92,6 +92,63 @@ std::string serial_packet(const std::string& stream, std::uint32_t frame, std::s
     return p;
 }
 
+std::vector<std::string> frame_packets(const std::string& stream, std::uint32_t frame, std::string_view data, int mbps_index) {
+    std::vector<std::string> out;
+    const std::size_t n = data.empty() ? 1 : (data.size() + kMaxPayload - 1) / kMaxPayload;
+    for (std::size_t i = 0; i < n; ++i) {
+        std::uint8_t type = 0;
+        if (i == 0) type |= 0x01;
+        if (i + 1 == n) type |= 0x04;
+        if (type == 0) type = 0x02;
+        const auto idx = static_cast<int>(i & 0xFFFF);
+        std::string p = header(Protocol::frame, mbps_index, idx & 0xFF, (idx >> 8) & 0xFF, type, stream, frame);
+        p.append(data.substr(i * kMaxPayload, kMaxPayload));
+        out.push_back(std::move(p));
+    }
+    return out;
+}
+
+bool FrameAssembler::feed(const void* packet, std::size_t size, std::string& stream, std::string& out) {
+    const auto* b = static_cast<const unsigned char*>(packet);
+    if (size < kHeaderSize || std::memcmp(b, "VBAN", 4) != 0 || (b[4] & 0xE0) != static_cast<int>(Protocol::frame)) return false;
+    const char* name = reinterpret_cast<const char*>(b + 8);
+    stream.assign(name, strnlen(name, 16));
+    const int idx = b[5] | (b[6] << 8);
+    const int type = b[7] & 0x07;
+    const std::uint32_t frame = std::uint32_t(b[24]) | (std::uint32_t(b[25]) << 8) | (std::uint32_t(b[26]) << 16) | (std::uint32_t(b[27]) << 24);
+    Partial* p = nullptr;
+    for (auto& [s, part] : streams_)
+        if (s == stream) p = &part;
+    if (p == nullptr) {
+        if (streams_.size() >= 16) streams_.erase(streams_.begin());
+        streams_.emplace_back(stream, Partial{});
+        p = &streams_.back().second;
+    }
+    if (type & 0x01) {  // first packet: a new frame starts
+        p->data.clear();
+        p->frame = frame;
+        p->next = 0;
+        p->active = true;
+    }
+    if (!p->active || frame != p->frame || idx != (p->next & 0xFFFF)) {
+        p->active = false;  // missing or foreign packet: drop the frame
+        return false;
+    }
+    p->data.append(reinterpret_cast<const char*>(b + kHeaderSize), size - kHeaderSize);
+    ++p->next;
+    if (p->data.size() > 64u * 1024 * 1024) {
+        p->active = false;
+        return false;
+    }
+    if (type & 0x04) {
+        p->active = false;
+        out = std::move(p->data);
+        p->data.clear();
+        return true;
+    }
+    return false;
+}
+
 std::optional<Header> parse(const void* data, std::size_t size, std::vector<float>* audio, std::string* text, std::string* serial) {
     const auto* b = static_cast<const unsigned char*>(data);
     if (size < kHeaderSize || std::memcmp(b, "VBAN", 4) != 0 || size > kHeaderSize + kMaxPayload) return std::nullopt;

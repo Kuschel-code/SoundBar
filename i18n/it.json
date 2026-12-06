@@ -292,6 +292,8 @@
   "ui.settings.vban_out": "Flussi in uscita",
   "ui.settings.vban_text": "Comandi remoti (testo VBAN)",
   "ui.settings.vban_text_hint": "Solo gli indirizzi nell’elenco possono inviare comandi.",
+  "ui.settings.vban_video": "Video VBAN",
+  "ui.settings.video_none": "Nessun flusso video in ingresso.",
   "ui.settings.web_remote": "Controllo remoto web",
   "ui.soundboard.cue": "Pre-ascolto",
   "ui.soundboard.empty": "Vuoto",

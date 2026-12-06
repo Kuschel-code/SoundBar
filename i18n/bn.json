@@ -292,6 +292,8 @@
   "ui.settings.vban_out": "বহির্গামী স্ট্রিম",
   "ui.settings.vban_text": "রিমোট কমান্ড (VBAN টেক্সট)",
   "ui.settings.vban_text_hint": "শুধু তালিকার ঠিকানাই কমান্ড পাঠাতে পারে।",
+  "ui.settings.vban_video": "VBAN ভিডিও",
+  "ui.settings.video_none": "কোনো আগত ভিডিও স্ট্রিম নেই।",
   "ui.settings.web_remote": "ওয়েব রিমোট",
   "ui.soundboard.cue": "কিউ",
   "ui.soundboard.empty": "খালি",

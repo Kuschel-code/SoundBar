@@ -410,6 +410,24 @@ void Engine::open_ext() {
     }
 }
 
+nlohmann::json Engine::vban_video(const nlohmann::json& req) {
+    // {"action":"streams"} → received video streams; {"action":"frame","stream":"Video1"} → last image (base64)
+    std::lock_guard<std::mutex> lk(video_mutex_);
+    const auto now = std::chrono::steady_clock::now();
+    if (req.value("action", std::string("streams")) == "frame") {
+        const auto it = video_in_.find(req.value("stream", std::string()));
+        if (it == video_in_.end()) return {{"ok", false}, {"error", "no frames from this stream"}};
+        const std::string& d = it->second.data;
+        const bool png = d.size() > 4 && static_cast<unsigned char>(d[0]) == 0x89 && d[1] == 'P';
+        return {{"ok", true}, {"mime", png ? "image/png" : "image/jpeg"}, {"data", base64(d)}, {"count", it->second.count}, {"from", it->second.from}};
+    }
+    nlohmann::json list = nlohmann::json::array();
+    for (const auto& [s, f] : video_in_)
+        list.push_back({{"stream", s}, {"from", f.from}, {"frames", f.count},
+                        {"age_ms", std::chrono::duration_cast<std::chrono::milliseconds>(now - f.at).count()}});
+    return {{"ok", true}, {"streams", list}, {"sending", video_.running()}, {"sent", video_.frames()}};
+}
+
 void Engine::open_vban() {
     const auto flag = [&](const std::string& k) { const auto v = store_->get(k); return v && v->is_boolean() && v->get<bool>(); };
     if (!flag("vban.enable")) return;
@@ -488,6 +506,28 @@ void Engine::open_vban() {
             serial_.write(bytes);
         }
     });
+    vban_.set_frame_handler([this](const std::string& stream, std::string data, const std::string& from) {
+        std::lock_guard<std::mutex> lk(video_mutex_);
+        if (video_in_.size() >= 8 && video_in_.count(stream) == 0) return;
+        auto& f = video_in_[stream];
+        f.data = std::move(data);
+        f.from = from;
+        ++f.count;
+        f.at = std::chrono::steady_clock::now();
+    });
+    video_.stop();
+    if (flag("vban.video.on")) {
+        VideoConfig vc;
+        vc.stream = as_str(store_->get("vban.video.stream"));
+        vc.host = as_str(store_->get("vban.video.ip"));
+        vc.fps = as_int(store_->get("vban.video.fps"), 10);
+        vc.png = as_str(store_->get("vban.video.format")) == "png";
+        vc.quality = as_int(store_->get("vban.video.quality"), 75);
+        if (!vc.host.empty())
+            video_.start(vc, [this](const std::string& stream, const std::string& host, const std::string& image) {
+                vban_.send_frame(stream, host, image);
+            });
+    }
     std::string err;
     vban_.start(engine_rate_, max_block_, outs, ins, tc,
                 [this](const std::string& text, const std::string& from) {
@@ -515,6 +555,7 @@ void Engine::open_vban() {
 void Engine::close_devices() {
     devices_ready_.store(false);
     if (master_) master_->stop();
+    video_.stop();
     vban_.stop();
     serial_.close();
     for (auto& in : inputs_)
@@ -643,6 +684,7 @@ bool Engine::extra_op(const nlohmann::json& req, nlohmann::json& reply, ControlC
     else if (op == "profiles") r = profiles(req);
     else if (op == "macro") r = macro(req);
     else if (op == "device_test") r = device_test(req);
+    else if (op == "vban_video") r = vban_video(req);
     else if (op.rfind("app", 0) == 0) {
         if (!apps_) {
             r = {{"ok", false}, {"error", "the App Manager is not enabled"}, {"apps", nlohmann::json::array()}};

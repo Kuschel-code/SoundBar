@@ -13,9 +13,9 @@ The installer asks for the console design (A channel strips, B matrix, C focus) 
 | 2 | Engine: WASAPI, MME and DirectSound devices, clock master A1, resampler + drift control, mixer, control protocol, web UI, window, App Manager | done – ASIO open (licence) |
 | 3 | Driver `sbaudio.sys`: 8 cables + Hi-Fi cable (8 ch, 8–384 kHz), helper, Device Checker ([docs/driver.md](docs/driver.md)) | built and test-signed in CI; **Microsoft attestation signing needs the publisher's EV certificate**; virtual ASIO and ASIO Bridge open (licence) |
 | 4 | Channel DSP: EQ, 3-band EQ, compressor, gate, limiter, pan, Intellipan, voice modeler, karaoke, bus modes | done |
-| 5 | Reverb, multitap delay, multiband compressor, FX1/FX2, recorder (WAV, BWF, AIFF, FLAC, MP3), VBAN audio, text, MIDI, serial | done – VBAN video open |
+| 5 | Reverb, multitap delay, multiband compressor, FX1/FX2, recorder (WAV, BWF, AIFF, FLAC, MP3), VBAN audio, text, MIDI, serial, video | done |
 | 6 | MIDI learn + feedback, macro buttons, global hotkeys, volume keys, remote DLL, web remote with pairing, MQTT + Home Assistant | done |
-| 7 | Installer with design choice and driver task, profiles, release pipeline | done – translations of new strings into the 29 other languages open |
+| 7 | Installer with design choice and driver task, profiles, release pipeline | done – interface in 31 languages; data-model labels mostly English outside English/German |
 
 What is "open" is tracked in [docs/deviations.md](docs/deviations.md) and the app catalog ([docs/app-catalog.md](docs/app-catalog.md)).
 

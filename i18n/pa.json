@@ -292,6 +292,8 @@
   "ui.settings.vban_out": "ਜਾਣ ਵਾਲੀਆਂ ਸਟ੍ਰੀਮਾਂ",
   "ui.settings.vban_text": "ਰਿਮੋਟ ਕਮਾਂਡਾਂ (VBAN ਟੈਕਸਟ)",
   "ui.settings.vban_text_hint": "ਸਿਰਫ਼ ਸੂਚੀ ਦੇ ਪਤੇ ਹੀ ਕਮਾਂਡਾਂ ਭੇਜ ਸਕਦੇ ਹਨ।",
+  "ui.settings.vban_video": "VBAN ਵੀਡੀਓ",
+  "ui.settings.video_none": "ਕੋਈ ਆਉਣ ਵਾਲੀ ਵੀਡੀਓ ਸਟ੍ਰੀਮ ਨਹੀਂ।",
   "ui.settings.web_remote": "ਵੈੱਬ ਰਿਮੋਟ",
   "ui.soundboard.cue": "ਪਹਿਲਾਂ ਸੁਣੋ",
   "ui.soundboard.empty": "ਖਾਲੀ",

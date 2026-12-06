@@ -292,6 +292,8 @@
   "ui.settings.vban_out": "Giden akışlar",
   "ui.settings.vban_text": "Uzak komutlar (VBAN metni)",
   "ui.settings.vban_text_hint": "Yalnızca listedeki adresler komut gönderebilir.",
+  "ui.settings.vban_video": "VBAN video",
+  "ui.settings.video_none": "Gelen video akışı yok.",
   "ui.settings.web_remote": "Web uzaktan kumanda",
   "ui.soundboard.cue": "Ön dinleme",
   "ui.soundboard.empty": "Boş",

@@ -18,7 +18,7 @@ constexpr std::size_t kHeaderSize = 28;
 constexpr std::size_t kMaxPayload = 1436;
 constexpr int kMaxSamples = 256;
 
-enum class Protocol : std::uint8_t { audio = 0x00, serial = 0x20, text = 0x40, service = 0x60 };
+enum class Protocol : std::uint8_t { audio = 0x00, serial = 0x20, text = 0x40, service = 0x60, frame = 0x80 };
 
 // Index of a sample rate in the VBAN table, or -1 if the rate cannot be expressed.
 int rate_index(int sample_rate);
@@ -47,6 +47,26 @@ std::string text_packet(const std::string& stream, std::uint32_t frame, std::str
 int baud_index(int baud);
 int baud_from_index(int index);
 std::string serial_packet(const std::string& stream, std::uint32_t frame, std::string_view bytes, int baud, bool midi);
+
+// FRAME sub-protocol (VBAN revision 13): a large buffer – e.g. a JPG/PNG image of the "VIDEO1" stream –
+// split into packets numbered in format_nbs/format_nbc, format_bit = 0x01 first, 0x02 next, 0x04 last
+// (one-packet frames carry 0x05). format_SR holds a bit-rate index (9 = 12 Mbps, the VB-Audio default).
+std::vector<std::string> frame_packets(const std::string& stream, std::uint32_t frame, std::string_view data, int mbps_index = 9);
+
+// Rebuilds frames per stream; a frame with a missing packet is dropped.
+class FrameAssembler {
+public:
+    // Feeds one packet (the whole UDP datagram). Returns true when `out` holds a complete frame.
+    bool feed(const void* packet, std::size_t size, std::string& stream, std::string& out);
+private:
+    struct Partial {
+        std::string data;
+        std::uint32_t frame = 0;
+        int next = 0;
+        bool active = false;
+    };
+    std::vector<std::pair<std::string, Partial>> streams_;
+};
 
 // Parses a packet. Audio samples are converted to float and appended to `audio` (interleaved);
 // text payloads go to `text`. nullopt for anything that is not a valid VBAN packet.

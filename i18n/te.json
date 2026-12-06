@@ -292,6 +292,8 @@
   "ui.settings.vban_out": "వెళ్లే స్ట్రీమ్‌లు",
   "ui.settings.vban_text": "రిమోట్ ఆదేశాలు (VBAN టెక్స్ట్)",
   "ui.settings.vban_text_hint": "జాబితాలోని చిరునామాలు మాత్రమే ఆదేశాలు పంపగలవు.",
+  "ui.settings.vban_video": "VBAN వీడియో",
+  "ui.settings.video_none": "వచ్చే వీడియో స్ట్రీమ్ లేదు.",
   "ui.settings.web_remote": "వెబ్ రిమోట్",
   "ui.soundboard.cue": "ముందుగా వినండి",
   "ui.soundboard.empty": "ఖాళీ",

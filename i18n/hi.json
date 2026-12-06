@@ -292,6 +292,8 @@
   "ui.settings.vban_out": "जाने वाली स्ट्रीम",
   "ui.settings.vban_text": "रिमोट कमांड (VBAN टेक्स्ट)",
   "ui.settings.vban_text_hint": "केवल सूची के पते ही कमांड भेज सकते हैं।",
+  "ui.settings.vban_video": "VBAN वीडियो",
+  "ui.settings.video_none": "कोई आने वाली वीडियो स्ट्रीम नहीं।",
   "ui.settings.web_remote": "वेब रिमोट",
   "ui.soundboard.cue": "क्यू",
   "ui.soundboard.empty": "खाली",

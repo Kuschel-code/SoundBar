@@ -76,9 +76,30 @@ function network(scope, ctx) {
     h('h3', null, t('ui.settings.vban_out')),
     paramTable(scope, ctx, 'vban.out[*]', { fields: ['on', 'name', 'ip', 'port', 'sr', 'channels', 'bits', 'route'] }),
     h('h3', null, t('ui.settings.vban_midi')), paramRows(scope, ctx, ['vban.midi', 'vban.serial']),
+    h('h3', null, t('ui.settings.vban_video')), paramRows(scope, ctx, ['vban.video']), videoPreview(scope, ctx),
     h('h3', null, t('ui.settings.vban_text')),
     h('p', { class: 'sb-hint' }, t('ui.settings.vban_text_hint')),
     paramRows(scope, ctx, ['vban.text']));
+}
+
+// Last image of every incoming VBAN video stream (FRAME sub-protocol), refreshed once per second.
+function videoPreview(scope, ctx) {
+  const box = h('div', { class: 'sb-video' }, h('p', { class: 'sb-hint' }, t('ui.settings.video_none')));
+  const poll = async () => {
+    const r = await ctx.conn.request('vban_video', { action: 'streams' });
+    const streams = r.streams || [];
+    if (!streams.length) return;
+    const items = await Promise.all(streams.map(async (s) => {
+      const f = await ctx.conn.request('vban_video', { action: 'frame', stream: s.stream });
+      return h('figure', null, f.ok ? h('img', { src: `data:${f.mime};base64,${f.data}`, alt: s.stream }) : null,
+        h('figcaption', { class: 'sb-hint' }, `${s.stream} · ${s.from} · ${s.frames}`));
+    }));
+    box.replaceChildren(...items);
+  };
+  poll();
+  const id = setInterval(poll, 1000);
+  scope.add(() => clearInterval(id));
+  return box;
 }
 
 const MIDI_MODES = ['absolute', 'toggle', 'momentary', 'push_to_talk'];

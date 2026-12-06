@@ -292,6 +292,8 @@
   "ui.settings.vban_out": "જતી સ્ટ્રીમ",
   "ui.settings.vban_text": "રિમોટ આદેશો (VBAN ટેક્સ્ટ)",
   "ui.settings.vban_text_hint": "ફક્ત યાદીમાંનાં સરનામાં જ આદેશ મોકલી શકે છે.",
+  "ui.settings.vban_video": "VBAN વિડિયો",
+  "ui.settings.video_none": "કોઈ આવતી વિડિયો સ્ટ્રીમ નથી.",
   "ui.settings.web_remote": "વેબ રિમોટ",
   "ui.soundboard.cue": "પૂર્વશ્રવણ",
   "ui.soundboard.empty": "ખાલી",

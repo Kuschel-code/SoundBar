@@ -290,6 +290,8 @@
   "ui.settings.vban_out": "송신 스트림",
   "ui.settings.vban_text": "원격 명령(VBAN 텍스트)",
   "ui.settings.vban_text_hint": "목록에 있는 주소만 명령을 보낼 수 있습니다.",
+  "ui.settings.vban_video": "VBAN 비디오",
+  "ui.settings.video_none": "수신 중인 비디오 스트림이 없습니다.",
   "ui.settings.web_remote": "웹 리모컨",
   "ui.soundboard.cue": "큐",
   "ui.soundboard.empty": "비어 있음",

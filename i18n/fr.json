@@ -292,6 +292,8 @@
   "ui.settings.vban_out": "Flux sortants",
   "ui.settings.vban_text": "Commandes à distance (texte VBAN)",
   "ui.settings.vban_text_hint": "Seules les adresses de la liste peuvent envoyer des commandes.",
+  "ui.settings.vban_video": "Vidéo VBAN",
+  "ui.settings.video_none": "Aucun flux vidéo entrant.",
   "ui.settings.web_remote": "Télécommande web",
   "ui.soundboard.cue": "Pré-écoute",
   "ui.soundboard.empty": "Vide",

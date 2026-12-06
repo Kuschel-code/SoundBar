@@ -290,6 +290,8 @@
   "ui.settings.vban_out": "送信ストリーム",
   "ui.settings.vban_text": "リモートコマンド（VBAN テキスト）",
   "ui.settings.vban_text_hint": "一覧にあるアドレスだけがコマンドを送信できます。",
+  "ui.settings.vban_video": "VBAN ビデオ",
+  "ui.settings.video_none": "受信中のビデオストリームはありません。",
   "ui.settings.web_remote": "Web リモート",
   "ui.soundboard.cue": "キュー",
   "ui.soundboard.empty": "空き",

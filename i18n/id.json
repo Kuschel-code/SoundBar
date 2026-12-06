@@ -290,6 +290,8 @@
   "ui.settings.vban_out": "Aliran keluar",
   "ui.settings.vban_text": "Perintah jarak jauh (teks VBAN)",
   "ui.settings.vban_text_hint": "Hanya alamat dalam daftar yang boleh mengirim perintah.",
+  "ui.settings.vban_video": "Video VBAN",
+  "ui.settings.video_none": "Tidak ada aliran video masuk.",
   "ui.settings.web_remote": "Remote web",
   "ui.soundboard.cue": "Pratinjau suara",
   "ui.soundboard.empty": "Kosong",

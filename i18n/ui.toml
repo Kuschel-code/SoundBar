@@ -197,6 +197,8 @@ mbcomp = "Multiband compressor (in the delay slot)"
 ext_fx = "External effects FX1/FX2"
 buses = "Buses"
 vban_midi = "VBAN MIDI and serial"
+vban_video = "VBAN video"
+video_none = "No incoming video stream."
 driver_missing = "The SoundBar virtual devices are not installed: virtual inputs and outputs stay silent. Run the installer again and choose the driver."
 
 [ui.profiles]

@@ -296,6 +296,8 @@
   "ui.settings.vban_out": "Вихідні потоки",
   "ui.settings.vban_text": "Віддалені команди (текст VBAN)",
   "ui.settings.vban_text_hint": "Команди можуть надсилати лише адреси зі списку.",
+  "ui.settings.vban_video": "Відео VBAN",
+  "ui.settings.video_none": "Немає вхідного відеопотоку.",
   "ui.settings.web_remote": "Веб-пульт",
   "ui.soundboard.cue": "Прослуховування",
   "ui.soundboard.empty": "Порожньо",

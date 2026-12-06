@@ -10,6 +10,7 @@
 #include "sb/engine/engine.hpp"
 #include "sb/engine/hotkeys.hpp"
 #include "sb/engine/serial_bridge.hpp"
+#include "sb/engine/vban_video.hpp"
 #include "sb/vban.hpp"
 
 namespace fs = std::filesystem;
@@ -184,4 +185,38 @@ TEST_CASE("VBAN serial packets and MIDI parsing") {
     CHECK(got[1] == std::array<int, 3>{0xB0, 8, 0x7f});
     CHECK(got[2] == std::array<int, 3>{0xC1, 5, 0});
     CHECK(got[3] == std::array<int, 3>{0x90, 0x3c, 0x40});
+}
+
+TEST_CASE("VBAN FRAME packets (video) and reassembly") {
+    std::string img(5000, '\0');
+    for (std::size_t i = 0; i < img.size(); ++i) img[i] = static_cast<char>(i * 7);
+    const auto pk = sb::vban::frame_packets("Video1", 42, img);
+    REQUIRE(pk.size() == 4);  // 1436 × 3 + 692
+    CHECK(static_cast<unsigned char>(pk[0][4]) == 0x89);  // FRAME, 12 Mbps index
+    CHECK(pk[0][7] == 0x01);
+    CHECK(pk[1][7] == 0x02);
+    CHECK(pk[3][7] == 0x04);
+    CHECK(static_cast<unsigned char>(pk[2][5]) == 2);
+    sb::vban::FrameAssembler a;
+    std::string stream, out;
+    for (std::size_t i = 0; i < pk.size(); ++i) {
+        const bool done = a.feed(pk[i].data(), pk[i].size(), stream, out);
+        CHECK(done == (i + 1 == pk.size()));
+    }
+    CHECK(stream == "Video1");
+    CHECK(out == img);
+    // A lost packet drops the frame; the next frame is complete again.
+    const auto pk2 = sb::vban::frame_packets("Video1", 43, img);
+    out.clear();
+    CHECK_FALSE(a.feed(pk2[0].data(), pk2[0].size(), stream, out));
+    CHECK_FALSE(a.feed(pk2[2].data(), pk2[2].size(), stream, out));
+    CHECK_FALSE(a.feed(pk2[3].data(), pk2[3].size(), stream, out));
+    CHECK(out.empty());
+    const auto one = sb::vban::frame_packets("Video1", 44, std::string("tiny"));
+    REQUIRE(one.size() == 1);
+    CHECK(one[0][7] == 0x05);
+    CHECK(a.feed(one[0].data(), one[0].size(), stream, out));
+    CHECK(out == "tiny");
+    CHECK(sb::engine::base64("Man") == "TWFu");
+    CHECK(sb::engine::base64("Ma") == "TWE=");
 }

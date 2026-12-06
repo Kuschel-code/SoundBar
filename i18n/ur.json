@@ -292,6 +292,8 @@
   "ui.settings.vban_out": "جانے والی اسٹریمز",
   "ui.settings.vban_text": "ریموٹ کمانڈز (VBAN متن)",
   "ui.settings.vban_text_hint": "صرف فہرست کے پتے کمانڈ بھیج سکتے ہیں۔",
+  "ui.settings.vban_video": "VBAN ویڈیو",
+  "ui.settings.video_none": "کوئی آنے والی ویڈیو اسٹریم نہیں۔",
   "ui.settings.web_remote": "ویب ریموٹ",
   "ui.soundboard.cue": "پیشگی سننا",
   "ui.soundboard.empty": "خالی",

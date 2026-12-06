@@ -292,6 +292,8 @@
   "ui.settings.vban_out": "Mitiririko inayotoka",
   "ui.settings.vban_text": "Amri za mbali (maandishi ya VBAN)",
   "ui.settings.vban_text_hint": "Anwani zilizo kwenye orodha tu ndizo zinaweza kutuma amri.",
+  "ui.settings.vban_video": "Video ya VBAN",
+  "ui.settings.video_none": "Hakuna mtiririko wa video unaoingia.",
   "ui.settings.web_remote": "Udhibiti wa wavuti",
   "ui.soundboard.cue": "Sikiliza kwanza",
   "ui.soundboard.empty": "Tupu",

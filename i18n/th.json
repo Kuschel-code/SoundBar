@@ -290,6 +290,8 @@
   "ui.settings.vban_out": "สตรีมขาออก",
   "ui.settings.vban_text": "คำสั่งระยะไกล (ข้อความ VBAN)",
   "ui.settings.vban_text_hint": "เฉพาะที่อยู่ในรายการเท่านั้นที่ส่งคำสั่งได้",
+  "ui.settings.vban_video": "วิดีโอ VBAN",
+  "ui.settings.video_none": "ไม่มีสตรีมวิดีโอขาเข้า",
   "ui.settings.web_remote": "รีโมตผ่านเว็บ",
   "ui.soundboard.cue": "ฟังก่อน",
   "ui.soundboard.empty": "ว่าง",

@@ -300,6 +300,8 @@
   "ui.settings.vban_out": "التدفقات الصادرة",
   "ui.settings.vban_text": "أوامر عن بُعد (نص VBAN)",
   "ui.settings.vban_text_hint": "يمكن فقط للعناوين الموجودة في القائمة إرسال الأوامر.",
+  "ui.settings.vban_video": "فيديو VBAN",
+  "ui.settings.video_none": "لا يوجد تدفق فيديو وارد.",
   "ui.settings.web_remote": "التحكم عبر الويب",
   "ui.soundboard.cue": "الاستماع المسبق",
   "ui.soundboard.empty": "فارغ",

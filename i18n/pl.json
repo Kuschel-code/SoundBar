@@ -296,6 +296,8 @@
   "ui.settings.vban_out": "Strumienie wychodzące",
   "ui.settings.vban_text": "Polecenia zdalne (tekst VBAN)",
   "ui.settings.vban_text_hint": "Polecenia mogą wysyłać tylko adresy z listy.",
+  "ui.settings.vban_video": "Wideo VBAN",
+  "ui.settings.video_none": "Brak przychodzącego strumienia wideo.",
   "ui.settings.web_remote": "Pilot przez przeglądarkę",
   "ui.soundboard.cue": "Odsłuch",
   "ui.soundboard.empty": "Pusty",

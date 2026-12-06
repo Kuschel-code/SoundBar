@@ -13,6 +13,7 @@
 #include <vector>
 
 #include "sb/engine/ports.hpp"
+#include "sb/vban.hpp"
 #include "sb/recorder.hpp"
 
 namespace sb::engine {
@@ -45,6 +46,11 @@ public:
     // Serial packets (MIDI or COM bridge): stream name, payload bytes, MIDI flag. Called on the receive thread.
     using SerialHandler = std::function<void(const std::string& stream, const std::string& bytes, bool midi)>;
     void set_serial_handler(SerialHandler h) { on_serial_ = std::move(h); }
+    // Complete FRAME buffers (VBAN video images): stream, data, sender IP. Called on the receive thread.
+    using FrameHandler = std::function<void(const std::string& stream, std::string data, const std::string& from)>;
+    void set_frame_handler(FrameHandler h) { on_frame_ = std::move(h); }
+    // Sends one frame (split into FRAME packets) to host:port.
+    bool send_frame(const std::string& stream, const std::string& host, std::string_view data, int port = 6980);
     // Sends raw serial/MIDI bytes to host:port (any thread).
     bool send_serial(const std::string& stream, const std::string& host, std::string_view bytes, int baud, bool midi, int port = 6980);
 
@@ -84,6 +90,10 @@ private:
     VbanTextConfig text_;
     TextHandler on_text_;
     SerialHandler on_serial_;
+    FrameHandler on_frame_;
+    vban::FrameAssembler frames_in_;
+    std::mutex frames_mutex_;
+    std::uint32_t frame_out_ = 0;
     std::mutex serial_mutex_;
     std::intptr_t serial_sock_ = -1;
     std::uint32_t serial_frame_ = 0;

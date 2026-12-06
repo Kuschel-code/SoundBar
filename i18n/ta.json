@@ -292,6 +292,8 @@
   "ui.settings.vban_out": "வெளிச்செல்லும் ஸ்ட்ரீம்கள்",
   "ui.settings.vban_text": "தொலைக் கட்டளைகள் (VBAN உரை)",
   "ui.settings.vban_text_hint": "பட்டியலில் உள்ள முகவரிகள் மட்டுமே கட்டளைகளை அனுப்பலாம்.",
+  "ui.settings.vban_video": "VBAN வீடியோ",
+  "ui.settings.video_none": "உள்வரும் வீடியோ ஸ்ட்ரீம் இல்லை.",
   "ui.settings.web_remote": "வலை ரிமோட்",
   "ui.soundboard.cue": "முன்கேட்பு",
   "ui.soundboard.empty": "காலி",

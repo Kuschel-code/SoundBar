@@ -290,6 +290,8 @@
   "ui.settings.vban_out": "傳出串流",
   "ui.settings.vban_text": "遠端命令（VBAN 文字）",
   "ui.settings.vban_text_hint": "只有清單中的位址可以傳送命令。",
+  "ui.settings.vban_video": "VBAN 視訊",
+  "ui.settings.video_none": "沒有傳入的視訊串流。",
   "ui.settings.web_remote": "網頁遙控",
   "ui.soundboard.cue": "監聽",
   "ui.soundboard.empty": "空白",
