@@ -62,6 +62,9 @@ public:
     dsp::StripDspParams* strip_dsp(int s);
     dsp::BusDspParams* bus_dsp(int b);
     float strip_gain_reduction_db(int s);
+    // Loudness in LUFS (momentary 400 ms or short-term 3 s); −144 = silence.
+    float strip_lufs(int s, bool short_term);
+    float bus_lufs(int b, bool short_term);
     dsp::FxParams* fx();
 
     // Peak (linear) since the last call, per channel.

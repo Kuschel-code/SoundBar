@@ -1,0 +1,207 @@
+#include <doctest/doctest.h>
+
+#include <cmath>
+#include <vector>
+
+#include "sb/dsp.hpp"
+
+using namespace sb::dsp;
+
+namespace {
+constexpr double kPi = 3.14159265358979323846;
+constexpr double fs = 48000;
+
+std::vector<float> sine(double f, double amp, int frames, int channels = 2) {
+    std::vector<float> v(static_cast<std::size_t>(frames * channels));
+    for (int i = 0; i < frames; ++i)
+        for (int c = 0; c < channels; ++c) v[static_cast<std::size_t>(i * channels + c)] = static_cast<float>(amp * std::sin(2 * kPi * f * i / fs));
+    return v;
+}
+
+double rms_db(const std::vector<float>& v, int channels, int from_frame) {
+    double s = 0;
+    std::size_t n = 0;
+    for (std::size_t i = static_cast<std::size_t>(from_frame * channels); i < v.size(); i += static_cast<std::size_t>(channels)) {
+        s += static_cast<double>(v[i]) * v[i];
+        ++n;
+    }
+    return 10 * std::log10(s / static_cast<double>(n) + 1e-30);
+}
+
+double peak(const std::vector<float>& v, int from) {
+    double p = 0;
+    for (std::size_t i = static_cast<std::size_t>(from); i < v.size(); ++i) p = std::max(p, static_cast<double>(std::fabs(v[i])));
+    return p;
+}
+}  // namespace
+
+TEST_CASE("De-esser lowers sibilance but leaves the body of the voice alone") {
+    ToolsParams p;
+    p.deess_on.store(true);
+    p.deess_freq.store(6500);
+    p.deess_threshold.store(-30);
+    p.deess_reduction.store(-9);
+    DeEsser d;
+    d.prepare(fs, 2);
+    auto hiss = sine(6500, 0.3, 48000);
+    d.process(p, hiss.data(), 48000, 2);
+    CHECK(rms_db(hiss, 2, 24000) < rms_db(sine(6500, 0.3, 48000), 2, 24000) - 5.0);
+    DeEsser d2;
+    d2.prepare(fs, 2);
+    auto body = sine(200, 0.3, 48000);
+    d2.process(p, body.data(), 48000, 2);
+    CHECK(std::fabs(rms_db(body, 2, 24000) - rms_db(sine(200, 0.3, 48000), 2, 24000)) < 0.5);
+    p.deess_on.store(false);
+    auto same = sine(6500, 0.3, 4800);
+    const auto ref = same;
+    DeEsser d3;
+    d3.prepare(fs, 2);
+    d3.process(p, same.data(), 4800, 2);
+    CHECK(same == ref);
+}
+
+TEST_CASE("Expander lowers quiet signals, loud ones pass") {
+    ToolsParams p;
+    p.exp_on.store(true);
+    p.exp_threshold.store(-40);
+    p.exp_ratio.store(3);
+    Expander e;
+    e.prepare(fs);
+    auto quiet = sine(500, 0.0032, 96000);  // about −50 dBFS
+    e.process(p, quiet.data(), 96000, 2);
+    CHECK(rms_db(quiet, 2, 48000) < rms_db(sine(500, 0.0032, 96000), 2, 48000) - 10.0);
+    Expander e2;
+    e2.prepare(fs);
+    auto loud = sine(500, 0.3, 96000);
+    e2.process(p, loud.data(), 96000, 2);
+    CHECK(std::fabs(rms_db(loud, 2, 48000) - rms_db(sine(500, 0.3, 96000), 2, 48000)) < 0.5);
+}
+
+TEST_CASE("Exciter adds high frequency content, saturation bends the waveform") {
+    ToolsParams p;
+    p.exc_amount.store(100);
+    p.exc_freq.store(3000);
+    p.exc_harmonics.store(2);
+    Exciter x;
+    x.prepare(fs, 2);
+    auto s = sine(4000, 0.3, 48000);
+    const auto ref = s;
+    x.process(p, s.data(), 48000, 2);
+    CHECK(s != ref);
+    for (float v : s) CHECK(std::isfinite(v));
+    ToolsParams q;
+    q.sat_drive.store(24);
+    Saturation sat;
+    auto t = sine(200, 0.5, 4800);
+    sat.process(q, t.data(), 4800, 2);
+    CHECK(peak(t, 0) <= 0.26);   // tanh limit 1 × make-up of −12 dB
+    CHECK(peak(t, 0) > 0.2);
+    q.sat_drive.store(0);
+    auto u = sine(200, 0.5, 4800);
+    const auto uref = u;
+    sat.process(q, u.data(), 4800, 2);
+    CHECK(u == uref);  // 0 dB drive = off
+}
+
+TEST_CASE("Ducker lowers the channel while the trigger is loud") {
+    ToolsParams p;
+    p.duck_on.store(true);
+    p.duck_depth.store(-12);
+    p.duck_threshold.store(-40);
+    p.duck_attack.store(10);
+    p.duck_release.store(200);
+    Ducker d;
+    d.prepare(fs);
+    auto a = sine(1000, 0.3, 48000);
+    d.process(p, -10.0f, a.data(), 48000, 2);
+    const double down = rms_db(sine(1000, 0.3, 48000), 2, 24000) - rms_db(a, 2, 24000);
+    CHECK(down > 10.0);
+    CHECK(down < 13.0);
+    Ducker d2;
+    d2.prepare(fs);
+    auto b = sine(1000, 0.3, 48000);
+    d2.process(p, -80.0f, b.data(), 48000, 2);
+    CHECK(std::fabs(rms_db(b, 2, 0) - rms_db(sine(1000, 0.3, 48000), 2, 0)) < 0.1);
+}
+
+TEST_CASE("Loudness measures a stereo sine near the R128 value and normalization raises a quiet channel") {
+    Loudness l;
+    l.prepare(fs, 2);
+    auto s = sine(1000, 0.1, 96000);  // −20 dBFS on both channels → about −20.7 LUFS
+    l.measure(s.data(), 96000, 2);
+    CHECK(l.short_term() == doctest::Approx(-20.7).epsilon(0.05));
+    CHECK(l.momentary() == doctest::Approx(-20.7).epsilon(0.05));
+    ToolsParams p;
+    p.loud_on.store(true);
+    p.loud_target.store(-16);
+    p.loud_max_gain.store(12);
+    p.loud_speed.store(2);
+    LoudNorm n;
+    n.prepare(fs);
+    for (int i = 0; i < 20; ++i) {
+        auto b = sine(1000, 0.1, 48000);
+        n.process(p, l.short_term(), b.data(), 48000, 2);
+    }
+    CHECK(n.gain_db() > 4.0);
+    CHECK(n.gain_db() <= 12.01);
+    p.loud_on.store(false);
+    auto off = sine(1000, 0.1, 480);
+    const auto ref = off;
+    n.process(p, l.short_term(), off.data(), 480, 2);
+    CHECK(off == ref);
+}
+
+TEST_CASE("Crossfeed mixes some of each side into the other, bass shaker keeps only the lows") {
+    BusToolsParams p;
+    p.crossfeed_on.store(true);
+    p.crossfeed_level.store(100);
+    p.crossfeed_cutoff.store(700);
+    Crossfeed c;
+    c.prepare(fs);
+    std::vector<float> lr(48000 * 2, 0.0f);
+    for (int i = 0; i < 48000; ++i) lr[static_cast<std::size_t>(2 * i)] = static_cast<float>(0.5 * std::sin(2 * kPi * 300 * i / fs));  // left only
+    c.process(p, lr.data(), 48000, 2);
+    double right = 0;
+    for (int i = 4800; i < 48000; ++i) right = std::max(right, static_cast<double>(std::fabs(lr[static_cast<std::size_t>(2 * i + 1)])));
+    CHECK(right > 0.05);
+    p.crossfeed_on.store(false);
+    std::vector<float> off(480 * 2, 0.0f);
+    off[0] = 1.0f;
+    c.process(p, off.data(), 480, 2);
+    CHECK(off[1] == 0.0f);
+
+    BusToolsParams q;
+    q.shaker.store(true);
+    q.shaker_lowpass.store(80);
+    q.shaker_stages.store(4);
+    q.shaker_comp.store(0);
+    Shaker sh;
+    sh.prepare(fs, 2);
+    auto low = sine(40, 0.5, 48000);
+    auto high = sine(2000, 0.5, 48000);
+    sh.process(q, low.data(), 48000, 2);
+    Shaker sh2;
+    sh2.prepare(fs, 2);
+    sh2.process(q, high.data(), 48000, 2);
+    CHECK(rms_db(low, 2, 24000) > rms_db(sine(40, 0.5, 48000), 2, 24000) - 3.0);
+    CHECK(rms_db(high, 2, 24000) < rms_db(sine(2000, 0.5, 48000), 2, 24000) - 60.0);
+}
+
+TEST_CASE("The strip chain runs all tools without producing garbage") {
+    StripDspParams p;
+    p.tools.deess_on.store(true);
+    p.tools.exp_on.store(true);
+    p.tools.exc_amount.store(50);
+    p.tools.sat_drive.store(6);
+    p.tools.loud_on.store(true);
+    p.tools.duck_on.store(true);
+    StripChain chain;
+    chain.prepare(fs, 2);
+    for (int i = 0; i < 10; ++i) {
+        auto b = sine(800, 0.2, 4800);
+        chain.pre_fader(p, b.data(), 4800, 2, -20.0f);
+        for (float v : b) CHECK(std::isfinite(v));
+    }
+    CHECK(chain.level_db() < 0.0f);
+    CHECK(chain.lufs_momentary() > -60.0f);
+}

@@ -95,7 +95,42 @@ bool apply_strip_dsp(dsp::StripDspParams& d, const std::string& pattern, const s
         d.tone.karaoke.store(m == "k_m" ? 1 : m == "k_1" ? 2 : m == "k_2" ? 3 : m == "k_v" ? 4 : 0);
     } else if (rest == "karaoke.low_hz") d.tone.kar_low.store(num(v));
     else if (rest == "karaoke.high_hz") d.tone.kar_high.store(num(v));
-    else return false;
+    else if (rest == "deesser.on") d.tools.deess_on.store(flag(v));
+    else if (rest == "deesser.freq") d.tools.deess_freq.store(num(v));
+    else if (rest == "deesser.threshold") d.tools.deess_threshold.store(num(v));
+    else if (rest == "deesser.reduction") d.tools.deess_reduction.store(num(v));
+    else if (rest == "expander.on") d.tools.exp_on.store(flag(v));
+    else if (rest == "expander.threshold") d.tools.exp_threshold.store(num(v));
+    else if (rest == "expander.ratio") d.tools.exp_ratio.store(num(v));
+    else if (rest == "expander.attack") d.tools.exp_attack.store(num(v));
+    else if (rest == "expander.release") d.tools.exp_release.store(num(v));
+    else if (rest == "exciter.amount") d.tools.exc_amount.store(num(v));
+    else if (rest == "exciter.freq") d.tools.exc_freq.store(num(v));
+    else if (rest == "exciter.harmonics") {
+        const std::string m = v.is_string() ? v.get<std::string>() : "even";
+        d.tools.exc_harmonics.store(m == "odd" ? 0 : m == "both" ? 2 : 1);
+    } else if (rest == "saturation.drive") d.tools.sat_drive.store(num(v));
+    else if (rest == "saturation.mix") d.tools.sat_mix.store(num(v));
+    else if (rest == "saturation.kind") {
+        const std::string m = v.is_string() ? v.get<std::string>() : "tape";
+        d.tools.sat_kind.store(m == "tube" ? 1 : m == "soft" ? 2 : 0);
+    } else if (rest == "duck.on") d.tools.duck_on.store(flag(v));
+    else if (rest == "duck.source") {
+        // "1" … "n" = number of the trigger strip (counted over all strips); empty = none
+        const int n = v.is_string() ? std::atoi(v.get<std::string>().c_str()) : (v.is_number() ? v.get<int>() : 0);
+        d.tools.duck_source.store(n >= 1 ? n - 1 : -1);
+    } else if (rest == "duck.depth") d.tools.duck_depth.store(num(v));
+    else if (rest == "duck.threshold") d.tools.duck_threshold.store(num(v));
+    else if (rest == "duck.attack") d.tools.duck_attack.store(num(v));
+    else if (rest == "duck.hold") d.tools.duck_hold.store(num(v));
+    else if (rest == "duck.release") d.tools.duck_release.store(num(v));
+    else if (rest == "loudnorm.on") d.tools.loud_on.store(flag(v));
+    else if (rest == "loudnorm.target") d.tools.loud_target.store(num(v));
+    else if (rest == "loudnorm.max_gain") d.tools.loud_max_gain.store(num(v));
+    else if (rest == "loudnorm.speed") {
+        const std::string m = v.is_string() ? v.get<std::string>() : "slow";
+        d.tools.loud_speed.store(m == "fast" ? 2 : m == "medium" ? 1 : 0);
+    } else return false;
     return true;
 }
 
@@ -110,6 +145,15 @@ bool apply_bus_dsp(dsp::BusDspParams& d, const std::string& pattern, const std::
     else if (rest == "mode") d.mode.store(static_cast<int>(dsp::bus_mode_from(v.is_string() ? v.get<std::string>().c_str() : "normal")));
     else if (rest == "eq.on") d.eq.on.store(flag(v));
     else if (rest.rfind("eq.ch[].cell[].", 0) == 0) return apply_eq(d.eq, rest.substr(15), idx, 1, v);
+    else if (rest == "crossfeed.on") d.tools.crossfeed_on.store(flag(v));
+    else if (rest == "crossfeed.level") d.tools.crossfeed_level.store(num(v));
+    else if (rest == "crossfeed.cutoff") d.tools.crossfeed_cutoff.store(num(v));
+    else if (rest == "type") d.tools.shaker.store(v.is_string() && v.get<std::string>() == "shaker");
+    else if (rest == "shaker.lowpass") d.tools.shaker_lowpass.store(num(v));
+    else if (rest == "shaker.slope") d.tools.shaker_stages.store(stages_of(v));
+    else if (rest == "shaker.comp") d.tools.shaker_comp.store(num(v));
+    else if (rest == "shaker.delay") d.tools.shaker_delay.store(num(v));
+    else if (rest == "autoeq.preamp") d.tools.preamp.store(num(v));
     else return false;
     return true;
 }
@@ -122,10 +166,17 @@ const char* const kStripKeys[] = {"gain", "mute", "solo", "mono", "in.trim", "in
                                   "send.fx1_post", "send.fx2_post",
                                   "ip_color.x", "ip_color.y", "ip_mod.x", "ip_mod.y", "voice.on", "voice.pitch", "voice.formant",
                                   "voice.drywet", "eq3.bass", "eq3.mid", "eq3.treble", "eq3.bass_freq", "eq3.mid_freq",
-                                  "eq3.treble_freq", "karaoke.mode", "karaoke.low_hz", "karaoke.high_hz"};
+                                  "eq3.treble_freq", "karaoke.mode", "karaoke.low_hz", "karaoke.high_hz",
+                                  "deesser.on", "deesser.freq", "deesser.threshold", "deesser.reduction", "expander.on",
+                                  "expander.threshold", "expander.ratio", "expander.attack", "expander.release", "exciter.amount",
+                                  "exciter.freq", "exciter.harmonics", "saturation.drive", "saturation.mix", "saturation.kind",
+                                  "duck.on", "duck.source", "duck.depth", "duck.threshold", "duck.attack", "duck.hold", "duck.release",
+                                  "loudnorm.on", "loudnorm.target", "loudnorm.max_gain", "loudnorm.speed"};
 const char* const kEqCellKeys[] = {"on", "type", "slope", "freq", "gain", "q"};
 const char* const kStripBusKeys[] = {"route", "layer", "layer_post"};
-const char* const kBusKeys[] = {"gain", "mute", "mono", "limit", "delay", "eq.on", "ret.reverb", "ret.delay", "mode", "ret.fx1", "ret.fx2"};
+const char* const kBusKeys[] = {"gain", "mute", "mono", "limit", "delay", "eq.on", "ret.reverb", "ret.delay", "mode", "ret.fx1", "ret.fx2",
+                                "crossfeed.on", "crossfeed.level", "crossfeed.cutoff", "type", "shaker.lowpass", "shaker.slope",
+                                "shaker.comp", "shaker.delay", "autoeq.preamp"};
 
 bool apply_fx(dsp::FxParams& f, const std::string& pattern, const std::vector<int>& idx, const nlohmann::json& v) {
     if (pattern == "fx.reverb.on") f.rev_on.store(flag(v));

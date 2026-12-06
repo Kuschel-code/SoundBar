@@ -202,7 +202,13 @@ void Mixer::process(const float* const* strip_in, float* const* bus_out, int fra
                     const float m = 0.5f * (f[0] + f[1]);
                     f[0] = f[1] = m;
                 }
-            s.chain.pre_fader(s.dsp, pre, n, ch);
+            float duck_trigger = -144.0f;
+            if (s.dsp.tools.duck_on.load(std::memory_order_relaxed)) {
+                const int src = s.dsp.tools.duck_source.load(std::memory_order_relaxed);
+                if (src >= 0 && src < static_cast<int>(p->strips.size()) && src != static_cast<int>(si))
+                    duck_trigger = p->strips[static_cast<std::size_t>(src)]->chain.level_db();
+            }
+            s.chain.pre_fader(s.dsp, pre, n, ch, duck_trigger);
             for (int i = 0; i < n; ++i) {
                 const float g = s.fader.next();
                 for (int c = 0; c < ch; ++c) post[i * ch + c] = pre[i * ch + c] * g;
@@ -386,6 +392,18 @@ dsp::FxParams* Mixer::fx() {
 float Mixer::strip_gain_reduction_db(int s) {
     float r = 0;
     with_strip(current(), s, [&](StripState& x) { r = x.chain.comp().gain_reduction_db(); });
+    return r;
+}
+
+float Mixer::strip_lufs(int s, bool short_term) {
+    float r = -144.0f;
+    with_strip(current(), s, [&](StripState& x) { r = short_term ? x.chain.lufs_short_term() : x.chain.lufs_momentary(); });
+    return r;
+}
+
+float Mixer::bus_lufs(int b, bool short_term) {
+    float r = -144.0f;
+    with_bus(current(), b, [&](BusState& x) { r = short_term ? x.chain.lufs_short_term() : x.chain.lufs_momentary(); });
     return r;
 }
 

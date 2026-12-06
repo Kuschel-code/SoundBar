@@ -8,32 +8,10 @@
 #include <cstddef>
 #include <vector>
 
+#include "sb/dsp_base.hpp"
+#include "sb/dsp_tools.hpp"
+
 namespace sb::dsp {
-
-constexpr int kMaxDspChannels = 8;
-constexpr int kMaxEqCells = 16;
-
-enum class FilterType : int { peak = 0, lshelf, hshelf, lp, hp, notch, bp };
-FilterType filter_type_from(const char* key);  // "peak", "lshelf" … (unknown → peak)
-
-struct BiquadCoef {
-    double b0 = 1, b1 = 0, b2 = 0, a1 = 0, a2 = 0;
-};
-// RBJ cookbook coefficients. q > 0; gain_db for peak/shelves.
-BiquadCoef design(FilterType type, double fs, double freq, double q, double gain_db);
-// Magnitude response in dB at frequency f (for tests and the UI curve).
-double magnitude_db(const BiquadCoef& c, double fs, double f);
-
-struct BiquadState {
-    double z1 = 0, z2 = 0;
-    float process(const BiquadCoef& c, float x) {
-        const double y = c.b0 * x + z1;
-        z1 = c.b1 * x - c.a1 * y + z2;
-        z2 = c.b2 * x - c.a2 * y;
-        return static_cast<float>(y);
-    }
-    void reset() { z1 = z2 = 0; }
-};
 
 // ─── Parameters (control thread writes, mix thread reads) ───────────────────
 
@@ -74,6 +52,40 @@ struct ToneParams {
     void copy_from(const ToneParams& o);
 };
 
+struct ToolsParams {
+    // De-esser
+    std::atomic<bool> deess_on{false};
+    std::atomic<float> deess_freq{6500}, deess_threshold{-30}, deess_reduction{-6};
+    // Expander
+    std::atomic<bool> exp_on{false};
+    std::atomic<float> exp_threshold{-50}, exp_ratio{2}, exp_attack{5}, exp_release{200};
+    // Exciter (0 odd, 1 even, 2 both)
+    std::atomic<float> exc_amount{0}, exc_freq{3000};
+    std::atomic<int> exc_harmonics{1};
+    // Saturation (0 tape, 1 tube, 2 soft clip)
+    std::atomic<float> sat_drive{0}, sat_mix{100};
+    std::atomic<int> sat_kind{0};
+    // Ducking: source = index of the trigger strip, −1 = none
+    std::atomic<bool> duck_on{false};
+    std::atomic<int> duck_source{-1};
+    std::atomic<float> duck_depth{-12}, duck_threshold{-40}, duck_attack{10}, duck_hold{300}, duck_release{500};
+    // Loudness normalization (speed 0 slow, 1 medium, 2 fast)
+    std::atomic<bool> loud_on{false};
+    std::atomic<float> loud_target{-16}, loud_max_gain{12};
+    std::atomic<int> loud_speed{0};
+    void copy_from(const ToolsParams& o);
+};
+
+struct BusToolsParams {
+    std::atomic<float> crossfeed_level{0}, crossfeed_cutoff{700};   // level 0 = off
+    std::atomic<bool> crossfeed_on{false};
+    std::atomic<bool> shaker{false};                                // bus type "Bass shaker"
+    std::atomic<float> shaker_lowpass{80}, shaker_comp{3}, shaker_delay{0};
+    std::atomic<int> shaker_stages{2};                              // 12 dB/oct per stage
+    std::atomic<float> preamp{0};                                   // dB, from an AutoEQ import
+    void copy_from(const BusToolsParams& o);
+};
+
 struct StripDspParams {
     std::atomic<float> send_reverb{0}, send_delay{0};       // 0 … 10
     std::atomic<bool> post_reverb{false}, post_delay{false};
@@ -86,6 +98,7 @@ struct StripDspParams {
     DynParams dyn;
     EqParams eq;
     ToneParams tone;
+    ToolsParams tools;
     void copy_from(const StripDspParams& o);
 };
 
@@ -100,6 +113,7 @@ struct BusDspParams {
     std::atomic<float> delay_ms{0};
     std::atomic<int> mode{0};       // BusMode
     EqParams eq;
+    BusToolsParams tools;
     void copy_from(const BusDspParams& o);
 };
 
@@ -308,10 +322,23 @@ private:
 class StripChain {
 public:
     void prepare(double fs, int channels);
-    void pre_fader(const StripDspParams& p, float* buf, int frames, int channels);
+    // duck_trigger_db: level of the trigger strip of the previous block (Ducking app), −144 = none
+    void pre_fader(const StripDspParams& p, float* buf, int frames, int channels, float duck_trigger_db = -144.0f);
     void post_fader(const StripDspParams& p, float* buf, int frames, int channels);
     const Compressor& comp() const { return comp_; }
+    float level_db() const { return level_db_.load(std::memory_order_relaxed); }       // peak of the block at the input
+    float lufs_momentary() const { return loud_.momentary(); }
+    float lufs_short_term() const { return loud_.short_term(); }
+    float norm_gain_db() const { return norm_.gain_db(); }
 private:
+    std::atomic<float> level_db_{-144.0f};
+    DeEsser deess_;
+    Expander exp_;
+    Exciter exc_;
+    Saturation sat_;
+    Ducker duck_;
+    Loudness loud_;
+    LoudNorm norm_;
     Gate gate_;
     Compressor comp_;
     ColorMod color_;
@@ -326,7 +353,12 @@ class BusChain {
 public:
     void prepare(double fs, int channels, double max_delay_ms = 500);
     void process(const BusDspParams& p, float* buf, int frames, int channels);
+    float lufs_momentary() const { return loud_.momentary(); }
+    float lufs_short_term() const { return loud_.short_term(); }
 private:
+    Crossfeed crossfeed_;
+    Shaker shaker_;
+    Loudness loud_;
     BusModeMatrix mode_;
     Eq eq_;
     Limiter lim_;

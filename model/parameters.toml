@@ -320,6 +320,7 @@ plugin   = { type = "path", def = "", feat = "fx.vst3", name = "VST3 plug-in" }
 [strip.duck]
 _name = "Ducking"
 _feat = "strip.ducking"
+on        = { type = "bool", def = false, name = "On" }
 source    = { type = "string", def = "", name = "Trigger channel" }
 depth     = { type = "float", unit = "dB", def = -12, range = [-60, 0], step = 0.5, name = "Reduction" }
 threshold = { type = "float", unit = "dB", def = -40, range = [-80, 0], step = 0.5, name = "Threshold" }
@@ -336,6 +337,7 @@ model  = { type = "enum", values = { rnnoise = "RNNoise", deepfilter = "DeepFilt
 [strip.deesser]
 _name = "De-esser"
 _feat = "strip.deesser"
+on        = { type = "bool", def = false, name = "On" }
 freq      = { type = "float", unit = "Hz", def = 6500, range = [2000, 16000], step = 10, scale = "log", name = "Frequency" }
 threshold = { type = "float", unit = "dB", def = -30, range = [-60, 0], step = 0.5, name = "Threshold" }
 reduction = { type = "float", unit = "dB", def = -6, range = [-24, 0], step = 0.5, name = "Max. reduction" }
@@ -343,6 +345,7 @@ reduction = { type = "float", unit = "dB", def = -6, range = [-24, 0], step = 0.
 [strip.expander]
 _name = "Expander"
 _feat = "strip.expander"
+on        = { type = "bool", def = false, name = "On" }
 threshold = { type = "float", unit = "dB", def = -50, range = [-80, 0], step = 0.5, name = "Threshold" }
 ratio     = { type = "float", unit = "x", def = 2, range = [1, 10], step = 0.1, scale = "log", name = "Ratio" }
 attack    = { type = "float", unit = "ms", def = 5, range = [0, 200], step = 0.1, scale = "sqrt", name = "Attack" }
@@ -365,6 +368,7 @@ mix   = { type = "float", unit = "%", def = 100, range = [0, 100], step = 1, smo
 [strip.loudnorm]
 _name = "Loudness normalization"
 _feat = "strip.loudnorm"
+on       = { type = "bool", def = false, name = "On" }
 target   = { type = "float", unit = "LUFS", def = -16, range = [-36, -6], step = 0.5, name = "Target" }
 max_gain = { type = "float", unit = "dB", def = 12, range = [0, 24], step = 0.5, name = "Max. boost" }
 speed    = { type = "enum", values = { slow = "slow", medium = "medium", fast = "fast" }, def = "slow", name = "Control speed" }
@@ -440,6 +444,7 @@ delay   = { type = "float", unit = "ms", def = 0, range = [0, 200], hard = [0, 2
 [bus.crossfeed]
 _name = "Crossfeed"
 _feat = "bus.crossfeed"
+on     = { type = "bool", def = false, name = "On" }
 level  = { type = "float", unit = "%", def = 30, range = [0, 100], step = 1, smooth = 20, name = "Strength" }
 cutoff = { type = "float", unit = "Hz", def = 700, range = [200, 2000], step = 10, scale = "log", name = "Cutoff frequency" }
 

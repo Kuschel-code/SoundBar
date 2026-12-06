@@ -12,9 +12,9 @@
 | **ASIO Bridge**<br>`sb.asio-bridge` | Tools | Service, UI part | 1 | 6 | P | yes | 3 |
 | **Device Checker**<br>`sb.device-checker` | Tools | UI part | 1 | 0 | PS | yes | 3 |
 | **Analyzer**<br>`sb.analyzer` | Analysis | Audio module, UI part | 3 | 3 | S |  | 4 |
-| **Ducking**<br>`sb.ducking` | Audio modules | Audio module, UI part | 1 | 6 | S |  | 4 |
-| **Voice Tools**<br>`sb.voice-tools` | Voice | Audio module, UI part | 4 | 13 | S |  | 4 |
-| **Loudness (LUFS)**<br>`sb.loudness` | Analysis | Audio module, UI part | 2 | 7 | S |  | 5 |
+| **Ducking**<br>`sb.ducking` | Audio modules | Audio module, UI part | 1 | 7 | S |  | 4 |
+| **Voice Tools**<br>`sb.voice-tools` | Voice | Audio module, UI part | 4 | 15 | S |  | 4 |
+| **Loudness (LUFS)**<br>`sb.loudness` | Analysis | Audio module, UI part | 2 | 8 | S |  | 5 |
 | **Replay Buffer**<br>`sb.replay` | Recording & playback | Audio module, UI part | 1 | 3 | S |  | 5 |
 | **VBAN Video**<br>`sb.vban-video` | Network | Service, UI part | 1 | 6 | – |  | 5 |
 | **Macro Buttons**<br>`sb.macro-buttons` | Control | Service, UI part | 6 | 8 | PS | yes | 6 |
@@ -27,7 +27,7 @@
 | **App Routing**<br>`sb.app-routing` | Comfort | Service, UI part | 1 | 0 | S |  | 7 |
 | **Auto Latency**<br>`sb.auto-latency` | Tools | Service, UI part | 1 | 3 | – |  | 7 |
 | **Bass Shaker**<br>`sb.bass-shaker` | Audio modules | Audio module, UI part | 1 | 4 | – |  | 7 |
-| **Headphones**<br>`sb.headphones` | Headphones & room | Audio module, UI part | 3 | 6 | – |  | 7 |
+| **Headphones**<br>`sb.headphones` | Headphones & room | Audio module, UI part | 3 | 7 | – |  | 7 |
 | **Voicemeeter Import**<br>`sb.vm-import` | Tools | UI part | 1 | 0 | P | yes | 7 |
 | **VST3 Plug-ins**<br>`sb.vst3-host` | Audio modules | Audio module, UI part | 1 | 1 | – |  | 7 |
 
