@@ -1088,6 +1088,7 @@
   "param.ui.theme": "テーマ",
   "param.ui.theme_file": "カスタムテーマ（JSON）",
   "param.ui.view": "表示",
+  "param.ui.welcome_done": "ウェルカム画面を表示済み",
   "param.undo.depth": "ステップ",
   "param.update.channel": "チャンネル",
   "param.update.delta": "差分アップデート",

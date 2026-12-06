@@ -1088,6 +1088,7 @@
   "param.ui.theme": "Tema",
   "param.ui.theme_file": "Tema personalizzato (JSON)",
   "param.ui.view": "Vista",
+  "param.ui.welcome_done": "Schermata di benvenuto vista",
   "param.undo.depth": "Passi",
   "param.update.channel": "Canale",
   "param.update.delta": "Aggiornamenti delta",

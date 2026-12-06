@@ -1088,6 +1088,7 @@
   "param.ui.theme": "Тема",
   "param.ui.theme_file": "Своя тема (JSON)",
   "param.ui.view": "Вид",
+  "param.ui.welcome_done": "Экран приветствия показан",
   "param.undo.depth": "Шаги",
   "param.update.channel": "Канал",
   "param.update.delta": "Дельта-обновления",

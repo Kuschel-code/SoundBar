@@ -1088,6 +1088,7 @@
   "param.ui.theme": "主题",
   "param.ui.theme_file": "自定义主题（JSON）",
   "param.ui.view": "视图",
+  "param.ui.welcome_done": "已显示欢迎界面",
   "param.undo.depth": "步数",
   "param.update.channel": "通道",
   "param.update.delta": "增量更新",
