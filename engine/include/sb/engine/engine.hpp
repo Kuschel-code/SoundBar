@@ -24,6 +24,7 @@
 #include "sb/engine/hotkeys.hpp"
 #include "sb/engine/midi_io.hpp"
 #include "sb/engine/now_playing.hpp"
+#include "sb/engine/updater.hpp"
 #include "sb/engine/mqtt_client.hpp"
 #include "sb/engine/ports.hpp"
 #include "sb/engine/serial_bridge.hpp"
@@ -137,6 +138,7 @@ private:
     void open_vban();
     std::atomic<int> driver_endpoints_{0};
     NowPlaying now_playing_;
+    std::unique_ptr<Updater> updater_;
     std::string recordings_dir_;            // cached default recordings folder (status)
     std::atomic<int> cable_endpoints_{0};   // VB-CABLE endpoints (virtual output without our driver)
     std::filesystem::path profile_dir() const;

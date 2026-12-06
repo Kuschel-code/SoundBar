@@ -188,6 +188,20 @@ bool Engine::start(std::string& error) {
         if (!repo.empty()) ao.repo = repo;
         apps_ = std::make_unique<AppManager>(ao);
         apps_->start();
+        if (opt_.fetch_catalog) {  // SoundBar's own updates: look at the releases now and then, install only on request
+            updater_ = std::make_unique<Updater>(opt_.version, opt_.release_pubkey, opt_.apps_root.parent_path() / "downloads", [this] {
+                std::lock_guard<std::recursive_mutex> lock(lock_);
+                UpdateSettings s;
+                if (const std::string v = as_str(store_->get("update.repo")); !v.empty()) s.repo = v;
+                s.channel = as_str(store_->get("update.channel"));
+                s.mode = as_str(store_->get("update.mode"));
+                s.skipped = as_str(store_->get("update.skip"));
+                s.interval_h = as_int(store_->get("update.interval_h"), 6);
+                if (s.channel.empty()) s.channel = "stable";
+                return s;
+            });
+            updater_->start();
+        }
     }
     // MIDI map from <state>/midi.json, then the ports.
     if (!midi_file().empty()) {
@@ -769,6 +783,20 @@ bool Engine::extra_op(const nlohmann::json& req, nlohmann::json& reply, ControlC
     if (op == "meters") r = meters();
     else if (op == "devices") r = devices();
     else if (op == "now_playing") r = now_playing_.json(req.value("thumb", false));
+    else if (op == "update") {
+        if (!updater_) {
+            r = {{"ok", false}, {"error", "updates are not enabled"}, {"current", opt_.version}};
+        } else {
+            const std::string action = req.value("action", std::string("status"));
+            if (action == "check") updater_->check_async();
+            else if (action == "install") updater_->install_async();
+            else if (action == "skip") {
+                const auto s = updater_->status();
+                if (s.value("available", false)) store_->set("update.skip", s.value("latest", std::string()));
+            }
+            r = updater_->status();
+        }
+    }
     else if (op == "status") r = status();
     else if (op == "i18n") r = strings(req.value("language", std::string()));
     else if (op == "recorder") r = recorder(req.value("action", std::string("status")));

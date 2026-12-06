@@ -9,6 +9,7 @@ import { renderConsole, layoutInfo, MeterHub } from './console.js';
 import { renderSettings } from './settings.js';
 import { renderApps } from './apps.js';
 import { renderMacros } from './macros.js';
+import { renderEq } from './eq.js';
 import { applyTheme } from './theme.js';
 import { enableDrag, windowButtons, host } from './winchrome.js';
 import { showWelcome } from './welcome.js';
@@ -28,7 +29,7 @@ const hub = new MeterHub();
 const ctx = { conn, store, hub, counts: { strips: 0, buses: 0 }, devices: [], status: {}, stripChannels: () => 2 };
 
 const root = document.getElementById('app');
-const pages = ['console', 'macros', 'apps', 'settings'];
+const pages = ['console', 'eq', 'macros', 'apps', 'settings'];
 let page = pages.includes(location.hash.slice(1)) ? location.hash.slice(1) : 'console';
 let scope = new Scope();
 let rendered = false;
@@ -37,11 +38,12 @@ function header() {
   const nav = h('nav', { class: 'sb-navs', 'aria-label': 'SoundBar' },
     pages.map((p) => h('a', { class: 'sb-nav', href: '#' + p, 'aria-current': p === page ? 'page' : null }, t('ui.nav.' + p))));
   const state = h('span', { class: 'sb-conn sb-mono', role: 'status' });
+  const badge = updateLatest ? h('a', { class: 'sb-update-badge', href: '#settings', title: t('ui.update.available', { version: updateLatest }), onclick: () => { try { sessionStorage.setItem('sb-settings-tab', 'updates'); } catch { /* storage unavailable */ } } }, '↑ ' + updateLatest) : null;
   scope.add(conn.onState((s) => {
     state.textContent = s === 'open' ? `${ctx.status.sample_rate ?? ''} Hz · ${t('ui.status.engine_running')}` : t(s === 'connecting' ? 'ui.status.connecting' : 'ui.status.disconnected');
     state.dataset.state = s;
   }));
-  const top = h('header', { class: 'sb-top' }, h('div', { class: 'sb-brand' }, icons.logo(), h('span', null, 'SoundBar')), nav, state);
+  const top = h('header', { class: 'sb-top' }, h('div', { class: 'sb-brand' }, icons.logo(), h('span', null, 'SoundBar')), nav, badge, state);
   // Inside soundbar.exe the window has no Windows title bar: the top bar moves it and carries the window buttons.
   enableDrag(top);
   const buttons = windowButtons();
@@ -63,6 +65,7 @@ function render() {
   if (page === 'settings') body = renderSettings(scope, ctx);
   else if (page === 'apps') body = renderApps(scope, ctx);
   else if (page === 'macros') body = renderMacros(scope, ctx);
+  else if (page === 'eq') body = renderEq(scope, ctx);
   else body = renderConsole(scope, ctx);
   root.append(header(), h('main', { class: 'sb-main', id: 'main' }, body), footer());
   rendered = true;
@@ -89,6 +92,20 @@ async function loadAll() {
   // First start: welcome screen with the console design choice (only in the SoundBar window, or with ?welcome in a browser).
   if (!store.get('ui.welcome_done', false) && (host() || params.has('welcome'))) showWelcome(ctx, () => render());
 }
+
+// A small badge in the top bar when a newer SoundBar exists (looked up by the engine every few hours).
+let updateLatest = '';
+async function pollUpdate() {
+  try {
+    if (conn.state === 'open') {
+      const s = await conn.request('update', { action: 'status' });
+      const latest = s.ok && s.available ? s.latest : '';
+      if (latest !== updateLatest) { updateLatest = latest; if (rendered) render(); }
+    }
+  } catch { /* offline */ }
+  setTimeout(pollUpdate, 60000);
+}
+setTimeout(pollUpdate, 5000);
 
 // Re-render when the layout or language changes; theme changes apply without re-rendering.
 store.watchAll(async (v, key) => {

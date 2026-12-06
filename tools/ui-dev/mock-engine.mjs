@@ -183,6 +183,7 @@ function handle(req, client) {
       { id: 'mock:in:1', name: 'Line in 3/4', dir: 'in', api: 'wasapi', kind: 'line', bus: 'onboard' },
       { id: 'app:spotify.exe', name: 'Spotify (App)', dir: 'in', api: 'app', kind: 'program', bus: 'running' },
       { id: 'app:chrome.exe', name: 'Google Chrome (App)', dir: 'in', api: 'app', kind: 'program', bus: 'installed' }] };
+    case 'update': return { ...r, current: '1.0.0-alpha.8', checking: false, installing: false, available: true, latest: '1.0.0-alpha.9', notes: 'Mock release notes', stage: '', checked_at: Date.now() / 1000 };
     case 'now_playing': {
       const t = (Date.now() / 1000) % 120;
       const on = (Date.now() / 1000) % 40 < 28;
