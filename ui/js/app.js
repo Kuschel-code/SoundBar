@@ -16,7 +16,7 @@ import { hasApp } from './features.js';
 import { applyTheme } from './theme.js';
 import { enableDrag, windowButtons, host } from './winchrome.js';
 import { showWelcome } from './welcome.js';
-import { nowPlaying } from './nowplaying.js';
+import { startMedia } from './nowplaying.js';
 
 const params = new URLSearchParams(location.search);
 let token = params.get('token');
@@ -59,7 +59,8 @@ function header() {
 function footer() {
   const st = ctx.status;
   const master = st.master ? `${st.master.device} · ${st.master.buffer} smp` : '';
-  return h('footer', { class: 'sb-statusbar' }, nowPlaying(ctx), h('span', { class: 'sb-mono sb-ellipsis sb-master' }, master));
+  startMedia(ctx);
+  return h('footer', { class: 'sb-statusbar' }, h('span', { class: 'sb-mono sb-ellipsis sb-master' }, master));
 }
 
 function render() {
