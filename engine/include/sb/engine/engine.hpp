@@ -23,6 +23,7 @@
 #include "sb/engine/midi_io.hpp"
 #include "sb/engine/mqtt_client.hpp"
 #include "sb/engine/ports.hpp"
+#include "sb/engine/serial_bridge.hpp"
 #include "sb/engine/vban_io.hpp"
 #include "sb/mixer.hpp"
 #include "sb/model.hpp"
@@ -143,7 +144,21 @@ private:
     std::atomic<bool> midi_reopen_{false};
     std::string midi_error_;
     void open_midi();
-    void on_midi(const MidiMessage& m);
+    void on_midi(const MidiMessage& m, bool from_vban = false);
+    SerialBridge serial_;
+    MidiParser vban_midi_parser_;
+    // VBAN MIDI/serial settings, copied when VBAN opens (read on MIDI and network threads)
+    struct VbanSerialSettings {
+        bool midi_on = false, serial_on = false;
+        std::string midi_stream, midi_ip, serial_stream, serial_ip;
+        int baud = 9600;
+    };
+    std::shared_ptr<const VbanSerialSettings> vban_serial_;
+    std::mutex vban_serial_mutex_;
+    std::shared_ptr<const VbanSerialSettings> vban_serial() {
+        std::lock_guard<std::mutex> lk(vban_serial_mutex_);
+        return vban_serial_;
+    }
     std::filesystem::path midi_file() const { return opt_.state_file.empty() ? std::filesystem::path() : opt_.state_file.parent_path() / "midi.json"; }
     std::atomic<int> rec_bus_{0};
     bool catalog_fetched_ = false;

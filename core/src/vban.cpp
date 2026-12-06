@@ -73,7 +73,26 @@ std::string text_packet(const std::string& stream, std::uint32_t frame, std::str
     return p;
 }
 
-std::optional<Header> parse(const void* data, std::size_t size, std::vector<float>* audio, std::string* text) {
+namespace {
+constexpr int kBauds[] = {0,      110,    150,    300,    600,    1200,   2400,    4800,    9600,    14400,   19200,   31250,  38400,
+                          57600,  115200, 128000, 230400, 250000, 256000, 460800, 921600, 1000000, 1500000, 2000000, 3000000};
+}
+
+int baud_index(int baud) {
+    for (int i = 0; i < static_cast<int>(sizeof kBauds / sizeof kBauds[0]); ++i)
+        if (kBauds[i] == baud) return i;
+    return -1;
+}
+int baud_from_index(int index) { return index >= 0 && index < static_cast<int>(sizeof kBauds / sizeof kBauds[0]) ? kBauds[index] : 0; }
+
+std::string serial_packet(const std::string& stream, std::uint32_t frame, std::string_view bytes, int baud, bool midi) {
+    const int bi = baud_index(midi ? 31250 : baud);
+    std::string p = header(Protocol::serial, bi < 0 ? 0 : bi, 0, 0, midi ? 0x10 : 0x00, stream, frame);
+    p.append(bytes.substr(0, kMaxPayload));
+    return p;
+}
+
+std::optional<Header> parse(const void* data, std::size_t size, std::vector<float>* audio, std::string* text, std::string* serial) {
     const auto* b = static_cast<const unsigned char*>(data);
     if (size < kHeaderSize || std::memcmp(b, "VBAN", 4) != 0 || size > kHeaderSize + kMaxPayload) return std::nullopt;
     Header h;
@@ -85,6 +104,11 @@ std::optional<Header> parse(const void* data, std::size_t size, std::vector<floa
     const std::size_t len = size - kHeaderSize;
     if (h.protocol == Protocol::text) {
         if (text != nullptr) text->assign(reinterpret_cast<const char*>(payload), len);
+        return h;
+    }
+    if (h.protocol == Protocol::serial) {
+        h.sample_rate = baud_from_index(b[4] & 0x1F);
+        if (serial != nullptr) serial->assign(reinterpret_cast<const char*>(payload), len);
         return h;
     }
     if (h.protocol != Protocol::audio) return h;

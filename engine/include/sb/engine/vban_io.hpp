@@ -6,7 +6,9 @@
 #include <atomic>
 #include <functional>
 #include <memory>
+#include <mutex>
 #include <string>
+#include <string_view>
 #include <thread>
 #include <vector>
 
@@ -40,6 +42,11 @@ struct VbanTextConfig {
 class VbanIo {
 public:
     using TextHandler = std::function<void(const std::string& text, const std::string& from)>;
+    // Serial packets (MIDI or COM bridge): stream name, payload bytes, MIDI flag. Called on the receive thread.
+    using SerialHandler = std::function<void(const std::string& stream, const std::string& bytes, bool midi)>;
+    void set_serial_handler(SerialHandler h) { on_serial_ = std::move(h); }
+    // Sends raw serial/MIDI bytes to host:port (any thread).
+    bool send_serial(const std::string& stream, const std::string& host, std::string_view bytes, int baud, bool midi, int port = 6980);
 
     ~VbanIo() { stop(); }
     bool start(int engine_rate, int max_block, std::vector<VbanOutConfig> outs, std::vector<VbanInConfig> ins,
@@ -76,6 +83,10 @@ private:
     std::vector<std::unique_ptr<In>> ins_;
     VbanTextConfig text_;
     TextHandler on_text_;
+    SerialHandler on_serial_;
+    std::mutex serial_mutex_;
+    std::intptr_t serial_sock_ = -1;
+    std::uint32_t serial_frame_ = 0;
     int engine_rate_ = 48000, max_block_ = 4096;
     std::intptr_t send_sock_ = -1;
     std::vector<std::intptr_t> recv_socks_;

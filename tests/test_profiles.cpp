@@ -1,6 +1,7 @@
 // Profiles, macro buttons and hotkey parsing in the engine (null devices, no server).
 #include <doctest/doctest.h>
 
+#include <array>
 #include <chrono>
 #include <filesystem>
 #include <mutex>
@@ -8,6 +9,8 @@
 
 #include "sb/engine/engine.hpp"
 #include "sb/engine/hotkeys.hpp"
+#include "sb/engine/serial_bridge.hpp"
+#include "sb/vban.hpp"
 
 namespace fs = std::filesystem;
 
@@ -153,4 +156,32 @@ TEST_CASE("Engine: device checker with null devices") {
     r = engine.handle({{"op", "device_test"}, {"action", "stop"}}, c);
     CHECK(r["running"] == false);
     engine.stop();
+}
+
+TEST_CASE("VBAN serial packets and MIDI parsing") {
+    const std::string p = sb::vban::serial_packet("MIDI1", 7, std::string("\x90\x3c\x7f", 3), 0, true);
+    CHECK(p.size() == sb::vban::kHeaderSize + 3);
+    CHECK((static_cast<unsigned char>(p[4]) & 0xE0) == 0x20);
+    std::string serial;
+    const auto h = sb::vban::parse(p.data(), p.size(), nullptr, nullptr, &serial);
+    REQUIRE(h);
+    CHECK(h->protocol == sb::vban::Protocol::serial);
+    CHECK(h->stream == "MIDI1");
+    CHECK(h->sample_rate == 31250);
+    CHECK(serial == std::string("\x90\x3c\x7f", 3));
+    CHECK(sb::vban::baud_index(115200) == 14);
+    CHECK(sb::vban::baud_from_index(8) == 9600);
+
+    sb::engine::MidiParser mp;
+    std::vector<std::array<int, 3>> got;
+    auto emit = [&](unsigned char s, unsigned char a, unsigned char b) { got.push_back({s, a, b}); };
+    mp.feed(std::string("\xB0\x07\x40\x08\x7f", 5), emit);       // CC + running status
+    mp.feed(std::string("\xF8\xC1\x05\xF0\x01\x02\xF7", 7), emit);  // clock, program change, SysEx ignored
+    mp.feed(std::string("\x90\x3c", 2), emit);                     // split message …
+    mp.feed(std::string("\x40", 1), emit);                         // … completed
+    REQUIRE(got.size() == 4);
+    CHECK(got[0] == std::array<int, 3>{0xB0, 7, 0x40});
+    CHECK(got[1] == std::array<int, 3>{0xB0, 8, 0x7f});
+    CHECK(got[2] == std::array<int, 3>{0xC1, 5, 0});
+    CHECK(got[3] == std::array<int, 3>{0x90, 0x3c, 0x40});
 }

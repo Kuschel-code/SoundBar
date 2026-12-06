@@ -42,8 +42,15 @@ int max_frames_per_packet(int channels, SampleFormat fmt);
 // Text packet (UTF-8), e.g. remote commands.
 std::string text_packet(const std::string& stream, std::uint32_t frame, std::string_view text);
 
+// Serial sub-protocol (raw bytes: MIDI or a COM port). The baud rate is sent as an index of the VBAN
+// baud table (31250 for MIDI); format_bit 0x10 marks MIDI data.
+int baud_index(int baud);
+int baud_from_index(int index);
+std::string serial_packet(const std::string& stream, std::uint32_t frame, std::string_view bytes, int baud, bool midi);
+
 // Parses a packet. Audio samples are converted to float and appended to `audio` (interleaved);
 // text payloads go to `text`. nullopt for anything that is not a valid VBAN packet.
-std::optional<Header> parse(const void* data, std::size_t size, std::vector<float>* audio, std::string* text);
+// Serial payloads go to `serial` (Header::sample_rate then holds the baud rate).
+std::optional<Header> parse(const void* data, std::size_t size, std::vector<float>* audio, std::string* text, std::string* serial = nullptr);
 
 }  // namespace sb::vban

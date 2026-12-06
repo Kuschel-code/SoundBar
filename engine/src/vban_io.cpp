@@ -104,7 +104,7 @@ bool VbanIo::start(int engine_rate, int max_block, std::vector<VbanOutConfig> ou
     }
     std::set<int> ports;
     for (const auto& in : ins_) ports.insert(in->cfg.port);
-    if (text_.on) ports.insert(ins_.empty() ? 6980 : ins_.front()->cfg.port);
+    if (text_.on || on_serial_) ports.insert(ins_.empty() ? 6980 : ins_.front()->cfg.port);
     for (int port : ports) {
         sock_t s = ::socket(AF_INET, SOCK_DGRAM, IPPROTO_UDP);
         if (s == kBad) continue;
@@ -137,6 +137,28 @@ void VbanIo::stop() {
     recv_socks_.clear();
     if (send_sock_ != -1) SB_CLOSESOCK(static_cast<sock_t>(send_sock_));
     send_sock_ = -1;
+    std::lock_guard<std::mutex> lk(serial_mutex_);
+    if (serial_sock_ != -1) SB_CLOSESOCK(static_cast<sock_t>(serial_sock_));
+    serial_sock_ = -1;
+}
+
+bool VbanIo::send_serial(const std::string& stream, const std::string& host, std::string_view bytes, int baud, bool midi, int port) {
+    if (!running_.load() || host.empty() || bytes.empty()) return false;
+    unsigned long addr = 0;
+    if (!resolve_ipv4(host, addr)) return false;
+    std::lock_guard<std::mutex> lk(serial_mutex_);
+    if (serial_sock_ == -1) serial_sock_ = static_cast<std::intptr_t>(::socket(AF_INET, SOCK_DGRAM, IPPROTO_UDP));
+    if (serial_sock_ == -1) return false;
+    sockaddr_in a{};
+    a.sin_family = AF_INET;
+    a.sin_port = htons(static_cast<unsigned short>(port));
+    a.sin_addr.s_addr = static_cast<decltype(a.sin_addr.s_addr)>(addr);
+    for (std::size_t off = 0; off < bytes.size(); off += vban::kMaxPayload) {
+        const std::string pkt = vban::serial_packet(stream, serial_frame_++, bytes.substr(off, vban::kMaxPayload), baud, midi);
+        ::sendto(static_cast<sock_t>(serial_sock_), pkt.data(), static_cast<int>(pkt.size()), 0, reinterpret_cast<sockaddr*>(&a), sizeof a);
+    }
+    packets_out_.fetch_add(1, std::memory_order_relaxed);
+    return true;
 }
 
 void VbanIo::push_bus(int bus, const float* data, int frames, int channels) {
@@ -176,7 +198,7 @@ void VbanIo::recv_loop(std::intptr_t sock, int port) {
     const auto s = static_cast<sock_t>(sock);
     char buf[2048];
     std::vector<float> audio;
-    std::string text;
+    std::string text, serial;
     while (running_.load()) {
         sockaddr_in from{};
         socklen_t len = sizeof from;
@@ -185,13 +207,17 @@ void VbanIo::recv_loop(std::intptr_t sock, int port) {
         char ip[INET_ADDRSTRLEN] = {};
         inet_ntop(AF_INET, &from.sin_addr, ip, sizeof ip);
         audio.clear();
-        const auto h = vban::parse(buf, static_cast<std::size_t>(n), &audio, &text);
+        const auto h = vban::parse(buf, static_cast<std::size_t>(n), &audio, &text, &serial);
         if (!h) continue;
         packets_in_.fetch_add(1, std::memory_order_relaxed);
         if (h->protocol == vban::Protocol::text) {
             if (text_.on && h->stream == text_.stream && on_text_ &&
                 std::find(text_.allowed_ips.begin(), text_.allowed_ips.end(), ip) != text_.allowed_ips.end())
                 on_text_(text, ip);
+            continue;
+        }
+        if (h->protocol == vban::Protocol::serial) {
+            if (on_serial_) on_serial_(h->stream, serial, (static_cast<unsigned char>(buf[7]) & 0x10) != 0);
             continue;
         }
         if (h->protocol != vban::Protocol::audio) continue;

@@ -458,6 +458,36 @@ void Engine::open_vban() {
         if (q == std::string::npos) break;
         p = q + 1;
     }
+    // VBAN MIDI and the COM port bridge
+    auto ss = std::make_shared<VbanSerialSettings>();
+    ss->midi_on = flag("vban.midi.on");
+    ss->midi_stream = as_str(store_->get("vban.midi.stream"));
+    ss->midi_ip = as_str(store_->get("vban.midi.ip"));
+    ss->serial_on = flag("vban.serial.on");
+    ss->serial_stream = as_str(store_->get("vban.serial.stream"));
+    ss->serial_ip = as_str(store_->get("vban.serial.ip"));
+    ss->baud = as_int(store_->get("vban.serial.baud"), 9600);
+    {
+        std::lock_guard<std::mutex> lk(vban_serial_mutex_);
+        vban_serial_ = ss;
+    }
+    serial_.close();
+    if (ss->serial_on) {
+        const std::string com = as_str(store_->get("vban.serial.com"));
+        if (!com.empty())
+            serial_.open(com, ss->baud, [this](std::string_view bytes) {
+                if (auto s = vban_serial(); s && s->serial_on) vban_.send_serial(s->serial_stream, s->serial_ip, bytes, s->baud, false);
+            });
+    }
+    vban_.set_serial_handler([this](const std::string& stream, const std::string& bytes, bool midi) {
+        const auto s = vban_serial();
+        if (!s) return;
+        if (s->midi_on && stream == s->midi_stream && (midi || s->midi_stream != s->serial_stream)) {
+            vban_midi_parser_.feed(bytes, [&](unsigned char st, unsigned char d1, unsigned char d2) { on_midi(MidiMessage{st, d1, d2}, true); });
+        } else if (s->serial_on && stream == s->serial_stream) {
+            serial_.write(bytes);
+        }
+    });
     std::string err;
     vban_.start(engine_rate_, max_block_, outs, ins, tc,
                 [this](const std::string& text, const std::string& from) {
@@ -486,6 +516,7 @@ void Engine::close_devices() {
     devices_ready_.store(false);
     if (master_) master_->stop();
     vban_.stop();
+    serial_.close();
     for (auto& in : inputs_)
         if (in.dev) in.dev->stop();
     for (auto& out : outputs_)
@@ -863,7 +894,14 @@ void Engine::open_midi() {
                                 [this](const MidiMessage& m) { on_midi(m); });
 }
 
-void Engine::on_midi(const MidiMessage& m) {
+void Engine::on_midi(const MidiMessage& m, bool from_vban) {
+    // Controller input is also sent over the network as VBAN MIDI (not what came from there).
+    if (!from_vban)
+        if (const auto s = vban_serial(); s && s->midi_on && !s->midi_ip.empty()) {
+            const int len = (m.type() == 0xC0 || m.type() == 0xD0) ? 2 : 3;
+            const char bytes[3] = {static_cast<char>(m.status), static_cast<char>(m.data1), static_cast<char>(m.data2)};
+            vban_.send_serial(s->midi_stream, s->midi_ip, std::string_view(bytes, static_cast<std::size_t>(len)), 31250, true);
+        }
     // MIDI thread: same try-lock pattern as VBAN text (the engine may be closing ports while locked).
     for (int i = 0; i < 20; ++i) {
         std::unique_lock<std::recursive_mutex> lock(lock_, std::try_to_lock);

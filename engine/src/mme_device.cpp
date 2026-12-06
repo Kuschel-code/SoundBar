@@ -6,10 +6,8 @@
 
 #ifdef _WIN32
 #include <windows.h>
-#include <mmreg.h>
 #include <mmsystem.h>
-#include <ks.h>
-#include <ksmedia.h>
+#include <mmreg.h>
 #include <dsound.h>
 
 #include <atomic>
@@ -44,7 +42,8 @@ WAVEFORMATEXTENSIBLE float_format(int rate, int channels) {
     f.Format.cbSize = sizeof(WAVEFORMATEXTENSIBLE) - sizeof(WAVEFORMATEX);
     f.Samples.wValidBitsPerSample = 32;
     f.dwChannelMask = channels == 1 ? SPEAKER_FRONT_CENTER : channels == 2 ? (SPEAKER_FRONT_LEFT | SPEAKER_FRONT_RIGHT) : 0;
-    f.SubFormat = KSDATAFORMAT_SUBTYPE_IEEE_FLOAT;
+    // KSDATAFORMAT_SUBTYPE_IEEE_FLOAT (ks.h is not included: its GUID_NULL macro breaks cguid.h)
+    f.SubFormat = GUID{0x00000003, 0x0000, 0x0010, {0x80, 0x00, 0x00, 0xaa, 0x00, 0x38, 0x9b, 0x71}};
     return f;
 }
 
