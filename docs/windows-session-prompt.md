@@ -54,3 +54,8 @@ Important rules: never touch or print the private release key; no downloads with
 13. **Noise Filter:** channel details → Noise Filter on: fan/hiss noise should go down, speech should pass (about 11 ms delay).
 14. **Virtual surround:** Headphones app → on a bus with 6 or 8 channels switch "HRTF" on: the 5.1/7.1 signal becomes stereo with spatial impression. Only the built-in head model; SOFA files are not read.
 15. **Voicemeeter Import:** Settings → General: choose a Voicemeeter settings XML; see how many assignments were taken over. If the real file format differs, send me a file.
+
+## Checklist for 1.0.0-alpha.13
+
+16. **Console:** the channels stand side by side from left to right (inputs, then outputs); clicking a channel opens its settings on the right (device, output assignment, level, pan, gate/compressor, EQ, tools). Clicking an output opens device, level, mono, mode, limit, delay.
+17. **In-place update:** from alpha.12 or later, Settings → Updates → "Check now" → "Download and install": one Windows approval prompt, no wizard, SoundBar restarts by itself and keeps all settings (check `%LOCALAPPDATA%\SoundBar\state` is untouched and the welcome screen does not come back). The silent run and the `/update=1` restart are in `installer/soundbar.iss` and `engine/src/updater.cpp`.

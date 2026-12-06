@@ -188,7 +188,9 @@ void Updater::install() {
         }
 #ifdef _WIN32
         const std::wstring w = file.wstring();
-        const auto rc = reinterpret_cast<INT_PTR>(ShellExecuteW(nullptr, L"open", w.c_str(), nullptr, nullptr, SW_SHOWNORMAL));
+        // In-place update: the installer closes SoundBar, replaces the program files (settings live in the user profile and
+        // stay), and /update=1 makes it start SoundBar again. Windows asks once for administrator approval.
+        const auto rc = reinterpret_cast<INT_PTR>(ShellExecuteW(nullptr, L"open", w.c_str(), L"/SILENT /SUPPRESSMSGBOXES /NORESTART /CLOSEAPPLICATIONS /update=1", nullptr, SW_SHOWNORMAL));
         if (rc <= 32) throw Error("the installer could not be started");
 #else
         throw Error("installing updates works on Windows only");

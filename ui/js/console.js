@@ -167,43 +167,72 @@ export function deviceSelect(scope, store, key, devices, dir, { allowDefault = f
   return sel;
 }
 
-// ─── A: channel strips ───────────────────────────────────────────────────────
+// ─── A: channel strips side by side, click one to set it up ─────────────────
 
-function stripA(scope, ctx, s) {
-  const { store, hub, buses } = ctx;
-  const k = (p) => `strip[${s.index}].${p}`;
-  const f = fader(store, k('gain'), { label: `${stripName(store, s)} · ${t('ui.console.fader')}` });
+// Compact card: name, level meter + fader, mute/solo. A click anywhere on the card selects it.
+function stripCard(scope, ctx, kind, item, select) {
+  const { store, hub } = ctx;
+  const isStrip = kind === 'strip';
+  const k = (p) => `${kind}[${item.index}].${p}`;
+  const name = isStrip ? stripName(store, item) : busName(store, item);
+  const f = fader(store, k('gain'), { label: `${name} · ${t('ui.console.fader')}` });
   scope.add(f.dispose);
-  return h('section', { class: 'sb-strip', 'aria-label': stripName(store, s) },
-    h('div', { class: 'sb-strip-name sb-ellipsis', title: stripName(store, s) }, stripName(store, s)),
-    routeButtons(scope, store, s, buses),
-    ...(ctx.details ? dynBars(scope, store, s) : []),
-    h('div', { class: 'sb-fader-row' }, f.el, meters(scope, hub, 'strip', s.index, ctx.stripChannels(s.index))),
+  const lufs = !isStrip && hasApp(ctx, 'sb.loudness') ? h('div', { class: 'sb-mono sb-lufs', title: 'LUFS' }, '– LUFS') : null;
+  if (lufs) scope.add(hub.onData((d) => { const v = d.lufs?.buses?.[item.index]; lufs.textContent = v > -100 ? `${v.toFixed(1)} LUFS` : '– LUFS'; }));
+  const card = h('section', { class: 'sb-strip ' + (isStrip ? 'sb-in' : 'sb-bus'), 'aria-label': name, tabindex: 0 },
+    h('button', { type: 'button', class: 'sb-strip-name sb-ellipsis', title: name, onclick: () => select(kind, item.index) }, name),
+    h('div', { class: 'sb-fader-row' }, f.el, meters(scope, hub, kind, item.index, isStrip ? ctx.stripChannels(item.index) : 2)),
     f.valueEl,
+    lufs,
+    h('div', { class: 'sb-row-3' },
+      bind(scope, toggle(store, k('mute'), 'M', { cls: 'sb-m', title: t('ui.console.mute') })),
+      isStrip ? bind(scope, toggle(store, k('solo'), 'S', { cls: 'sb-s', title: t('ui.console.solo') })) : null));
+  card.addEventListener('pointerdown', () => select(kind, item.index), true);
+  card.addEventListener('keydown', (e) => { if (e.key === 'Enter' && e.target === card) select(kind, item.index); });
+  return card;
+}
+
+// Everything about one input channel: device, where it goes, level and modules.
+function stripInspector(scope, ctx, s) {
+  const { store, buses } = ctx;
+  const k = (p) => `strip[${s.index}].${p}`;
+  return [
+    h('h2', { class: 'sb-insp-title' }, stripName(store, s)),
+    h('label', { class: 'sb-field' }, h('span', { class: 'sb-label' }, t('ui.console.device')), deviceSelect(scope, store, k('in.device'), ctx.devices, 'in')),
+    h('div', { class: 'sb-label' }, t('ui.console.bus_assignment')),
+    routeButtons(scope, store, s, buses),
+    bind(scope, levelBar(store, k('gain'), { label: t('ui.console.fader') })),
+    bind(scope, levelBar(store, k('pan.x'), { min: -0.5, max: 0.5, def: 0, unit: '', dec: 2, label: t('ui.console.pan') })),
     h('div', { class: 'sb-row-3' },
       bind(scope, toggle(store, k('mute'), 'M', { cls: 'sb-m', title: t('ui.console.mute') })),
       bind(scope, toggle(store, k('solo'), 'S', { cls: 'sb-s', title: t('ui.console.solo') })),
-      ctx.details ? bind(scope, toggle(store, k('mono'), 'Mo', { title: t('ui.console.mono') })) : null));
+      bind(scope, toggle(store, k('mono'), 'Mo', { title: t('ui.console.mono') }))),
+    h('div', { class: 'sb-label' }, t('ui.console.modules')),
+    dspPanel(scope, store, s, ctx),
+  ];
 }
 
-function busA(scope, ctx, b) {
-  const { store, hub } = ctx;
+// An output bus: device, level and the usual bus settings.
+function busInspector(scope, ctx, b) {
+  const { store } = ctx;
   const k = (p) => `bus[${b.index}].${p}`;
-  const f = fader(store, k('gain'), { label: `${busName(store, b)} · ${t('ui.console.fader')}` });
-  scope.add(f.dispose);
   const mono = h('select', { class: 'sb-sel', 'aria-label': paramLabel(k('mono')) },
     ['off', 'mono', 'swap'].map((v) => h('option', { value: v }, enumLabel(k('mono'), v))));
+  mono.value = store.get(k('mono'), 'off');
   mono.addEventListener('change', () => store.set(k('mono'), mono.value));
   scope.add(store.watch(k('mono'), (v) => { mono.value = v; }));
-  const lufs = hasApp(ctx, 'sb.loudness') ? h('div', { class: 'sb-mono sb-lufs', title: 'LUFS' }, '– LUFS') : null;
-  if (lufs) scope.add(hub.onData((d) => { const v = d.lufs?.buses?.[b.index]; lufs.textContent = v > -100 ? `${v.toFixed(1)} LUFS` : '– LUFS'; }));
-  return h('section', { class: 'sb-strip sb-bus', 'aria-label': busName(store, b) },
-    h('div', { class: 'sb-strip-name sb-ellipsis' }, busName(store, b)),
-    mono,
-    h('div', { class: 'sb-fader-row' }, f.el, meters(scope, hub, 'bus', b.index, 2)),
-    f.valueEl,
-    lufs,
-    h('div', { class: 'sb-row-3' }, bind(scope, toggle(store, k('mute'), 'M', { cls: 'sb-m', title: t('ui.console.mute') }))));
+  const out = [
+    h('h2', { class: 'sb-insp-title' }, busName(store, b)),
+    b.type !== 'virtual'
+      ? h('label', { class: 'sb-field' }, h('span', { class: 'sb-label' }, t('ui.console.device')),
+        deviceSelect(scope, store, k('out.device'), ctx.devices, 'out', { allowDefault: b.index === 0 }))
+      : null,
+    bind(scope, levelBar(store, k('gain'), { label: t('ui.console.fader') })),
+    h('label', { class: 'sb-field' }, h('span', { class: 'sb-label' }, paramLabel(k('mono'))), mono),
+    h('div', { class: 'sb-row-3' }, bind(scope, toggle(store, k('mute'), 'M', { cls: 'sb-m', title: t('ui.console.mute') }))),
+    paramRows(scope, ctx, [k('mode'), k('limit'), k('delay')]),
+  ];
+  return out;
 }
 
 function groupA(title, items) {
@@ -213,12 +242,39 @@ function groupA(title, items) {
 
 function designA(scope, ctx) {
   const { strips, buses } = ctx;
-  return h('div', { class: 'sb-console sb-design-a sb-scroll' },
-    groupA(t('ui.console.hardware_inputs'), strips.filter((s) => !s.virtual).map((s) => stripA(scope, ctx, s))),
-    groupA(t('ui.console.virtual_inputs'), strips.filter((s) => s.virtual).map((s) => stripA(scope, ctx, s))),
-    h('div', { class: 'sb-group-sep', 'aria-hidden': 'true' }),
-    groupA(t('ui.console.outputs_a'), buses.filter((b) => b.type !== 'virtual').map((b) => busA(scope, ctx, b))),
-    groupA(t('ui.console.virtual_outputs_b'), buses.filter((b) => b.type === 'virtual').map((b) => busA(scope, ctx, b))));
+  let sel = strips.length ? { kind: 'strip', index: strips[0].index } : buses.length ? { kind: 'bus', index: buses[0].index } : null;
+  const inspector = h('aside', { class: 'sb-inspector sb-scroll', 'aria-label': t('ui.console.inspector') });
+  const inspScope = new Scope();
+  scope.add(() => inspScope.dispose());
+  const cards = new Map();
+  const drawInspector = () => {
+    inspScope.dispose();
+    inspector.replaceChildren();
+    if (!sel) return;
+    const item = sel.kind === 'strip' ? strips.find((x) => x.index === sel.index) : buses.find((x) => x.index === sel.index);
+    if (item) inspector.replaceChildren(...(sel.kind === 'strip' ? stripInspector(inspScope, ctx, item) : busInspector(inspScope, ctx, item)).filter(Boolean));
+  };
+  const select = (kind, index) => {
+    if (sel && sel.kind === kind && sel.index === index) return;
+    sel = { kind, index };
+    for (const [key, el] of cards) el.classList.toggle('sel', key === `${kind}:${index}`);
+    drawInspector();
+  };
+  const make = (kind, item) => {
+    const el = stripCard(scope, ctx, kind, item, select);
+    cards.set(`${kind}:${item.index}`, el);
+    if (sel && sel.kind === kind && sel.index === item.index) el.classList.add('sel');
+    return el;
+  };
+  drawInspector();
+  return h('div', { class: 'sb-console sb-design-a' },
+    h('div', { class: 'sb-strips-row sb-scroll' },
+      groupA(t('ui.console.hardware_inputs'), strips.filter((s) => !s.virtual).map((s) => make('strip', s))),
+      groupA(t('ui.console.virtual_inputs'), strips.filter((s) => s.virtual).map((s) => make('strip', s))),
+      h('div', { class: 'sb-group-sep', 'aria-hidden': 'true' }),
+      groupA(t('ui.console.outputs_a'), buses.filter((b) => b.type !== 'virtual').map((b) => make('bus', b))),
+      groupA(t('ui.console.virtual_outputs_b'), buses.filter((b) => b.type === 'virtual').map((b) => make('bus', b)))),
+    inspector);
 }
 
 // ─── B: matrix ───────────────────────────────────────────────────────────────
