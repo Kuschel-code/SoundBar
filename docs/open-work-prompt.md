@@ -4,7 +4,7 @@ Paste everything below the line into Claude Code on the Windows PC (folder of yo
 
 ---
 
-I am continuing work on **SoundBar** (a Windows virtual audio mixer with Voicemeeter-Potato parity), repository https://github.com/Kuschel-code/SoundBar (public). Current release: **1.0.0-alpha.16**. Reply to me in **German**; code, comments, docs and all UI strings stay in **English** (texts live in `i18n/ui.toml`; run `python model/generate.py` after changing it, then `python model/generate.py --check` must pass; new strings need translations in `i18n/<code>.json` for all 30 languages, German is mandatory).
+I am continuing work on **SoundBar** (a Windows virtual audio mixer with Voicemeeter-Potato parity), repository https://github.com/Kuschel-code/SoundBar (public). Find the current published installer in [SoundBar releases](https://github.com/Kuschel-code/SoundBar/releases). Reply to me in **German**; code, comments, docs and all UI strings stay in **English** (texts live in `i18n/ui.toml`; run `python model/generate.py` after changing it, then `python model/generate.py --check` must pass; new strings need translations in `i18n/<code>.json` for all 30 languages, German is mandatory).
 
 ## 0. Orientation (do this first)
 
@@ -52,7 +52,7 @@ Do: reproduce locally (`for /L %i in (1,1,100) do build\tests\Debug\sb_tests.exe
 
 - The CI run on the old tag `app-sb.scenes-v1.0.0` is red (it ran on a commit from before the fixes). Either leave it or publish `app-sb.scenes-v1.0.1` from current `main` (add a `## 1.0.1` section to `apps/sb.scenes/CHANGELOG.md` first; ask me before tagging).
 - After each change: `python model/generate.py --check`, `python -m unittest discover -s model -p "test_*.py"`, `node --test ui/tests`, `ctest --test-dir build -C Debug`. UI changes: check them with the mock engine in a browser.
-- Releases: version in `version.json` (currently `1.0.0-alpha.16`), tag `v<version>` triggers `.github/workflows/release.yml` (installer + signed manifest). Language pack `apps/sb.language-pack` must get a new version (`CHANGELOG.md` top entry = bundled version) whenever strings change; publish it like the other apps. Ask me before every tag.
+- Releases: version in `version.json`, tag `v<version>` triggers `.github/workflows/release.yml` (installer + signed manifest). Language pack `apps/sb.language-pack` must get a new version (`CHANGELOG.md` top entry = bundled version) whenever strings change; publish it like the other apps. Ask me before every tag.
 - Keep `README.md` (status table, app table) and `docs/windows-session-prompt.md` (checklists) honest and current.
 
 ## 5. How to report

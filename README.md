@@ -1,7 +1,7 @@
 # SoundBar
 
 <!-- installer-download -->
-[![Download Windows installer](https://img.shields.io/badge/Download-Windows_installer-2876c8)](https://github.com/Kuschel-code/SoundBar/releases/download/v1.0.0-alpha.16/SoundBar-Setup-1.0.0-alpha.16.exe)
+[![Download Windows installer](https://img.shields.io/badge/Download-Windows_installer-2876c8)](https://github.com/Kuschel-code/SoundBar/releases/download/v1.0.0-alpha.17/SoundBar-Setup-1.0.0-alpha.17.exe)
 <!-- /installer-download -->
 ![Windows 10 and 11](https://img.shields.io/badge/Windows-10_%2F_11_x64-2876c8)
 ![Claude Opus 5.5](https://img.shields.io/badge/Claude-Opus_5.5-b46744)
