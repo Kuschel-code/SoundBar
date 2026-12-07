@@ -151,6 +151,7 @@ function set(key, value, source) {
 let phase = 0;
 let macros = [{ label: 'Talk', mode: 'push', hotkey: 'Ctrl+F1', on: 'Strip(0).Mute = 0', off: 'Strip(0).Mute = 1' }, { label: 'Music down', mode: 'toggle', on: 'Bus(0).Gain = -20', off: 'Bus(0).Gain = 0', color: '#e0b050' }];
 const profiles = new Map();
+const playingPads = new Set();
 let testDev = null;
 const rec = { on: false, t0: 0, take: 0, seconds: 0 };
 function recorderState() {
@@ -223,6 +224,12 @@ function handle(req, client) {
                ...(req.thumb ? { thumb: 'data:image/svg+xml;utf8,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64"><rect width="64" height="64" fill="#2a3a4a"/><circle cx="32" cy="26" r="12" fill="#9ab"/><rect x="14" y="42" width="36" height="22" rx="10" fill="#789"/></svg>') } : {}) };
     }
     case 'app_icon': return { ...r, icon: '' };
+    case 'soundboard': {
+      if (req.action === 'play' && get(`soundboard.page[0].pad[${req.pad}].file`)) playingPads.add(req.pad);
+      if (req.action === 'stop') playingPads.delete(req.pad);
+      if (req.action === 'stop_all') playingPads.clear();
+      return { ...r, playing: [...playingPads], errors: {} };
+    }
     case 'meters': {
       phase += 0.15;
       const lvl = (i) => (get(`strip[${i}].in.device`) || i === 5) && !get(`strip[${i}].mute`) ? -18 + 8 * Math.sin(phase + i) + Number(get(`strip[${i}].gain`)) : -144;

@@ -655,7 +655,7 @@ name = { type = "string", def = "Page {n}", name = "Name" }
 [soundboard.page.pad]
 _name = "Pad"
 _array = { count = 16, max = 64 }
-file     = { type = "path", def = "", name = "Sound file", note = "WAV, FLAC, MP3, OGG Vorbis" }
+file     = { type = "path", def = "", name = "Sound file", note = "WAV (PCM or float, up to 8 channels)" }
 label    = { type = "string", def = "", name = "Label", note = "empty = file name" }
 color    = { type = "color", def = "", name = "Color" }
 mode     = { type = "enum", values = { restart = "once, restart", overlap = "once, overlap", toggle = "Start/stop", hold = "while held", loop = "Loop" }, def = "restart", name = "Play mode" }
