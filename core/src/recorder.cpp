@@ -40,6 +40,7 @@ bool Recorder::start(std::unique_ptr<AudioFileWriter> writer, const std::filesys
 void Recorder::stop() {
     if (!active_.exchange(false)) return;
     if (writer_.joinable()) writer_.join();
+    while (in_push_.load(std::memory_order_acquire) != 0) std::this_thread::yield();
     std::lock_guard<std::mutex> lk(mutex_);
     // Drain what is left, then close.
     const std::size_t n = ring_.read(drain_.data(), ring_.fill());

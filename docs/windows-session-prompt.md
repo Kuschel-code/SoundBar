@@ -28,7 +28,7 @@ Important rules: never touch or print the private release key; no downloads with
 2. **Programs list:** Settings → Devices lists installed programs (Start menu, App Paths, uninstall entries) under "Programs", running ones first. Choosing a program that is not running must start capturing as soon as it starts.
 3. **Ports:** devices show kind and connector (Speakers · Built-in, Headset · USB, …). On first start A1 = real speakers/headset (never Voicemeeter/VB-CABLE), input 1 = real microphone. `ui.welcome_done` = false shows the welcome screen again.
 4. **Packages:** nothing is installed at the first start. Install the Language Pack in the App Manager: it downloads; removing it deletes `%LOCALAPPDATA%\SoundBar\apps\sb.language-pack` completely; installing again downloads again.
-5. **Recordings:** default folder is `<install dir>\Recordings` and writable without admin rights; Settings → Recorder → Browse opens the Windows folder dialog.
+5. **Recordings:** default folder is `<install dir>\Recordings` and writable without admin rights; Settings → Recorder → Browse opens the Windows folder dialog. Record audio from an output bus. The cassette reels turn during recording and playback. Stop, play the saved take directly in the cassette, pause, then record again with the same filename pattern. Both audio files should remain in the folder.
 6. **Now playing:** bottom left shows cover, title, artist and a progress line for Spotify and for YouTube in a browser; it fades in/out slowly and is invisible when nothing plays (`engine/src/now_playing.cpp`, needs Windows 10 1809+).
 
 ## Checklist for 1.0.0-alpha.9 (apps)
@@ -71,7 +71,7 @@ Important rules: never touch or print the private release key; no downloads with
 
 ## Checklist for 1.0.0-alpha.16
 
-21. **What plays sits next to the track:** the bottom-left widget is gone. A track that is fed from a program (device "Spotify (App)" …) shows that program's cover, title, artist and a progress line on its left while it plays; otherwise the program or device name.
+21. **What plays sits next to the track:** a track fed from a program shows the cover, title, artist and progress on its left while media plays. Check that the program icon is beside the meter on the right, and that physical inputs have no app icon. If Windows identifies only the browser for a YouTube tab, the browser icon appears.
 22. **Equalizer:** large curve with a numbered handle per band (drag = frequency/gain, wheel = Q, double-click = band on/off), a strip with the six bands, and big sliders for frequency, gain and Q of the selected band.
 23. **Search list:** the device search list shows every entry in full (no dots, nothing on top of each other), programs grouped below the devices.
 

@@ -9,6 +9,8 @@ import { onMedia, mediaMatchesDevice, mediaPosition } from './nowplaying.js';
 import { deviceLabel } from './devicelabels.js';
 import { hasApp } from './features.js';
 import { reveal } from './motion.js';
+import { trackAppIcon } from './app-icon.js';
+import { cassette } from './cassette.js';
 
 export function layoutInfo(store, counts) {
   const strips = [], buses = [];
@@ -253,6 +255,7 @@ function sourceIcon(kind) {
 function mediaBlock(ctx, kind, item) {
   const { store } = ctx;
   const art = h('div', { class: 'sb-track-art', 'aria-hidden': 'true' });
+  const appIcon = trackAppIcon(ctx.conn);
   const line1 = h('div', { class: 'sb-media-title sb-ellipsis', id: `media-${kind}-${item.index}` });
   const line2 = h('div', { class: 'sb-media-sub sb-ellipsis' });
   const fill = h('i');
@@ -274,8 +277,10 @@ function mediaBlock(ctx, kind, item) {
   };
   const redraw = () => {
     const d = String(store.get(deviceKey, '') || '');
-    const label = d ? (ctx.devices.find((x) => x.id === d)?.name || d.replace(/^app:/, '')) : '';
+    const info = ctx.devices.find((x) => x.id === d);
+    const label = d ? (info?.name || d.replace(/^app:/, '')) : '';
     matched = media && mediaMatchesDevice(d, media.app) ? media : null;
+    appIcon.update(d, info, matched?.app);
     const fallback = d.startsWith('app:') && label ? initialOf(label) : '';
     const cover = matched?.cover;
     const identity = cover || `source:${fallback}`;
@@ -303,7 +308,7 @@ function mediaBlock(ctx, kind, item) {
     tick();
   };
   redraw();
-  return { el, redraw, deviceKey, tick, setMedia: (m) => { media = m; redraw(); } };
+  return { el, appIcon: appIcon.el, redraw, deviceKey, tick, setMedia: (m) => { media = m; redraw(); } };
 }
 
 function trackRow(scope, ctx, kind, item, select) {
@@ -332,7 +337,7 @@ function trackRow(scope, ctx, kind, item, select) {
     media.el,
     h('div', { class: 'sb-track-main' },
       h('div', { class: 'sb-track-head' }, h('span', { class: 'sb-track-name sb-ellipsis' }, name), lufs, f.valueEl),
-      h('div', { class: 'sb-track-bar' }, meterBox, f.el)),
+      h('div', { class: 'sb-track-level' }, h('div', { class: 'sb-track-bar' }, meterBox, f.el), media.appIcon)),
     h('div', { class: 'sb-track-btns' },
       bind(scope, toggle(store, k('mute'), 'M', { cls: 'sb-m', title: t('ui.console.mute') })),
       isStrip ? bind(scope, toggle(store, k('solo'), 'S', { cls: 'sb-s', title: t('ui.console.solo') })) : null));
@@ -435,26 +440,11 @@ function designTracks(scope, ctx) {
 
 function recorderBar(scope, ctx) {
   const { conn, store, hub, buses } = ctx;
-  const time = h('span', { class: 'sb-mono sb-rec-time' }, '0:00');
-  const state = h('span', { class: 'sb-hint' }, t('ui.recorder.ready'));
-  const rec = h('button', { type: 'button', class: 'sb-btn sb-rec', 'aria-pressed': 'false' }, '● ' + t('ui.recorder.record'));
-  const stop = h('button', { type: 'button', class: 'sb-btn' }, '■ ' + t('ui.recorder.stop'));
-  const src = h('select', { class: 'sb-sel sb-rec-src', 'aria-label': paramLabel('recorder.bus') },
+  const source = h('select', { class: 'sb-sel sb-rec-src', 'aria-label': paramLabel('recorder.bus') },
     buses.map((b) => h('option', { value: b.index }, busName(store, b))));
-  src.addEventListener('change', () => store.set('recorder.bus', Number(src.value)));
-  scope.add(store.watch('recorder.bus', (v) => { src.value = String(v); }));
-  const fmt = (s) => `${Math.floor(s / 3600) ? Math.floor(s / 3600) + ':' : ''}${String(Math.floor(s / 60) % 60).padStart(Math.floor(s / 3600) ? 2 : 1, '0')}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
-  scope.add(hub.onData((d) => {
-    const r = d.recorder || {};
-    rec.setAttribute('aria-pressed', r.recording ? 'true' : 'false');
-    time.textContent = fmt(r.seconds || 0);
-    state.textContent = r.recording ? t('ui.recorder.recording') : t('ui.recorder.ready');
-  }));
-  rec.addEventListener('click', () => conn.request('recorder', { action: 'start' }));
-  stop.addEventListener('click', async () => {
-    const r = await conn.request('recorder', { action: 'stop' });
-    if (r.file) state.textContent = r.file;
-  });
+  source.addEventListener('change', () => store.set('recorder.bus', Number(source.value)));
+  scope.add(store.watch('recorder.bus', (v) => { source.value = String(v); }));
+  const tape = cassette(scope, { conn, hub }, source);
   const details = h('label', { class: 'sb-details-toggle' }, h('input', { type: 'checkbox', checked: ctx.details }), t('ui.console.details'));
   details.querySelector('input').addEventListener('change', (e) => {
     try { localStorage.setItem('sb-details', e.target.checked ? '1' : '0'); } catch { /* storage unavailable */ }
@@ -466,11 +456,11 @@ function recorderBar(scope, ctx) {
     conn.request('replay', { action: 'start' });
     replayBtn = h('button', { type: 'button', class: 'sb-btn', onclick: async () => {
       const r = await conn.request('replay', { action: 'save' });
-      state.textContent = r.ok ? r.file : (r.error || '');
+      tape.message(r.ok ? r.file : (r.error || ''));
     } }, `${t('app.sb.replay')}: ${t('ui.action.save')}`);
   }
   return h('div', { class: 'sb-toolbar', role: 'toolbar', 'aria-label': t('ui.recorder.title') },
-    h('span', { class: 'sb-label' }, t('ui.recorder.title')), rec, stop, time, src, replayBtn, state, details);
+    tape.el, replayBtn, details);
 }
 
 // Simple view: only what is in use – channels with a device, the first buses, no processing bars.

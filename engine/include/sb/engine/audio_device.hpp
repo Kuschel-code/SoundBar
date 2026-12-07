@@ -72,6 +72,7 @@ std::unique_ptr<AudioDevice> asio_open(Direction dir, const DeviceConfig& cfg, s
 bool asio_available();
 // Capture without a driver: "app:<program.exe>" (process loopback) and "loop:<endpoint id>" (device loopback).
 std::vector<DeviceInfo> capture_list();
+std::string capture_app_icon(const std::string& id);
 std::unique_ptr<AudioDevice> capture_open(const DeviceConfig& cfg, std::string& error);
 // While a program is captured its own playback is muted (session mute), so it is not heard twice
 // (once directly, once through SoundBar). Switched off automatically if the capture would go silent.

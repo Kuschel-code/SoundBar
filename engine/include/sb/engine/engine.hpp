@@ -24,6 +24,7 @@
 #include "sb/engine/hotkeys.hpp"
 #include "sb/engine/midi_io.hpp"
 #include "sb/engine/now_playing.hpp"
+#include "sb/engine/recording_preview.hpp"
 #include "sb/engine/updater.hpp"
 #include "sb/engine/mqtt_client.hpp"
 #include "sb/engine/ports.hpp"
@@ -98,6 +99,7 @@ public:
     // UI strings in the requested language ("" = setting app.language, "system" = OS language).
     nlohmann::json strings(const std::string& language);
     nlohmann::json recorder(const std::string& action);
+    std::shared_ptr<const RecordingPreview> recording_preview(const std::string& id);
     nlohmann::json schema(const nlohmann::json& paths) const;
     nlohmann::json midi(const nlohmann::json& req);
     nlohmann::json profiles(const nlohmann::json& req);
@@ -142,6 +144,7 @@ private:
     std::unique_ptr<AudioApi> api_;
     std::unique_ptr<AppManager> apps_;
     Recorder recorder_;
+    std::shared_ptr<RecordingPreview> recording_preview_;
     VbanIo vban_;
     void open_vban();
     std::atomic<int> driver_endpoints_{0};

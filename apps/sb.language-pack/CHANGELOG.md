@@ -2,6 +2,10 @@
 
 Format: one section `## <version>` per release; the app workflow uses it as the release text.
 
+## 1.7.0
+
+- Added the recorder's Pause control and playback error message in all 30 languages.
+
 ## 1.6.0
 
 - Added the Reference page labels in all 30 languages. The interface refreshes its language as soon as the pack is installed, enabled, disabled or removed.

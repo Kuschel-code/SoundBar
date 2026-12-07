@@ -181,6 +181,43 @@ TEST_CASE("Engine with null devices: control server end to end") {
         r = c.request({{"op", "meters"}});
         CHECK(r["buses"][0][0].get<double>() < -100.0);
 
+        // A compressed export still has playable PCM in the cassette; the next take leaves the first file intact.
+        REQUIRE(c.request({{"op", "set"}, {"path", "recorder.folder"}, {"value", sb::path_to_utf8(state)}})["ok"] == true);
+        REQUIRE(c.request({{"op", "set"}, {"path", "recorder.pattern"}, {"value", "fixed-take"}})["ok"] == true);
+        REQUIRE(c.request({{"op", "set"}, {"path", "recorder.format"}, {"value", "flac"}})["ok"] == true);
+        REQUIRE(c.request({{"op", "recorder"}, {"action", "start"}})["recording"] == true);
+        std::this_thread::sleep_for(std::chrono::milliseconds(200));
+        const auto saved = c.request({{"op", "recorder"}, {"action", "stop"}});
+        REQUIRE(saved["ok"] == true);
+        const auto preview_id = saved.at("preview").get<std::string>();
+        REQUIRE_FALSE(preview_id.empty());
+        const auto first_take = sb::path_from_utf8(saved.at("file").get<std::string>());
+        REQUIRE(fs::file_size(first_take) > 0);
+        const std::string url = "/recording-preview?id=" + preview_id;
+        {
+            Client playback(server.port());
+            playback.send("GET " + url + " HTTP/1.1\r\nHost: localhost\r\n\r\n");
+            CHECK(playback.read_until("\r\n").starts_with("HTTP/1.1 403"));
+        }
+        {
+            Client playback(server.port());
+            playback.send("GET " + url + "&token=test-token HTTP/1.1\r\nHost: localhost\r\nRange: bytes=0-3\r\n\r\n");
+            const auto response = playback.read_until("\r\n\r\n");
+            CHECK(response.starts_with("HTTP/1.1 206"));
+            CHECK(response.find("Content-Type: audio/wav") != std::string::npos);
+            CHECK(playback.read_until("RIFF") == "RIFF");
+        }
+        const auto next = c.request({{"op", "recorder"}, {"action", "start"}});
+        REQUIRE(next["recording"] == true);
+        CHECK(next["file"] != saved["file"]);
+        CHECK(fs::exists(first_take));
+        CHECK(c.request({{"op", "recorder"}, {"action", "stop"}})["ok"] == true);
+        {
+            Client playback(server.port());
+            playback.send("GET " + url + "&token=test-token HTTP/1.1\r\nHost: localhost\r\n\r\n");
+            CHECK(playback.read_until("\r\n").starts_with("HTTP/1.1 404"));
+        }
+
         // Subscriptions deliver change events from other clients.
         c.request({{"op", "subscribe"}, {"paths", {"bus[*]"}}});
         {

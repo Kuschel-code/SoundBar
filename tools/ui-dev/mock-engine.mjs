@@ -152,7 +152,30 @@ let phase = 0;
 let macros = [{ label: 'Talk', mode: 'push', hotkey: 'Ctrl+F1', on: 'Strip(0).Mute = 0', off: 'Strip(0).Mute = 1' }, { label: 'Music down', mode: 'toggle', on: 'Bus(0).Gain = -20', off: 'Bus(0).Gain = 0', color: '#e0b050' }];
 const profiles = new Map();
 let testDev = null;
-const rec = { on: false, t0: 0 };
+const rec = { on: false, t0: 0, take: 0, seconds: 0 };
+function recorderState() {
+  return { recording: rec.on, seconds: rec.on ? (Date.now() - rec.t0) / 1000 : rec.seconds,
+    preview: rec.take && !rec.on ? `mock-${rec.take}` : '',
+    file: rec.take ? `Documents/SoundBar/Recordings/SoundBar_mock_${rec.take}.wav` : '' };
+}
+
+function demoRecording() {
+  const rate = 16000, frames = rate * Math.max(1, Math.ceil(rec.seconds));
+  const wave = Buffer.alloc(44 + frames * 2);
+  wave.write('RIFF', 0);
+  wave.writeUInt32LE(wave.length - 8, 4);
+  wave.write('WAVEfmt ', 8);
+  wave.writeUInt32LE(16, 16);
+  wave.writeUInt16LE(1, 20);
+  wave.writeUInt16LE(1, 22);
+  wave.writeUInt32LE(rate, 24);
+  wave.writeUInt32LE(rate * 2, 28);
+  wave.writeUInt16LE(2, 32);
+  wave.writeUInt16LE(16, 34);
+  wave.write('data', 36);
+  wave.writeUInt32LE(wave.length - 44, 40);
+  return wave;
+}
 function handle(req, client) {
   const r = { id: req.id, op: req.op, ok: true };
   switch (req.op) {
@@ -189,6 +212,8 @@ function handle(req, client) {
       { id: 'mock:in:0', name: 'Microphone (SM7B)', dir: 'in', default: true, api: 'wasapi', kind: 'microphone', bus: 'usb' },
       { id: 'mock:in:1', name: 'Line in 3/4', dir: 'in', api: 'wasapi', kind: 'line', bus: 'onboard' },
       { id: 'app:spotify.exe', name: 'Spotify (App)', dir: 'in', api: 'app', kind: 'program', bus: 'running' },
+      { id: 'app:opera.exe', name: 'Opera (App)', dir: 'in', api: 'app', kind: 'program', bus: 'running' },
+      { id: 'app:youtube.exe', name: 'YouTube (App)', dir: 'in', api: 'app', kind: 'program', bus: 'installed' },
       { id: 'app:chrome.exe', name: 'Google Chrome (App)', dir: 'in', api: 'app', kind: 'program', bus: 'installed' }] };
     case 'update': return { ...r, current: '1.0.0-alpha.8', checking: false, installing: false, available: true, latest: '1.0.0-alpha.9', notes: 'Mock release notes', stage: '', checked_at: Date.now() / 1000 };
     case 'now_playing': {
@@ -197,6 +222,7 @@ function handle(req, client) {
       return { ...r, available: true, active: true, playing: on, title: 'Hidden in Shadow', artist: 'Mos Elian', app: 'Spotify.exe', track: 'mock', position: t, duration: 120, has_thumb: true,
                ...(req.thumb ? { thumb: 'data:image/svg+xml;utf8,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64"><rect width="64" height="64" fill="#2a3a4a"/><circle cx="32" cy="26" r="12" fill="#9ab"/><rect x="14" y="42" width="36" height="22" rx="10" fill="#789"/></svg>') } : {}) };
     }
+    case 'app_icon': return { ...r, icon: '' };
     case 'meters': {
       phase += 0.15;
       const lvl = (i) => (get(`strip[${i}].in.device`) || i === 5) && !get(`strip[${i}].mute`) ? -18 + 8 * Math.sin(phase + i) + Number(get(`strip[${i}].gain`)) : -144;
@@ -207,7 +233,7 @@ function handle(req, client) {
         m = get(`bus[${b}].mute`) ? -144 : m + Number(get(`bus[${b}].gain`));
         return [m, m - 1];
       });
-      return { ...r, strips, buses, recorder: { recording: rec.on, seconds: rec.on ? (Date.now() - rec.t0) / 1000 : 0 } };
+      return { ...r, strips, buses, recorder: recorderState() };
     }
     case 'i18n': return { ...r, ...i18n(req.language) };
     case 'schema': return { ...r, ...schema(req.paths) };
@@ -233,9 +259,9 @@ function handle(req, client) {
     case 'pair_start': return { ...r, pin: '482913', port };
     case 'midi': return { ...r, ...(req.action === 'devices' ? { inputs: ['Mock MIDI controller'], outputs: ['Mock MIDI controller'] } : { map: { bindings: [] }, learning: req.action === 'learn' }) };
     case 'recorder': {
-      if (req.action === 'start' && !rec.on) { rec.on = true; rec.t0 = Date.now(); }
-      if (req.action === 'stop') rec.on = false;
-      return { ...r, recording: rec.on, seconds: rec.on ? (Date.now() - rec.t0) / 1000 : 0, file: rec.on ? '' : 'Documents/SoundBar/Recordings/SoundBar_mock.wav' };
+      if (req.action === 'start' && !rec.on) { rec.on = true; rec.t0 = Date.now(); rec.take++; }
+      if (req.action === 'stop' && rec.on) { rec.seconds = (Date.now() - rec.t0) / 1000; rec.on = false; }
+      return { ...r, ...recorderState() };
     }
     case 'apps': return { ...r, ...apps() };
     case 'apps_refresh': return r;
@@ -255,6 +281,14 @@ function handle(req, client) {
 const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.svg': 'image/svg+xml', '.json': 'application/json' };
 const server = createServer((req, res) => {
   const url = new URL(req.url, 'http://x');
+  if (url.pathname === '/recording-preview') {
+    if (url.searchParams.get('token') !== TOKEN) { res.writeHead(403).end(); return; }
+    if (!recorderState().preview || url.searchParams.get('id') !== recorderState().preview) { res.writeHead(404).end(); return; }
+    const wave = demoRecording();
+    res.writeHead(200, { 'Content-Type': 'audio/wav', 'Content-Length': wave.length, 'Cache-Control': 'no-store' });
+    res.end(wave);
+    return;
+  }
   const rel = normalize(url.pathname === '/' ? '/index.html' : url.pathname).replace(/^([/\\])+/, '');
   const file = join(UI, rel);
   if (!file.startsWith(UI) || !existsSync(file)) { res.writeHead(404); res.end('not found'); return; }
