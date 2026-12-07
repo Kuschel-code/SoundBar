@@ -1,5 +1,5 @@
 // Capture without a driver (architecture.md 5.2, channel types "app" and "loopback"):
-//   "app:<program.exe>"  – the sound of one program and its child processes (Windows 10 2004+ process
+//   "app:<program.exe>"  – the sound of one program and its child processes (Windows build 20348+ process
 //                          loopback, ActivateAudioInterfaceAsync with PROCESS_LOOPBACK);
 //   "loop:<endpoint id>" – everything that plays on an output device (WASAPI loopback).
 // Both deliver float stereo at 48 kHz (Windows converts); the engine resamples like for any device.
@@ -13,10 +13,14 @@
 #include <audioclientactivationparams.h>
 #include <audiopolicy.h>
 #include <dwmapi.h>
+#include <shellapi.h>
 #include <shlobj.h>
 #include <shobjidl.h>
 #include <tlhelp32.h>
+#include <wincodec.h>
 #include <wrl/client.h>
+
+#include "sb/base64.hpp"
 
 #include <algorithm>
 #include <atomic>
@@ -457,7 +461,7 @@ std::unique_ptr<CaptureDevice> open_process(DWORD pid, const std::string& label,
     const HRESULT hr = ActivateAudioInterfaceAsync(VIRTUAL_AUDIO_DEVICE_PROCESS_LOOPBACK, __uuidof(IAudioClient), &pv, handler, &op);
     if (FAILED(hr) || !handler->wait(5000) || FAILED(handler->result) || !handler->client) {
         handler->Release();
-        error = "app capture needs Windows 10 version 2004 or newer (" + label + ")";
+        error = "could not open process loopback for " + label + " (documented on Windows build 20348 and later)";
         return nullptr;
     }
     ComPtr<IAudioClient> client = handler->client;
@@ -557,6 +561,52 @@ private:
 }  // namespace
 
 void capture_set_mute_source(bool on) { g_mute_source.store(on); }
+
+std::string capture_app_icon(const std::string& id) {
+    if (!id.starts_with("app:") || id.size() > 265) return {};
+    const auto exe = lower(widen(id.substr(4)));
+    if (!exe.ends_with(L".exe") || exe.find_first_of(L"/\\:") != std::wstring::npos) return {};
+    const DWORD pid = find_process(exe);
+    if (pid == 0) return {};
+    const HANDLE process = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, FALSE, pid);
+    if (!process) return {};
+    std::wstring path(32768, L'\0');
+    DWORD length = static_cast<DWORD>(path.size());
+    const BOOL found = QueryFullProcessImageNameW(process, 0, path.data(), &length);
+    CloseHandle(process);
+    if (!found || lower(std::filesystem::path(path.substr(0, length)).filename().wstring()) != exe) return {};
+
+    struct Apartment {
+        HRESULT result = CoInitializeEx(nullptr, COINIT_MULTITHREADED);
+        ~Apartment() { if (SUCCEEDED(result)) CoUninitialize(); }
+    } apartment;
+    if (FAILED(apartment.result) && apartment.result != RPC_E_CHANGED_MODE) return {};
+    struct Icon {
+        HICON handle = nullptr;
+        ~Icon() { if (handle) DestroyIcon(handle); }
+    } icon;
+    if (ExtractIconExW(path.c_str(), 0, &icon.handle, nullptr, 1) != 1 || !icon.handle) return {};
+    ComPtr<IWICImagingFactory> factory;
+    ComPtr<IWICBitmap> bitmap;
+    ComPtr<IStream> stream;
+    ComPtr<IWICBitmapEncoder> encoder;
+    ComPtr<IWICBitmapFrameEncode> frame;
+    if (FAILED(CoCreateInstance(CLSID_WICImagingFactory, nullptr, CLSCTX_INPROC_SERVER, IID_PPV_ARGS(&factory))) ||
+        FAILED(factory->CreateBitmapFromHICON(icon.handle, &bitmap)) ||
+        FAILED(CreateStreamOnHGlobal(nullptr, TRUE, &stream)) ||
+        FAILED(factory->CreateEncoder(GUID_ContainerFormatPng, nullptr, &encoder)) ||
+        FAILED(encoder->Initialize(stream.Get(), WICBitmapEncoderNoCache)) ||
+        FAILED(encoder->CreateNewFrame(&frame, nullptr)) || FAILED(frame->Initialize(nullptr)) ||
+        FAILED(frame->WriteSource(bitmap.Get(), nullptr)) || FAILED(frame->Commit()) || FAILED(encoder->Commit())) return {};
+
+    STATSTG stat{};
+    if (FAILED(stream->Stat(&stat, STATFLAG_NONAME)) || stat.cbSize.QuadPart == 0 || stat.cbSize.QuadPart > 256 * 1024 ||
+        FAILED(stream->Seek(LARGE_INTEGER{}, STREAM_SEEK_SET, nullptr))) return {};
+    std::vector<std::uint8_t> png(static_cast<std::size_t>(stat.cbSize.QuadPart));
+    ULONG read = 0;
+    if (FAILED(stream->Read(png.data(), static_cast<ULONG>(png.size()), &read)) || read != png.size()) return {};
+    return "data:image/png;base64," + base64_encode(png.data(), png.size());
+}
 
 std::vector<DeviceInfo> capture_list() {
     std::vector<DeviceInfo> out;
@@ -677,6 +727,7 @@ std::unique_ptr<AudioDevice> capture_open(const DeviceConfig& cfg, std::string& 
 #else
 namespace sb::engine {
 std::vector<DeviceInfo> capture_list() { return {}; }
+std::string capture_app_icon(const std::string&) { return {}; }
 void capture_set_mute_source(bool) {}
 std::unique_ptr<AudioDevice> capture_open(const DeviceConfig& cfg, std::string& error) {
     error = "capture is Windows only: " + cfg.id;

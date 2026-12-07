@@ -15,7 +15,7 @@ I am continuing work on SoundBar (a Windows virtual audio mixer, Voicemeeter-Pot
 Things I want checked on this PC first:
 
 - The window has a fixed size, no Windows title bar, cannot be resized, and the top bar of the interface drags it (code: `shell/main.cpp`, `ui/js/app.js`).
-- Programs such as Spotify, Chrome, Discord appear in the input device list as "<program>.exe (App)" even when nothing plays (`engine/src/app_capture.cpp`), and capturing them works (Windows 10 2004+).
+- Check that Spotify, Chrome and Discord appear in the device list while idle. Test capturing each program on Windows 11. Microsoft documents [process loopback from build 20348](https://learn.microsoft.com/en-us/samples/microsoft/windows-classic-samples/applicationloopbackaudio-sample/).
 - Settings are split into categories (`ui/js/settings.js`).
 - All languages appear under Settings → General → Language (the Language Pack is bundled in `bundled-apps/` and installed at the first start).
 - Audio path: bus A1 plays through my speakers; virtual microphone through VB-CABLE (bus B1 → "CABLE Input").
@@ -27,9 +27,9 @@ Important rules: never touch or print the private release key; no downloads with
 1. **Echo:** capture Spotify on an input (device "Spotify.exe (App)") and play it. It must be heard once (through A1), not twice. SoundBar mutes Spotify's own session; if the capture then goes silent for 3 s it unmutes again by itself. Check both cases and check that Spotify is not left muted in the Windows volume mixer after quitting SoundBar (`engine/src/app_capture.cpp`, `SessionMuter`).
 2. **Programs list:** Settings → Devices lists installed programs (Start menu, App Paths, uninstall entries) under "Programs", running ones first. Choosing a program that is not running must start capturing as soon as it starts.
 3. **Ports:** devices show kind and connector (Speakers · Built-in, Headset · USB, …). On first start A1 = real speakers/headset (never Voicemeeter/VB-CABLE), input 1 = real microphone. `ui.welcome_done` = false shows the welcome screen again.
-4. **Packages:** nothing is installed at the first start. Install the Language Pack in the App Manager: it downloads; removing it deletes `%LOCALAPPDATA%\SoundBar\apps\sb.language-pack` completely; installing again downloads again.
+4. **Packages:** the installer bundles the Language Pack. For a downloadable app, check that it starts as available, installs from the App Manager, and removes its entire folder under `%LOCALAPPDATA%\SoundBar\apps`. Installing it again should download a fresh copy.
 5. **Recordings:** default folder is `<install dir>\Recordings` and writable without admin rights; Settings → Recorder → Browse opens the Windows folder dialog.
-6. **Now playing:** bottom left shows cover, title, artist and a progress line for Spotify and for YouTube in a browser; it fades in/out slowly and is invisible when nothing plays (`engine/src/now_playing.cpp`, needs Windows 10 1809+).
+6. **Now playing:** check that the cover, title, artist and progress follow the playing media session (`engine/src/now_playing.cpp`, needs Windows 10 1809+). The current console placement is covered in item 21.
 
 ## Checklist for 1.0.0-alpha.9 (apps)
 
@@ -71,7 +71,7 @@ Important rules: never touch or print the private release key; no downloads with
 
 ## Checklist for 1.0.0-alpha.16
 
-21. **What plays sits next to the track:** the bottom-left widget is gone. A track that is fed from a program (device "Spotify (App)" …) shows that program's cover, title, artist and a progress line on its left while it plays; otherwise the program or device name.
+21. **What plays sits next to the track:** a track fed from a program shows the cover, title, artist and progress on its left while media plays.
 22. **Equalizer:** large curve with a numbered handle per band (drag = frequency/gain, wheel = Q, double-click = band on/off), a strip with the six bands, and big sliders for frequency, gain and Q of the selected band.
 23. **Search list:** the device search list shows every entry in full (no dots, nothing on top of each other), programs grouped below the devices.
 
@@ -81,3 +81,8 @@ Important rules: never touch or print the private release key; no downloads with
 - With the network disconnected and a fresh profile, choose a bundled language. Confirm that SoundBar uses it. Pick real devices for A1, A2 and the first input, then confirm that the mixer uses those selections after a restart. Choose A2 as the new A1 and confirm the duplicate is cleared.
 - Start Spotify, pause it and resume. Check that the selected input keeps the cover and paused time, then advances again on resume. Change songs and check that the new artwork belongs to the new title. Try a second program to see how Windows chooses the active media session.
 - In the App Manager, check the 15 package entries and the separate Built in filter. For downloadable packages, check the in-progress state, then install, turn off, turn on and remove. Confirm that the Analyzer and Soundboard tabs follow their enabled state. Repeat offline with the bundled Language Pack. Voicemeeter Import is a feature pack and needs a real settings XML for its mapping check.
+
+## Checks for current main
+
+- Record audible audio from an output bus. The cassette reels turn during recording and playback. Stop, play the saved take in the cassette, pause, then record again with the same filename pattern. Both audio files should remain in the folder.
+- Check that the program icon is beside the meter on the right. Physical inputs have no app icon. If Windows identifies only the browser for a YouTube tab, the browser icon appears.

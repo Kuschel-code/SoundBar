@@ -19,6 +19,7 @@ constexpr sock_t kBadSock = -1;
 #endif
 
 #include <algorithm>
+#include <charconv>
 #include <chrono>
 #include <cstdio>
 #include <fstream>
@@ -58,7 +59,7 @@ WsaInit& wsa() {
 }
 #endif
 
-bool send_all(sock_t s, const std::string& data) {
+bool send_all(sock_t s, std::string_view data) {
     std::size_t off = 0;
     while (off < data.size()) {
 #ifdef _WIN32
@@ -120,6 +121,65 @@ std::string http_response(int code, const std::string& reason, const std::string
     r += "Content-Security-Policy: default-src 'self'; connect-src 'self' ws: wss:; img-src 'self' data:; style-src 'self' 'unsafe-inline'\r\n";
     r += "Connection: close\r\n\r\n";
     return r + body;
+}
+
+struct ByteRange { std::uint64_t first, last; };
+
+std::optional<ByteRange> byte_range(const std::string& header, std::uint64_t size) {
+    if (size == 0) return std::nullopt;
+    if (header.empty()) return ByteRange{0, size - 1};
+    if (!header.starts_with("bytes=")) return std::nullopt;
+    const std::string_view value = std::string_view(header).substr(6);
+    const auto dash = value.find('-');
+    if (dash == std::string_view::npos) return std::nullopt;
+    const auto number = [](std::string_view s, std::uint64_t& n) {
+        if (s.empty()) return false;
+        const auto result = std::from_chars(s.data(), s.data() + s.size(), n);
+        return result.ec == std::errc{} && result.ptr == s.data() + s.size();
+    };
+    const auto tail = value.substr(dash + 1);
+    if (dash == 0) {
+        std::uint64_t length;
+        if (!number(tail, length) || length == 0) return std::nullopt;
+        return ByteRange{size - std::min(length, size), size - 1};
+    }
+    std::uint64_t first, last = size - 1;
+    if (!number(value.substr(0, dash), first) || first >= size || (!tail.empty() && !number(tail, last)) || last < first)
+        return std::nullopt;
+    return ByteRange{first, std::min(last, size - 1)};
+}
+
+void send_preview(sock_t socket, const HttpRequest& req, const RecordingPreview& preview) {
+    std::ifstream input(preview.file, std::ios::binary | std::ios::ate);
+    const auto end = input.tellg();
+    if (!input || end <= 0) {
+        send_all(socket, http_response(404, "Not Found", "text/plain", "recording preview unavailable\n"));
+        return;
+    }
+    const auto size = static_cast<std::uint64_t>(static_cast<std::streamoff>(end));
+    const auto range_header = req.header("range");
+    const auto range = byte_range(range_header, size);
+    if (!range) {
+        send_all(socket, "HTTP/1.1 416 Range Not Satisfiable\r\nContent-Range: bytes */" + std::to_string(size) +
+                             "\r\nContent-Length: 0\r\nConnection: close\r\n\r\n");
+        return;
+    }
+    const bool partial = !range_header.empty();
+    std::uint64_t left = range->last - range->first + 1;
+    std::string response = partial ? "HTTP/1.1 206 Partial Content\r\n" : "HTTP/1.1 200 OK\r\n";
+    response += "Content-Type: audio/wav\r\nAccept-Ranges: bytes\r\nCache-Control: no-store\r\n"
+                "Cross-Origin-Resource-Policy: same-origin\r\nX-Content-Type-Options: nosniff\r\n"
+                "Content-Length: " + std::to_string(left) + "\r\n";
+    if (partial) response += "Content-Range: bytes " + std::to_string(range->first) + "-" + std::to_string(range->last) + "/" + std::to_string(size) + "\r\n";
+    if (!send_all(socket, response + "Connection: close\r\n\r\n") || req.method == "HEAD") return;
+    input.seekg(static_cast<std::streamoff>(range->first));
+    char buffer[32768];
+    while (left > 0) {
+        input.read(buffer, static_cast<std::streamsize>(std::min<std::uint64_t>(left, sizeof buffer)));
+        const auto count = input.gcount();
+        if (count <= 0 || !send_all(socket, std::string_view(buffer, static_cast<std::size_t>(count)))) return;
+        left -= static_cast<std::uint64_t>(count);
+    }
 }
 
 }  // namespace
@@ -270,6 +330,12 @@ void Server::serve(std::shared_ptr<Connection> c) {
         std::lock_guard<std::mutex> lk(c->write_mutex);
         return send_all(c->s, j.dump() + "\n");
     };
+    auto handle = [&](const nlohmann::json& req, const std::string& op) {
+        auto reply = engine_.handle(req, c->client);
+        if (!c->master && op == "recorder") reply.erase("preview");
+        if (!c->master && op == "meters" && reply.contains("recorder")) reply["recorder"].erase("preview");
+        return reply;
+    };
 
     if (buf.rfind("SBCP/1 ", 0) == 0) {
         const std::size_t nl = buf.find('\n');
@@ -307,7 +373,11 @@ void Server::serve(std::shared_ptr<Connection> c) {
                     if (!send_line(pr)) return;
                     continue;
                 }
-                if (!send_line(engine_.handle(req, c->client))) return;
+                if (!c->master && lop == "app_icon") {
+                    nlohmann::json reply = {{"ok", false}, {"error", "not allowed from a remote device"}};
+                    if (req.contains("id")) reply["id"] = req["id"];
+                    if (!send_line(reply)) return;
+                } else if (!send_line(handle(req, lop))) return;
             }
             if (!c->open.load()) return;
             const long n = recv_some(c->s, chunk, sizeof chunk);
@@ -375,7 +445,7 @@ void Server::serve(std::shared_ptr<Connection> c) {
                         reply = {{"ok", false}, {"error", "not allowed from a remote device"}};
                         if (wreq.contains("id")) reply["id"] = wreq["id"];
                     } else {
-                        reply = engine_.handle(wreq, c->client);
+                        reply = handle(wreq, wop);
                     }
                 } catch (const nlohmann::json::exception&) {
                     reply = {{"ok", false}, {"error", "invalid JSON"}};
@@ -397,6 +467,19 @@ void Server::serve(std::shared_ptr<Connection> c) {
             send_all(c->s, http_response(403, "Forbidden", "application/json", R"({"ok":false,"error":"wrong or expired PIN"})"));
         else
             send_all(c->s, http_response(200, "OK", "application/json", nlohmann::json({{"ok", true}, {"token", tok}}).dump()));
+        return;
+    }
+
+    if (req->path == "/recording-preview") {
+        if (!equal_ct(req->query_param("token"), opt_.token)) {
+            send_all(c->s, http_response(403, "Forbidden", "text/plain", "forbidden\n"));
+        } else if (req->method != "GET" && req->method != "HEAD") {
+            send_all(c->s, http_response(405, "Method Not Allowed", "text/plain", "method not allowed\n"));
+        } else if (const auto preview = engine_.recording_preview(req->query_param("id"))) {
+            send_preview(c->s, *req, *preview);
+        } else {
+            send_all(c->s, http_response(404, "Not Found", "text/plain", "recording preview unavailable\n"));
+        }
         return;
     }
 

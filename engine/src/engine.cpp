@@ -822,6 +822,7 @@ bool Engine::extra_op(const nlohmann::json& req, nlohmann::json& reply, ControlC
     nlohmann::json r;
     if (op == "meters") r = meters();
     else if (op == "devices") r = devices();
+    else if (op == "app_icon") r = {{"ok", true}, {"icon", capture_app_icon(req.value("device", std::string()))}};
     else if (op == "autoeq") r = autoeq(req);
     else if (op == "spectrum") r = spectrum(req);
     else if (op == "replay") r = replay(req);
@@ -929,7 +930,8 @@ nlohmann::json Engine::meters() {
     for (int s = 0; s < mixer_.strips(); ++s) ls.push_back(round1(mixer_.strip_lufs(s, false)));
     for (int b = 0; b < mixer_.buses(); ++b) lb.push_back(round1(mixer_.bus_lufs(b, false)));
     return {{"ok", true}, {"strips", strips}, {"buses", buses}, {"gain_reduction", comp}, {"lufs", {{"strips", ls}, {"buses", lb}}},
-            {"recorder", {{"recording", recorder_.recording()}, {"seconds", round1(recorder_.seconds())}}}};
+            {"recorder", {{"recording", recorder_.recording()}, {"seconds", round1(recorder_.seconds())},
+                          {"preview", recording_preview_ && recording_preview_->ready.load() ? recording_preview_->id : ""}}}};
 }
 
 std::filesystem::path default_recordings_dir(const std::filesystem::path& install_dir) {
@@ -966,21 +968,36 @@ nlohmann::json Engine::recorder(const std::string& action) {
         std::unique_ptr<AudioFileWriter> writer =
             format == "mp3" ? make_mp3_writer(as_int(store_->get("recorder.mp3_kbps"), 192)) : make_audio_writer(format);
         if (!writer) return {{"ok", false}, {"error", "the format " + format + " is not available on this system"}};
-        const std::string name = expand_file_pattern(as_str(store_->get("recorder.pattern"))) + writer->extension();
+        const std::string name = expand_file_pattern(as_str(store_->get("recorder.pattern")));
+        const std::string extension = writer->extension();
+        auto file = dir / path_from_utf8(name + extension);
+        std::error_code file_error;
+        for (int take = 2; std::filesystem::exists(file, file_error); ++take)
+            file = dir / path_from_utf8(name + " (" + std::to_string(take) + ")" + extension);
+        if (file_error) return {{"ok", false}, {"error", file_error.message()}};
         const int channels = as_int(store_->get("recorder.channels"), 2);
         const std::string bits = as_str(store_->get("recorder.bits"));
         rec_bus_.store(std::clamp(as_int(store_->get("recorder.bus"), 0), 0, std::max(0, mixer_.buses() - 1)));
+        auto preview = create_recording_preview();
         std::string err;
-        if (!recorder_.start(std::move(writer), dir / path_from_utf8(name), engine_rate_, channels,
+        if (!recorder_.start(preview_writer(std::move(writer), preview), file, engine_rate_, channels,
                              sample_format_from(bits.empty() ? "24" : bits), err))
             return {{"ok", false}, {"error", err}};
+        recording_preview_ = std::move(preview);
     } else if (action == "stop") {
         recorder_.stop();
     } else if (action != "status") {
         return {{"ok", false}, {"error", "unknown recorder action: " + action}};
     }
     return {{"ok", true}, {"recording", recorder_.recording()}, {"seconds", round1(recorder_.seconds())},
-            {"file", path_to_utf8(recorder_.file())}, {"overruns", recorder_.overruns()}};
+            {"file", path_to_utf8(recorder_.file())}, {"overruns", recorder_.overruns()},
+            {"preview", recording_preview_ && recording_preview_->ready.load() ? recording_preview_->id : ""}};
+}
+
+std::shared_ptr<const RecordingPreview> Engine::recording_preview(const std::string& id) {
+    std::lock_guard<std::recursive_mutex> lock(lock_);
+    if (recorder_.recording() || !recording_preview_ || recording_preview_->id != id || !recording_preview_->ready.load()) return {};
+    return recording_preview_;
 }
 
 // Headphone correction from an AutoEQ / Equalizer APO file: fills the EQ cells of a bus and sets the preamp.

@@ -19,6 +19,7 @@ add_library(sb_engine STATIC
   src/virtual_asio_link.cpp
   src/app_capture.cpp
   src/now_playing.cpp
+  src/recording_preview.cpp
   src/updater.cpp
   src/autoeq.cpp
   src/auto_latency.cpp
@@ -26,7 +27,7 @@ add_library(sb_engine STATIC
 target_include_directories(sb_engine PUBLIC include)
 target_link_libraries(sb_engine PUBLIC sb_core sb_sdk)
 if(WIN32)
-  target_link_libraries(sb_engine PUBLIC ws2_32 ole32 avrt winmm user32 mfplat mfreadwrite mfuuid dsound dxguid windowscodecs gdi32 mmdevapi dwmapi windowsapp)
+  target_link_libraries(sb_engine PUBLIC ws2_32 ole32 avrt winmm user32 mfplat mfreadwrite mfuuid dsound dxguid windowscodecs gdi32 mmdevapi dwmapi windowsapp shell32)
 else()
   find_package(Threads REQUIRED)
   target_link_libraries(sb_engine PUBLIC Threads::Threads)

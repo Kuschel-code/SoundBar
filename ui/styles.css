@@ -69,9 +69,34 @@ h3 { margin: 12px 0 4px; }
 /* Toolbar with the recorder */
 .sb-console-wrap { flex: 1; min-height: 0; display: flex; flex-direction: column; }
 .sb-toolbar { display: flex; align-items: center; gap: 8px; padding: 6px 12px; border-bottom: 1px solid var(--line); flex-wrap: wrap; }
+.sb-cassette { display: flex; align-items: center; gap: 12px; flex: 1 1 370px; min-width: 0; }
+.sb-cassette-shell { display: flex; flex: none; align-items: center; gap: 3px; padding: 6px;
+  border: 1px solid var(--line2); border-radius: 9px; background: var(--raised); direction: ltr; }
+.sb-cassette-reel { position: relative; display: grid; place-items: center; width: 23px; height: 23px;
+  border: 2px solid var(--line2); border-radius: 50%; background: var(--meter-bg); overflow: hidden; }
+.sb-cassette-reel i { position: absolute; width: 2px; height: 100%; background: var(--text3); opacity: .8; }
+.sb-cassette-reel i:nth-child(2) { transform: rotate(60deg); }
+.sb-cassette-reel i:nth-child(3) { transform: rotate(120deg); }
+.sb-cassette-reel::after { content: ''; width: 8px; height: 8px; border-radius: 50%; z-index: 1;
+  border: 1px solid var(--line2); background: var(--panel); }
+.sb-cassette-tape { width: 13px; height: 2px; background: var(--line2); border-radius: 2px; }
+.sb-cassette-shell.is-recording { border-color: var(--clip); }
+.sb-cassette-shell.is-playing { border-color: var(--accent); }
+.sb-cassette-shell.is-recording .sb-cassette-reel, .sb-cassette-shell.is-playing .sb-cassette-reel {
+  animation: sb-cassette-turn 1.65s linear infinite; }
+.sb-cassette-shell .sb-cassette-reel:last-child { animation-duration: 1.85s; }
+@keyframes sb-cassette-turn { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .sb-cassette-shell .sb-cassette-reel { animation: none !important; } }
+.sb-cassette-body { flex: 1; min-width: 0; }
+.sb-cassette-readout, .sb-cassette-actions { display: flex; align-items: center; gap: 6px; }
+.sb-cassette-readout { margin-bottom: 4px; }
+.sb-cassette-actions { flex-wrap: wrap; }
+.sb-cassette-actions .sb-btn { max-width: 100%; }
+.sb-cassette-actions .sb-btn:disabled { opacity: .55; }
+.sb-cassette-status { min-width: 0; color: var(--text2); font-size: 12px; }
 .sb-rec[aria-pressed="true"] { border-color: var(--clip); color: var(--clip); }
-.sb-rec-time { min-width: 56px; }
-.sb-rec-src { width: auto; min-width: 90px; }
+.sb-rec-time { min-width: 43px; flex: none; color: var(--text); font-variant-numeric: tabular-nums; }
+.sb-rec-src { width: auto; min-width: 66px; max-width: 100%; }
 
 /* Console A: channel strips */
 .sb-console { flex: 1; min-height: 0; display: flex; gap: 12px; padding: 12px; }
@@ -419,7 +444,12 @@ h3 { margin: 12px 0 4px; }
 .sb-track-sub { color: var(--text3); font-size: 12px; flex: 1; min-width: 0; }
 .sb-track-sub.playing { color: var(--accent); }
 .sb-hval { flex: none; color: var(--text2); font-size: 12px; margin-inline-start: auto; }
-.sb-track-bar { position: relative; height: 32px; border-radius: 8px; background: var(--meter-bg); overflow: hidden; }
+.sb-track-level { display: flex; align-items: center; gap: 7px; direction: ltr; }
+.sb-track-bar { position: relative; height: 32px; flex: 1; border-radius: 8px; background: var(--meter-bg); overflow: hidden; }
+.sb-track-app { display: grid; place-items: center; flex: none; width: 30px; height: 30px;
+  border: 1px solid var(--line); border-radius: 7px; background: var(--bg); color: var(--text2); font-weight: 650; }
+.sb-track-app[hidden] { display: none; }
+.sb-track-app svg, .sb-track-app img { width: 20px; height: 20px; object-fit: contain; }
 .sb-hmeters { position: absolute; inset: 3px 4px; display: flex; flex-direction: column; gap: 3px; }
 .sb-hmeter { position: relative; flex: 1; border-radius: 3px; overflow: hidden; background: color-mix(in srgb, var(--line) 55%, transparent); }
 .sb-hmeter-fill { position: absolute; inset: 0; clip-path: inset(0 100% 0 0); transition: clip-path 80ms linear;
@@ -435,6 +465,7 @@ h3 { margin: 12px 0 4px; }
 .sb-track-btns .sb-tg { min-width: 34px; height: 28px; }
 .sb-design-tracks .sb-inspector { width: 380px; flex: none; padding: 16px; display: flex; flex-direction: column; gap: 10px; }
 .sb-inspector-content { display: flex; flex-direction: column; gap: 10px; }
+.sb-inspector .sb-eq { grid-template-columns: repeat(auto-fit, minmax(min(100%, 136px), 1fr)); }
 .sb-app-actions { min-height: 28px; }
 .sb-design-tracks .sb-insp-title { font-size: 18px; margin: 0 0 4px; }
 .sb-design-tracks .sb-bar-row .sb-mono { flex: none; white-space: nowrap; }
