@@ -86,3 +86,4 @@ Important rules: never touch or print the private release key; no downloads with
 
 - Record audible audio from an output bus. The cassette reels turn during recording and playback. Stop, play the saved take in the cassette, pause, then record again with the same filename pattern. Both audio files should remain in the folder.
 - Check that the program icon is beside the meter on the right. Physical inputs have no app icon. If Windows identifies only the browser for a YouTube tab, the browser icon appears.
+- Play two programs with Windows media controls on different input tracks. Both tracks should keep their own titles and covers while they play. Pause one program and check that its progress stops while the other program continues.
