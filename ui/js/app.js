@@ -4,7 +4,7 @@
 import { Connection } from './conn.js';
 import { ParamStore } from './store.js';
 import { setCatalog, t } from './i18n.js';
-import { h, clear, Scope, icons } from './dom.js';
+import { h, Scope, icons } from './dom.js';
 import { renderConsole, layoutInfo, MeterHub } from './console.js';
 import { renderSettings } from './settings.js';
 import { renderApps } from './apps.js';
@@ -17,6 +17,7 @@ import { applyTheme } from './theme.js';
 import { enableDrag, windowButtons, host } from './winchrome.js';
 import { showWelcome } from './welcome.js';
 import { startMedia } from './nowplaying.js';
+import { reveal } from './motion.js';
 
 const params = new URLSearchParams(location.search);
 let token = params.get('token');
@@ -29,7 +30,12 @@ if (!token && location.pathname === '/') location.replace('/pair.html');
 const conn = new Connection(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/ws?token=${encodeURIComponent(token || '')}`);
 const store = new ParamStore(conn);
 const hub = new MeterHub();
-const ctx = { conn, store, hub, counts: { strips: 0, buses: 0 }, devices: [], status: {}, stripChannels: () => 2 };
+const deviceListeners = new Set();
+const ctx = { conn, store, hub, counts: { strips: 0, buses: 0 }, devices: [], status: {}, stripChannels: () => 2,
+  console: {}, appView: {}, onDevices: (listener) => {
+    deviceListeners.add(listener);
+    return () => deviceListeners.delete(listener);
+  } };
 
 const root = document.getElementById('app');
 const pages = ['console', 'eq', 'analyzer', 'soundboard', 'macros', 'apps', 'settings'];
@@ -37,48 +43,80 @@ const pageApp = { analyzer: 'sb.analyzer', soundboard: 'sb.soundboard' };
 const visiblePages = () => pages.filter((p) => !pageApp[p] || hasApp(ctx, pageApp[p]));
 let page = pages.includes(location.hash.slice(1)) ? location.hash.slice(1) : 'console';
 let scope = new Scope();
-let rendered = false;
+let renderedPage;
+const scrollPositions = new Map();
+const scrollPanes = () => main.querySelectorAll('.sb-scroll, .sb-design-tracks, .sb-tracklist');
+const nav = h('nav', { class: 'sb-navs', 'aria-label': 'SoundBar' });
+const indicator = h('span', { class: 'sb-nav-indicator', 'aria-hidden': 'true', hidden: true });
+const state = h('span', { class: 'sb-conn sb-mono', role: 'status' });
+const badge = h('a', { class: 'sb-update-badge', href: '#settings', onclick: () => { try { sessionStorage.setItem('sb-settings-tab', 'updates'); } catch { /* storage unavailable */ } } });
+const main = h('main', { class: 'sb-main', id: 'main', tabindex: -1 });
+const master = h('span', { class: 'sb-mono sb-ellipsis sb-master' });
+const top = h('header', { class: 'sb-top' }, h('div', { class: 'sb-brand' }, icons.logo(), h('span', null, 'SoundBar')), nav, badge, state);
+enableDrag(top);
+nav.append(indicator);
+let chromeLanguage;
+let chromeButtons;
 
-function updateNavigation(nav = root.querySelector('.sb-navs')) {
-  nav?.replaceChildren(...visiblePages().map((p) => h('a', { class: 'sb-nav', href: '#' + p, 'aria-current': p === page ? 'page' : null }, pageApp[p] ? t('app.' + pageApp[p]) : t('ui.nav.' + p))));
+function moveIndicator() {
+  const active = nav.querySelector('[aria-current="page"]');
+  indicator.hidden = !active;
+  if (!active) return;
+  indicator.style.width = `${active.offsetWidth}px`;
+  indicator.style.translate = `${active.offsetLeft}px ${active.offsetTop + active.offsetHeight - 2}px`;
+}
+new ResizeObserver(moveIndicator).observe(nav);
+
+function updateNavigation() {
+  const links = new Map([...nav.querySelectorAll('a')].map((link) => [link.hash.slice(1), link]));
+  let next = indicator.nextSibling;
+  for (const p of visiblePages()) {
+    const link = links.get(p) || h('a', { class: 'sb-nav', href: '#' + p });
+    links.delete(p);
+    const label = pageApp[p] ? t('app.' + pageApp[p]) : t('ui.nav.' + p);
+    if (link.textContent !== label) link.textContent = label;
+    if (p === page) link.setAttribute('aria-current', 'page');
+    else link.removeAttribute('aria-current');
+    if (link !== next) nav.insertBefore(link, next);
+    next = link.nextSibling;
+  }
+  for (const link of links.values()) link.remove();
+  moveIndicator();
 }
 
-function showUpdateBadge(badge, version) {
-  if (!badge) return;
+function showUpdateBadge(version) {
   badge.hidden = !version;
   badge.textContent = version ? `↑ ${version}` : '';
   badge.title = version ? t('ui.update.available', { version }) : '';
 }
 
-function header() {
-  const nav = h('nav', { class: 'sb-navs', 'aria-label': 'SoundBar' });
-  updateNavigation(nav);
-  const state = h('span', { class: 'sb-conn sb-mono', role: 'status' });
-  const badge = h('a', { class: 'sb-update-badge', href: '#settings', onclick: () => { try { sessionStorage.setItem('sb-settings-tab', 'updates'); } catch { /* storage unavailable */ } } });
-  showUpdateBadge(badge, updateLatest);
-  scope.add(conn.onState((s) => {
-    state.textContent = s === 'open' ? `${ctx.status.sample_rate ?? ''} Hz · ${t('ui.status.engine_running')}` : t(s === 'connecting' ? 'ui.status.connecting' : 'ui.status.disconnected');
-    state.dataset.state = s;
-  }));
-  const top = h('header', { class: 'sb-top' }, h('div', { class: 'sb-brand' }, icons.logo(), h('span', null, 'SoundBar')), nav, badge, state);
-  // Inside soundbar.exe the window has no Windows title bar: the top bar moves it and carries the window buttons.
-  enableDrag(top);
-  const buttons = windowButtons();
-  if (buttons) top.append(buttons);
-  return top;
+function showConnection(s = conn.state) {
+  state.textContent = s === 'open' ? `${ctx.status.sample_rate ?? ''} Hz · ${t('ui.status.engine_running')}` : t(s === 'connecting' ? 'ui.status.connecting' : 'ui.status.disconnected');
+  state.dataset.state = s;
 }
 
-function footer() {
-  const st = ctx.status;
-  const master = st.master ? `${st.master.device} · ${st.master.buffer} smp` : '';
-  startMedia(ctx);
-  return h('footer', { class: 'sb-statusbar' }, h('span', { class: 'sb-mono sb-ellipsis sb-master' }, master));
+function updateChrome() {
+  updateNavigation();
+  showUpdateBadge(updateLatest);
+  showConnection();
+  const device = ctx.status.master;
+  master.textContent = device ? `${device.device} · ${device.buffer} smp` : '';
+  const language = document.documentElement.lang;
+  if (language === chromeLanguage) return;
+  chromeLanguage = language;
+  chromeButtons?.remove();
+  chromeButtons = windowButtons();
+  if (chromeButtons) top.append(chromeButtons);
 }
 
 function render() {
+  const first = !renderedPage;
+  const changed = !first && page !== renderedPage;
+  const focusInPage = main.contains(document.activeElement);
+  const detailsFocused = !changed && document.activeElement?.matches('.sb-details-toggle input');
+  if (renderedPage) scrollPositions.set(renderedPage, [...scrollPanes()].map((pane) => [pane.scrollLeft, pane.scrollTop]));
   scope.dispose();
   scope = new Scope();
-  clear(root);
   let body;
   if (page === 'settings') body = renderSettings(scope, ctx);
   else if (page === 'apps') body = renderApps(scope, ctx, updateNavigation);
@@ -87,14 +125,25 @@ function render() {
   else if (page === 'analyzer' && hasApp(ctx, 'sb.analyzer')) body = renderAnalyzer(scope, ctx);
   else if (page === 'soundboard' && hasApp(ctx, 'sb.soundboard')) body = renderSoundboard(scope, ctx);
   else body = renderConsole(scope, ctx);
-  root.append(header(), h('main', { class: 'sb-main', id: 'main' }, body), footer());
-  rendered = true;
+  if (first) {
+    root.replaceChildren(top, main, h('footer', { class: 'sb-statusbar' }, master));
+    startMedia(ctx);
+  }
+  main.replaceChildren(body);
+  scrollPanes().forEach((pane, i) => { if (scrollPositions.get(page)?.[i]) pane.scrollTo(...scrollPositions.get(page)[i]); });
+  renderedPage = page;
+  updateChrome();
+  if (focusInPage && !root.inert) {
+    const focus = detailsFocused ? main.querySelector('.sb-details-toggle input') : main;
+    focus?.focus({ preventScroll: true });
+  }
+  if (changed) reveal(body);
 }
 
 async function loadAll() {
   const [status, devices] = await Promise.all([conn.request('status'), conn.request('devices')]);
   ctx.status = status.ok ? status : {};
-  ctx.devices = devices.devices || [];
+  ctx.devices.splice(0, ctx.devices.length, ...(devices.devices || []));
   ctx.counts = { strips: status.strips || 0, buses: status.buses || 0 };
   const patterns = ['strip[*]', 'bus[*]', 'ui', 'app.language', 'engine.sr', 'engine.sr_source', 'recorder', 'remote', 'fx', 'vban', 'midi', 'macro', 'volkeys'];
   const eqKeys = [];
@@ -122,7 +171,7 @@ async function pollUpdate() {
       const latest = s.ok && s.available ? s.latest : '';
       if (latest !== updateLatest) {
         updateLatest = latest;
-        showUpdateBadge(root.querySelector('.sb-update-badge'), latest);
+        showUpdateBadge(latest);
       }
     }
   } catch { /* offline */ }
@@ -132,8 +181,8 @@ setTimeout(pollUpdate, 5000);
 
 // Re-render when the layout or language changes; theme changes apply without re-rendering.
 store.watchAll(async (v, key) => {
-  if (!rendered) return;
-  if (key.startsWith('ui.theme') || key === 'ui.accent' || key === 'ui.scale' || key === 'ui.density' || key === 'ui.console_design') applyTheme(store);
+  if (!renderedPage) return;
+  if (['ui.theme', 'ui.accent', 'ui.scale', 'ui.density', 'ui.console_design', 'ui.animations'].includes(key)) applyTheme(store);
   if (key === 'ui.console_design' && page === 'console') render();
   if (key === 'app.language') {
     const cat = await conn.request('i18n', {});
@@ -159,20 +208,23 @@ window.addEventListener('hashchange', () => {
 });
 
 conn.onState((s) => {
+  showConnection(s);
   if (s === 'open') loadAll();
 });
 
-// Programs start and stop all the time: look for new capture sources every few seconds and refresh the lists
-// (not while a list is open or a field has the focus).
+// Device changes update the mounted controls without rebuilding the active page.
+let checkingDevices = false;
 setInterval(async () => {
-  if (!rendered || conn.state !== 'open' || document.hidden || (page !== 'console' && page !== 'settings')) return;
-  const r = await conn.request('devices');
-  if (!r.ok || !Array.isArray(r.devices)) return;
-  const ids = (list) => list.map((d) => d.dir + d.id).sort().join('\n');
-  if (ids(r.devices) === ids(ctx.devices)) return;
-  if (document.activeElement && /^(SELECT|INPUT|TEXTAREA)$/.test(document.activeElement.tagName)) return;
-  ctx.devices = r.devices;
-  render();
+  if (checkingDevices || !renderedPage || conn.state !== 'open' || document.hidden || (page !== 'console' && page !== 'settings')) return;
+  checkingDevices = true;
+  try {
+    const r = await conn.request('devices');
+    if (!r.ok || !Array.isArray(r.devices) || JSON.stringify(r.devices) === JSON.stringify(ctx.devices)) return;
+    ctx.devices.splice(0, ctx.devices.length, ...r.devices);
+    for (const listener of deviceListeners) listener();
+  } finally {
+    checkingDevices = false;
+  }
 }, 4000);
 
 // Meters at about 30 frames/s while the console is visible.

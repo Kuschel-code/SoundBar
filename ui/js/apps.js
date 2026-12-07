@@ -3,6 +3,7 @@
 import { h } from './dom.js';
 import { t, tp } from './i18n.js';
 import { setInstalledApps } from './features.js';
+import { reveal } from './motion.js';
 
 const FILTERS = {
   all: 'ui.apps.filter_all', installed: 'ui.state.installed', updates: 'ui.apps.filter_updates',
@@ -36,18 +37,23 @@ export function matchesAppFilter(app, filter) {
 }
 
 export function renderApps(scope, ctx, updateNav) {
-  const { conn } = ctx;
+  const { conn, appView } = ctx;
   let data = { apps: [] };
-  let filter = 'all', selected = null, reading = 0, closed = false, timer;
+  let reading = 0, closed = false, timer, restored = false;
+  let detailId, detailState;
   let catalogWaits = 0;
   const pending = new Map();
   const actionErrors = new Map();
   const list = h('div', { class: 'sb-applist sb-scroll', role: 'list' });
-  const detail = h('aside', { class: 'sb-appdetail sb-scroll', 'aria-label': t('ui.apps.tab_overview') });
+  const empty = h('div', { class: 'sb-hint sb-empty' }, t('ui.apps.none'));
+  const rows = new Map();
+  const content = h('div');
+  const detail = h('aside', { class: 'sb-appdetail sb-scroll', 'aria-label': t('ui.apps.tab_overview') }, content);
   const filters = h('div', { class: 'sb-filters', role: 'group', 'aria-label': t('ui.apps.sort_status') });
   const msg = h('div', { class: 'sb-app-status sb-hint', role: 'status' });
   const search = h('input', { class: 'sb-search', type: 'search', placeholder: t('ui.apps.search_placeholder'), 'aria-label': t('ui.action.search') });
-  scope.add(() => { closed = true; clearTimeout(timer); });
+  search.value = appView.query || '';
+  scope.add(() => { closed = true; clearTimeout(timer); appView.scrollTop = list.scrollTop; });
 
   const act = async (op, a, extra = {}) => {
     if (pending.has(a.id) || a.busy) return;
@@ -79,13 +85,19 @@ export function renderApps(scope, ctx, updateNav) {
   const viewState = (a) => ({ ...a, busy: a.busy || pending.get(a.id) === 'app_install' });
 
   const drawDetail = (a) => {
-    if (!a) { detail.replaceChildren(); return; }
+    if (!a) { detailId = detailState = undefined; content.replaceChildren(); return; }
     const error = errorFor(a.id);
-    detail.replaceChildren(...[
+    const snapshot = JSON.stringify([a, error, pending.get(a.id), data.signed]);
+    if (snapshot === detailState) return;
+    const changed = detailId !== a.id;
+    const top = detail.scrollTop;
+    detailId = a.id;
+    detailState = snapshot;
+    content.replaceChildren(...[
       h('div', { class: 'sb-app-detail-head' }, h('h2', { class: 'sb-insp-title' }, appName(a)),
         h('span', { class: 'sb-app-state', role: 'status' }, stateLabel(a))),
       h('p', null, appSummary(a)),
-      h('div', { class: 'sb-row-3' }, actions(a)),
+      h('div', { class: 'sb-row-3 sb-app-actions' }, actions(a)),
       error ? h('p', { class: 'sb-app-status', role: 'status' }, error) : null,
       h('dl', { class: 'sb-facts' },
         h('dt', null, t('ui.apps.publisher')), h('dd', null, a.publisher || 'SoundBar'),
@@ -102,31 +114,64 @@ export function renderApps(scope, ctx, updateNav) {
       a.changelog ? h('h3', { class: 'sb-label' }, t('ui.apps.tab_changes')) : null,
       a.changelog ? h('pre', { class: 'sb-changelog' }, a.changelog) : null,
     ].filter(Boolean));
+    detail.scrollTop = changed ? 0 : top;
+    if (changed) reveal(content);
+  };
+
+  const filterButtons = Object.entries(FILTERS).map(([id, label]) => ({ id, label,
+    el: h('button', { type: 'button', class: 'sb-btn', 'data-focus': id,
+      onclick: () => { appView.filter = id; list.scrollTop = 0; draw(); } }),
+  }));
+  filters.append(...filterButtons.map(({ el }) => el));
+
+  const appRow = (a, current) => {
+    let row = rows.get(a.id);
+    if (!row) {
+      const title = h('span', { class: 'sb-app-title' });
+      const category = h('span', { class: 'sb-app-category sb-hint' });
+      const state = h('span', { class: 'sb-app-state' });
+      const summary = h('span', { class: 'sb-app-summary sb-hint sb-ellipsis' });
+      const select = h('button', { type: 'button', class: 'sb-appname', 'data-focus': a.id,
+        onclick: () => { appView.selected = a.id; draw(); } }, title, category, state, summary);
+      row = { title, category, state, summary, select, el: h('div', { class: 'sb-approw', role: 'listitem' }, select) };
+      rows.set(a.id, row);
+    }
+    for (const [node, label] of [[row.title, appName(a)], [row.category, t('category.' + a.category)],
+      [row.state, stateLabel(a)], [row.summary, appSummary(a)]]) {
+      if (node.textContent !== label) node.textContent = label;
+    }
+    row.summary.title = row.summary.textContent;
+    if (current) row.select.setAttribute('aria-current', 'true');
+    else row.select.removeAttribute('aria-current');
+    return row.el;
   };
 
   const draw = () => {
     const focus = document.activeElement?.dataset.focus;
-    filters.replaceChildren(...Object.entries(FILTERS).map(([id, label]) => {
+    const filter = appView.filter || 'all';
+    for (const { id, label, el } of filterButtons) {
       const n = data.apps.filter((a) => matchesAppFilter(a, id)).length;
-      return h('button', { type: 'button', class: 'sb-btn', 'data-focus': id, 'aria-pressed': id === filter ? 'true' : 'false',
-        onclick: () => { filter = id; draw(); } }, id === 'updates' ? tp('ui.apps.updates_count', n) : `${t(label)} ${n}`);
-    }));
+      el.setAttribute('aria-pressed', String(id === filter));
+      const text = id === 'updates' ? tp('ui.apps.updates_count', n) : `${t(label)} ${n}`;
+      if (el.textContent !== text) el.textContent = text;
+    }
     const q = search.value.trim().toLocaleLowerCase();
     const shown = data.apps.filter((a) => matchesAppFilter(a, filter) &&
       (!q || [appName(a), appSummary(a), t('category.' + a.category), a.id].join(' ').toLocaleLowerCase().includes(q)))
       .sort((a, b) => appName(a).localeCompare(appName(b), document.documentElement.lang));
-    const active = shown.find((a) => a.id === selected) || shown[0];
-    list.replaceChildren(...shown.map((app) => {
-      const a = viewState(app);
-      return h('div', { class: 'sb-approw', role: 'listitem' },
-        h('button', { type: 'button', class: 'sb-appname', 'data-focus': a.id, 'aria-current': a.id === active?.id ? 'true' : null,
-          onclick: () => { selected = a.id; draw(); } },
-          h('span', { class: 'sb-app-title' }, appName(a)),
-          h('span', { class: 'sb-app-category sb-hint' }, t('category.' + a.category)),
-          h('span', { class: 'sb-app-state' }, stateLabel(a)),
-          h('span', { class: 'sb-app-summary sb-hint sb-ellipsis', title: appSummary(a) }, appSummary(a))));
-    }));
-    if (!shown.length) list.append(h('div', { class: 'sb-hint sb-empty' }, t('ui.apps.none')));
+    const active = shown.find((a) => a.id === appView.selected) || shown[0];
+    const desired = shown.length ? shown.map((app) => appRow(viewState(app), app.id === active?.id)) : [empty];
+    const keep = new Set(desired);
+    for (const child of [...list.children]) if (!keep.has(child)) child.remove();
+    let next = list.firstElementChild;
+    for (const el of desired) {
+      if (el !== next) list.insertBefore(el, next);
+      next = el.nextElementSibling;
+    }
+    if (!restored && data.apps.length) {
+      list.scrollTop = appView.scrollTop || 0;
+      restored = true;
+    }
     msg.textContent = data.error || data.catalog_error || '';
     drawDetail(active && viewState(active));
     if (focus && !document.activeElement?.dataset.focus) {
@@ -153,7 +198,7 @@ export function renderApps(scope, ctx, updateNav) {
     else if (r.ok && !r.signed && !r.catalog_error && catalogWaits++ < 10) timer = setTimeout(load, 1200);
   };
 
-  search.addEventListener('input', draw);
+  search.addEventListener('input', () => { appView.query = search.value; list.scrollTop = 0; draw(); });
   const check = button('check_now', async () => {
     check.disabled = true;
     await conn.request('apps_refresh');

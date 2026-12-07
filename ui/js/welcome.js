@@ -6,12 +6,12 @@ import { enableDrag, windowButtons } from './winchrome.js';
 import { suggest } from './analyze.js';
 import { deviceLabel } from './devicelabels.js';
 import { layoutInfo, stripName, busName } from './console.js';
+import { motionEnabled, reveal } from './motion.js';
 
 const LANGUAGES = [['en', 'English'], ['zh-Hans', '简体中文'], ['zh-Hant', '繁體中文'], ['hi', 'हिन्दी'], ['es', 'Español'], ['ar', 'العربية'], ['fr', 'Français'], ['bn', 'বাংলা'], ['pt-BR', 'Português (Brasil)'], ['ru', 'Русский'], ['id', 'Bahasa Indonesia'], ['ur', 'اردو'], ['de', 'Deutsch'], ['ja', '日本語'], ['mr', 'मराठी'], ['vi', 'Tiếng Việt'], ['te', 'తెలుగు'], ['ha', 'Hausa'], ['tr', 'Türkçe'], ['pa', 'ਪੰਜਾਬੀ'], ['sw', 'Kiswahili'], ['fil', 'Filipino'], ['ta', 'தமிழ்'], ['fa', 'فارسی'], ['ko', '한국어'], ['th', 'ไทย'], ['it', 'Italiano'], ['gu', 'ગુજરાતી'], ['pl', 'Polski'], ['uk', 'Українська'], ['nl', 'Nederlands']];
 
 let shown = false;
 
-const reduced = (store) => window.matchMedia('(prefers-reduced-motion: reduce)').matches || store.get('ui.animations', true) === false;
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 
 // ─── Language ────────────────────────────────────────────────────────────────
@@ -160,7 +160,6 @@ export function showWelcome(ctx, done) {
   const overlay = h('div', { class: 'sb-welcome', role: 'dialog', 'aria-modal': 'true', 'aria-label': t('ui.welcome.language_title') }, top, body);
   const root = document.querySelector('.sb-root');
   if (root) root.inert = true;
-  if (reduced(store)) overlay.classList.add('is-static');
   document.body.append(overlay);
 
   const finish = async () => {
@@ -179,7 +178,7 @@ export function showWelcome(ctx, done) {
       return result.error || t('ui.status.disconnected');
     }
     done();
-    if (!reduced(store)) {
+    if (motionEnabled()) {
       overlay.classList.add('is-leaving');
       await wait(240);
     }
@@ -190,14 +189,16 @@ export function showWelcome(ctx, done) {
   };
 
   const show = (step) => {
+    const switching = body.childElementCount > 0;
     body.replaceChildren(step);
     overlay.setAttribute('aria-label', step.querySelector('h2').textContent);
     step.querySelector('select, .sb-welcome-btn')?.focus({ preventScroll: true });
+    if (switching) reveal(step);
   };
   show(languageStep(ctx, choice, async () => {
     // Audio devices may have changed while the user was selecting a language.
     const r = await ctx.conn.request('devices');
-    if (r.ok) ctx.devices = r.devices || ctx.devices;
+    if (r.ok && Array.isArray(r.devices)) ctx.devices.splice(0, ctx.devices.length, ...r.devices);
     show(scanStep(ctx, choice, finish));
   }));
 }

@@ -27,6 +27,6 @@ Common to all console drafts:
 - Tweaks: theme dark/light/high contrast, accent color, scaling 75–200 %.
 - Interface language: English; with the language pack, right-to-left languages (Arabic, Urdu, Persian) mirror the layout.
 
-Design rules (from the brief): dense lists instead of tile walls, warm grays, one freely chosen accent color, signal colors only with meaning (level, mute, solo, record), IBM Plex Sans + IBM Plex Mono with tabular figures, 4 px grid, radii 2–3 px, 1 px lines instead of shadows, own line icons, no emojis, motion only 120 ms when expanding/collapsing and for meters.
+Design rules from the brief include dense lists, warm grays, one freely chosen accent color, meaningful signal colors, tabular figures and simple line icons. Keep common controls stationary as views change. Use short reveals for new content and keep the track selection, scroll position and app search state during navigation. Live controls respond immediately. The Animations setting and the system preference for reduced motion disable the transitions.
 
 Versions, sizes, device names, levels and status values in the drafts are sample data.

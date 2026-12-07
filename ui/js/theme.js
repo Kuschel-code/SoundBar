@@ -22,6 +22,7 @@ export function applyTheme(store) {
   root.style.setProperty('--accent-tint', `rgba(${rgb(accent).join(',')},${name === 'light' ? 0.14 : 0.18})`);
   root.style.setProperty('--scale', String((Number(store.get('ui.scale', 100)) || 100) / 100));
   root.dataset.theme = name;
+  root.dataset.motion = store.get('ui.animations', true) === false ? 'off' : 'on';
   root.dataset.density = store.get('ui.density', 'compact');
   root.dataset.design = store.get('ui.console_design', 'strips');
 }
