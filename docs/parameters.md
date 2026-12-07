@@ -706,7 +706,7 @@
 
 | Path | Name | Default | Range | Limit | Step | Unit | Restart | Switch | Voicemeeter |
 |---|---|---|---|---|---|---|---|---|---|
-| `soundboard.page[].pad[].file` | Sound file<br><sub>WAV, FLAC, MP3, OGG Vorbis</sub> | empty | file/folder | = |  |  |  | `rec.soundboard`<br>app Soundboard |  |
+| `soundboard.page[].pad[].file` | Sound file<br><sub>WAV (PCM or float, up to 8 channels)</sub> | empty | file/folder | = |  |  |  | `rec.soundboard`<br>app Soundboard |  |
 | `soundboard.page[].pad[].label` | Label<br><sub>empty = file name</sub> | empty | text | = |  |  |  | `rec.soundboard`<br>app Soundboard |  |
 | `soundboard.page[].pad[].color` | Color | empty | #RRGGBB | = |  |  |  | `rec.soundboard`<br>app Soundboard |  |
 | `soundboard.page[].pad[].mode` | Play mode | `restart` | `restart` · `overlap` · `toggle` · `hold` · `loop` | = |  |  |  | `rec.soundboard`<br>app Soundboard |  |

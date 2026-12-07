@@ -398,7 +398,7 @@
   {"kind": "parameter", "id": "soundboard.copy_files", "name": "Copy files into the library", "group": "group.soundboard"},
   {"kind": "parameter", "id": "soundboard.library", "name": "Library folder", "description": "empty = Documents\\SoundBar\\Soundboard", "group": "group.soundboard"},
   {"kind": "parameter", "id": "soundboard.page[].name", "name": "Name", "group": "group.soundboard.page"},
-  {"kind": "parameter", "id": "soundboard.page[].pad[].file", "name": "Sound file", "description": "WAV, FLAC, MP3, OGG Vorbis", "group": "group.soundboard.page.pad"},
+  {"kind": "parameter", "id": "soundboard.page[].pad[].file", "name": "Sound file", "description": "WAV (PCM or float, up to 8 channels)", "group": "group.soundboard.page.pad"},
   {"kind": "parameter", "id": "soundboard.page[].pad[].label", "name": "Label", "description": "empty = file name", "group": "group.soundboard.page.pad"},
   {"kind": "parameter", "id": "soundboard.page[].pad[].color", "name": "Color", "group": "group.soundboard.page.pad"},
   {"kind": "parameter", "id": "soundboard.page[].pad[].mode", "name": "Play mode", "group": "group.soundboard.page.pad", "values": {"restart": "once, restart", "overlap": "once, overlap", "toggle": "Start/stop", "hold": "while held", "loop": "Loop"}},
