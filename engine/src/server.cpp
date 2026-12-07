@@ -8,8 +8,10 @@ constexpr sock_t kBadSock = INVALID_SOCKET;
 #define SB_CLOSESOCK closesocket
 #else
 #include <arpa/inet.h>
+#include <fcntl.h>
 #include <netinet/in.h>
 #include <netinet/tcp.h>
+#include <poll.h>
 #include <sys/socket.h>
 #include <sys/time.h>
 #include <unistd.h>
@@ -78,6 +80,29 @@ long recv_some(sock_t s, char* buf, std::size_t size) {
     return ::recv(s, buf, static_cast<int>(size), 0);
 #else
     return static_cast<long>(::recv(s, buf, size, 0));
+#endif
+}
+
+bool set_nonblocking(sock_t socket, bool enabled) {
+#ifdef _WIN32
+    u_long mode = enabled ? 1 : 0;
+    return ioctlsocket(socket, FIONBIO, &mode) == 0;
+#else
+    const int flags = fcntl(socket, F_GETFL);
+    return flags >= 0 && fcntl(socket, F_SETFL, enabled ? flags | O_NONBLOCK : flags & ~O_NONBLOCK) == 0;
+#endif
+}
+
+bool listener_ready(sock_t socket) {
+#ifdef _WIN32
+    fd_set readers;
+    FD_ZERO(&readers);
+    FD_SET(socket, &readers);
+    timeval wait{0, 200000};
+    return ::select(0, &readers, nullptr, nullptr, &wait) > 0;
+#else
+    pollfd listener{socket, POLLIN, 0};
+    return ::poll(&listener, 1, 200) > 0 && (listener.revents & POLLIN) != 0;
 #endif
 }
 
@@ -228,6 +253,11 @@ bool Server::start(std::string& error) {
         error = "port " + std::to_string(opt_.port) + " is not available";
         return false;
     }
+    if (!set_nonblocking(s, true)) {
+        SB_CLOSESOCK(s);
+        error = "could not set the control listener to nonblocking mode";
+        return false;
+    }
     socklen_t len = sizeof addr;
     getsockname(s, reinterpret_cast<sockaddr*>(&addr), &len);
     port_ = ntohs(addr.sin_port);
@@ -243,17 +273,12 @@ bool Server::start(std::string& error) {
 
 void Server::stop() {
     if (!running_.exchange(false)) return;
+    // Let accept finish before closing the listener. Winsock does not support a concurrent closesocket.
+    if (accept_.joinable()) accept_.join();
     if (listen_ != -1) {
-        const auto s = static_cast<sock_t>(listen_);
-#ifdef _WIN32
-        ::shutdown(s, SD_BOTH);
-#else
-        ::shutdown(s, SHUT_RDWR);
-#endif
-        SB_CLOSESOCK(s);
+        SB_CLOSESOCK(static_cast<sock_t>(listen_));
         listen_ = -1;
     }
-    if (accept_.joinable()) accept_.join();
     {
         std::unique_lock<std::mutex> lk(conn_mutex_);
         for (auto& c : conns_) {
@@ -273,14 +298,12 @@ void Server::stop() {
 void Server::accept_loop(std::intptr_t listener) {
     const auto ls = static_cast<sock_t>(listener);
     while (running_.load()) {
+        if (!listener_ready(ls) || !running_.load()) continue;
         sockaddr_in peer{};
         socklen_t len = sizeof peer;
         const sock_t s = ::accept(ls, reinterpret_cast<sockaddr*>(&peer), &len);
-        if (s == kBadSock) {
-            if (!running_.load()) break;
-            std::this_thread::sleep_for(std::chrono::milliseconds(20));
-            continue;
-        }
+        if (s == kBadSock) continue;
+        if (!set_nonblocking(s, false)) { SB_CLOSESOCK(s); continue; }
         set_timeouts(s);
         auto c = std::make_shared<Connection>();
         c->s = s;
