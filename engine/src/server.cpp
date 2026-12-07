@@ -8,8 +8,10 @@ constexpr sock_t kBadSock = INVALID_SOCKET;
 #define SB_CLOSESOCK closesocket
 #else
 #include <arpa/inet.h>
+#include <fcntl.h>
 #include <netinet/in.h>
 #include <netinet/tcp.h>
+#include <poll.h>
 #include <sys/socket.h>
 #include <sys/time.h>
 #include <unistd.h>
@@ -24,6 +26,7 @@ constexpr sock_t kBadSock = -1;
 #include <cstdio>
 #include <fstream>
 #include <iterator>
+#include <system_error>
 
 #include "sb/platform.hpp"
 #include "sb/sha256.hpp"
@@ -37,13 +40,12 @@ struct Server::Connection {
     bool master = false;  // desktop UI/sbtool (control.json token) – may pair devices
     enum class Kind { pending, ws, line } kind = Kind::pending;
     std::mutex write_mutex;
-    ControlClient client;
+    ControlClient client;       // owned by the connection worker
+    ControlClient subscribed;   // snapshot used by broadcast under write_mutex
     std::atomic<bool> open{true};
 };
 
 namespace {
-
-std::atomic<int> g_active{0};
 
 #ifdef _WIN32
 struct WsaInit {
@@ -73,12 +75,42 @@ bool send_all(sock_t s, std::string_view data) {
     return true;
 }
 
-long recv_some(sock_t s, char* buf, std::size_t size) {
+bool set_nonblocking(sock_t socket, bool enabled) {
 #ifdef _WIN32
-    return ::recv(s, buf, static_cast<int>(size), 0);
+    u_long mode = enabled ? 1 : 0;
+    return ioctlsocket(socket, FIONBIO, &mode) == 0;
 #else
-    return static_cast<long>(::recv(s, buf, size, 0));
+    const int flags = fcntl(socket, F_GETFL);
+    return flags >= 0 && fcntl(socket, F_SETFL, enabled ? flags | O_NONBLOCK : flags & ~O_NONBLOCK) == 0;
 #endif
+}
+
+int wait_for_read(sock_t socket) {
+#ifdef _WIN32
+    fd_set readers;
+    FD_ZERO(&readers);
+    FD_SET(socket, &readers);
+    timeval wait{0, 200000};
+    return ::select(0, &readers, nullptr, nullptr, &wait);
+#else
+    pollfd listener{socket, POLLIN, 0};
+    return ::poll(&listener, 1, 200);
+#endif
+}
+
+long recv_some(const Server::Connection& connection, char* buf, std::size_t size) {
+    // Keep an idle peer from holding up shutdown while it waits on a blocking receive.
+    while (connection.open.load()) {
+        const int ready = wait_for_read(connection.s);
+        if (ready < 0 || !connection.open.load()) break;
+        if (ready == 0) continue;
+#ifdef _WIN32
+        return ::recv(connection.s, buf, static_cast<int>(size), 0);
+#else
+        return static_cast<long>(::recv(connection.s, buf, size, 0));
+#endif
+    }
+    return 0;
 }
 
 void set_timeouts(sock_t s) {
@@ -228,32 +260,34 @@ bool Server::start(std::string& error) {
         error = "port " + std::to_string(opt_.port) + " is not available";
         return false;
     }
+    if (!set_nonblocking(s, true)) {
+        SB_CLOSESOCK(s);
+        error = "could not set the control listener to nonblocking mode";
+        return false;
+    }
     socklen_t len = sizeof addr;
     getsockname(s, reinterpret_cast<sockaddr*>(&addr), &len);
     port_ = ntohs(addr.sin_port);
     listen_ = static_cast<std::intptr_t>(s);
     load_devices();
     running_.store(true);
-    engine_.on_change([this](const std::string& key, const nlohmann::json& v, const std::string& src) { broadcast(key, v, src); });
-    accept_ = std::thread([this] { accept_loop(); });
+    change_listener_ = engine_.on_change([this](const std::string& key, const nlohmann::json& v, const std::string& src) {
+        broadcast(key, v, src);
+    });
+    accept_ = std::thread([this, listener = listen_] { accept_loop(listener); });
     return true;
 }
 
 void Server::stop() {
     if (!running_.exchange(false)) return;
+    // Let accept finish before closing the listener. Winsock does not support a concurrent closesocket.
+    if (accept_.joinable()) accept_.join();
     if (listen_ != -1) {
-        const auto s = static_cast<sock_t>(listen_);
-#ifdef _WIN32
-        ::shutdown(s, SD_BOTH);
-#else
-        ::shutdown(s, SHUT_RDWR);
-#endif
-        SB_CLOSESOCK(s);
+        SB_CLOSESOCK(static_cast<sock_t>(listen_));
         listen_ = -1;
     }
-    if (accept_.joinable()) accept_.join();
     {
-        std::lock_guard<std::mutex> lk(conn_mutex_);
+        std::unique_lock<std::mutex> lk(conn_mutex_);
         for (auto& c : conns_) {
             c->open.store(false);
 #ifdef _WIN32
@@ -262,21 +296,21 @@ void Server::stop() {
             ::shutdown(c->s, SHUT_RDWR);
 #endif
         }
+        conn_idle_.wait(lk, [this] { return conns_.empty(); });
     }
-    for (int i = 0; i < 300 && g_active.load() > 0; ++i) std::this_thread::sleep_for(std::chrono::milliseconds(10));
+    engine_.off_change(change_listener_);
+    change_listener_ = 0;
 }
 
-void Server::accept_loop() {
-    const auto ls = static_cast<sock_t>(listen_);
+void Server::accept_loop(std::intptr_t listener) {
+    const auto ls = static_cast<sock_t>(listener);
     while (running_.load()) {
+        if (wait_for_read(ls) <= 0 || !running_.load()) continue;
         sockaddr_in peer{};
         socklen_t len = sizeof peer;
         const sock_t s = ::accept(ls, reinterpret_cast<sockaddr*>(&peer), &len);
-        if (s == kBadSock) {
-            if (!running_.load()) break;
-            std::this_thread::sleep_for(std::chrono::milliseconds(20));
-            continue;
-        }
+        if (s == kBadSock) continue;
+        if (!set_nonblocking(s, false)) { SB_CLOSESOCK(s); continue; }
         set_timeouts(s);
         auto c = std::make_shared<Connection>();
         c->s = s;
@@ -284,31 +318,41 @@ void Server::accept_loop() {
             std::lock_guard<std::mutex> lk(conn_mutex_);
             conns_.push_back(c);
         }
-        g_active.fetch_add(1);
-        std::thread([this, c] {
-            serve(c);
-            {
-                std::lock_guard<std::mutex> lk(conn_mutex_);
-                conns_.erase(std::remove(conns_.begin(), conns_.end(), c), conns_.end());
-            }
-            SB_CLOSESOCK(c->s);
-            g_active.fetch_sub(1);
-        }).detach();
+        try {
+            std::thread([this, c] {
+                try { serve(c); } catch (const std::exception&) { /* Close this client after a failed request. */ }
+                close_connection(c);
+            }).detach();
+        } catch (const std::system_error&) {
+            close_connection(c);
+        }
     }
 }
 
+void Server::close_connection(const std::shared_ptr<Connection>& c) {
+    std::lock_guard<std::mutex> lk(conn_mutex_);
+    {
+        std::lock_guard<std::mutex> writer(c->write_mutex);
+        c->open.store(false);
+        SB_CLOSESOCK(c->s);
+    }
+    std::erase(conns_, c);
+    conn_idle_.notify_all();
+}
+
 void Server::broadcast(const std::string& key, const nlohmann::json& value, const std::string& source) {
+    if (!running_.load()) return;
     std::vector<std::shared_ptr<Connection>> targets;
     {
         std::lock_guard<std::mutex> lk(conn_mutex_);
         targets = conns_;
     }
     for (auto& c : targets) {
-        if (!c->open.load() || c->kind == Connection::Kind::pending || !c->client.hello) continue;
-        const nlohmann::json ev = Control::event_for(c->client, key, value, source);
+        std::lock_guard<std::mutex> lk(c->write_mutex);
+        if (!c->open.load() || c->kind == Connection::Kind::pending) continue;
+        const nlohmann::json ev = Control::event_for(c->subscribed, key, value, source);
         if (ev.is_null()) continue;
         const std::string text = ev.dump();
-        std::lock_guard<std::mutex> lk(c->write_mutex);
         if (!send_all(c->s, c->kind == Connection::Kind::ws ? websocket_frame(WsOpcode::text, text) : text + "\n")) c->open.store(false);
     }
 }
@@ -321,7 +365,7 @@ void Server::serve(std::shared_ptr<Connection> c) {
         if (buf.rfind("SBCP/1 ", 0) == 0 && buf.find('\n') != std::string::npos) break;
         if (buf.find("\r\n\r\n") != std::string::npos) break;
         if (buf.size() > 16384) return;
-        const long n = recv_some(c->s, chunk, sizeof chunk);
+        const long n = recv_some(*c, chunk, sizeof chunk);
         if (n <= 0) return;
         buf.append(chunk, static_cast<std::size_t>(n));
     }
@@ -332,6 +376,10 @@ void Server::serve(std::shared_ptr<Connection> c) {
     };
     auto handle = [&](const nlohmann::json& req, const std::string& op) {
         auto reply = engine_.handle(req, c->client);
+        if (op == "subscribe") {
+            std::lock_guard<std::mutex> lk(c->write_mutex);
+            c->subscribed = c->client;
+        }
         if (!c->master && op == "recorder") reply.erase("preview");
         if (!c->master && op == "meters" && reply.contains("recorder")) reply["recorder"].erase("preview");
         return reply;
@@ -349,7 +397,10 @@ void Server::serve(std::shared_ptr<Connection> c) {
         }
         c->master = master;
         c->client.name = "sbcp";
-        c->kind = Connection::Kind::line;
+        {
+            std::lock_guard<std::mutex> lk(c->write_mutex);
+            c->kind = Connection::Kind::line;
+        }
         send_line({{"ok", true}, {"op", "welcome"}, {"protocol", kControlProtocol}});
         for (;;) {
             std::size_t pos;
@@ -380,7 +431,7 @@ void Server::serve(std::shared_ptr<Connection> c) {
                 } else if (!send_line(handle(req, lop))) return;
             }
             if (!c->open.load()) return;
-            const long n = recv_some(c->s, chunk, sizeof chunk);
+            const long n = recv_some(*c, chunk, sizeof chunk);
             if (n <= 0) return;
             buf.append(chunk, static_cast<std::size_t>(n));
         }
@@ -412,10 +463,10 @@ void Server::serve(std::shared_ptr<Connection> c) {
             if (!send_all(c->s, "HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Accept: " +
                                     websocket_accept(key) + "\r\n\r\n"))
                 return;
+            c->kind = Connection::Kind::ws;
         }
         c->client.name = master ? "ui" : "remote";
         c->master = master;
-        c->kind = Connection::Kind::ws;
         WsDecoder dec;
         auto send_ws = [&](WsOpcode op, const std::string& text) {
             std::lock_guard<std::mutex> lk(c->write_mutex);
@@ -453,7 +504,7 @@ void Server::serve(std::shared_ptr<Connection> c) {
                 if (!send_ws(WsOpcode::text, reply.dump())) return;
             }
             if (!dec.error().empty() || !c->open.load()) return;
-            const long n = recv_some(c->s, chunk, sizeof chunk);
+            const long n = recv_some(*c, chunk, sizeof chunk);
             if (n <= 0) return;
             pending.assign(chunk, static_cast<std::size_t>(n));
         }

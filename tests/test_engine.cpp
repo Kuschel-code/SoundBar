@@ -140,7 +140,8 @@ TEST_CASE("Engine with null devices: control server end to end") {
         {
             std::ofstream(state / "index.html") << "<!doctype html><title>SoundBar</title>";
         }
-        sb::engine::Server server(engine, so);
+        auto server_owner = std::make_unique<sb::engine::Server>(engine, so);
+        auto& server = *server_owner;
         REQUIRE_MESSAGE(server.start(err), err);
         REQUIRE(server.port() > 0);
 
@@ -347,7 +348,10 @@ TEST_CASE("Engine with null devices: control server end to end") {
         CHECK(c.request({{"op", "command"}, {"name", "shutdown"}})["ok"] == true);
         CHECK(engine.shutdown_requested());
         CHECK(engine.cycles() > 10);
-        server.stop();
+        // Destroy the server while a subscribed client is still connected, then change a parameter on the engine.
+        server_owner.reset();
+        sb::ControlClient local;
+        REQUIRE(engine.handle({{"op", "set"}, {"path", "strip[1].mute"}, {"value", true}}, local)["ok"] == true);
         engine.stop();
     }
     // State was saved and is loaded again.

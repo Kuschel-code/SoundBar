@@ -7,6 +7,7 @@
 
 #include <atomic>
 #include <chrono>
+#include <condition_variable>
 #include <filesystem>
 #include <memory>
 #include <mutex>
@@ -41,8 +42,9 @@ public:
     struct Connection;
 
 private:
-    void accept_loop();
+    void accept_loop(std::intptr_t listener);
     void serve(std::shared_ptr<Connection> c);
+    void close_connection(const std::shared_ptr<Connection>& c);
     void broadcast(const std::string& key, const nlohmann::json& value, const std::string& source);
     bool token_valid(const std::string& token, bool& master);
     nlohmann::json pairing(const nlohmann::json& req);   // pair_start, pair_devices, pair_revoke (master only)
@@ -62,9 +64,10 @@ private:
     std::intptr_t listen_ = -1;
     std::atomic<bool> running_{false};
     std::thread accept_;
+    Control::ListenerId change_listener_ = 0;
     std::mutex conn_mutex_;
+    std::condition_variable conn_idle_;
     std::vector<std::shared_ptr<Connection>> conns_;
-    std::vector<std::thread> threads_;
 };
 
 // Random hex token (32 bytes) for the control server.
