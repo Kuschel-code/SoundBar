@@ -75,14 +75,6 @@ bool send_all(sock_t s, std::string_view data) {
     return true;
 }
 
-long recv_some(sock_t s, char* buf, std::size_t size) {
-#ifdef _WIN32
-    return ::recv(s, buf, static_cast<int>(size), 0);
-#else
-    return static_cast<long>(::recv(s, buf, size, 0));
-#endif
-}
-
 bool set_nonblocking(sock_t socket, bool enabled) {
 #ifdef _WIN32
     u_long mode = enabled ? 1 : 0;
@@ -93,17 +85,32 @@ bool set_nonblocking(sock_t socket, bool enabled) {
 #endif
 }
 
-bool listener_ready(sock_t socket) {
+int wait_for_read(sock_t socket) {
 #ifdef _WIN32
     fd_set readers;
     FD_ZERO(&readers);
     FD_SET(socket, &readers);
     timeval wait{0, 200000};
-    return ::select(0, &readers, nullptr, nullptr, &wait) > 0;
+    return ::select(0, &readers, nullptr, nullptr, &wait);
 #else
     pollfd listener{socket, POLLIN, 0};
-    return ::poll(&listener, 1, 200) > 0 && (listener.revents & POLLIN) != 0;
+    return ::poll(&listener, 1, 200);
 #endif
+}
+
+long recv_some(const Server::Connection& connection, char* buf, std::size_t size) {
+    // Keep an idle peer from holding up shutdown while it waits on a blocking receive.
+    while (connection.open.load()) {
+        const int ready = wait_for_read(connection.s);
+        if (ready < 0 || !connection.open.load()) break;
+        if (ready == 0) continue;
+#ifdef _WIN32
+        return ::recv(connection.s, buf, static_cast<int>(size), 0);
+#else
+        return static_cast<long>(::recv(connection.s, buf, size, 0));
+#endif
+    }
+    return 0;
 }
 
 void set_timeouts(sock_t s) {
@@ -298,7 +305,7 @@ void Server::stop() {
 void Server::accept_loop(std::intptr_t listener) {
     const auto ls = static_cast<sock_t>(listener);
     while (running_.load()) {
-        if (!listener_ready(ls) || !running_.load()) continue;
+        if (wait_for_read(ls) <= 0 || !running_.load()) continue;
         sockaddr_in peer{};
         socklen_t len = sizeof peer;
         const sock_t s = ::accept(ls, reinterpret_cast<sockaddr*>(&peer), &len);
@@ -358,7 +365,7 @@ void Server::serve(std::shared_ptr<Connection> c) {
         if (buf.rfind("SBCP/1 ", 0) == 0 && buf.find('\n') != std::string::npos) break;
         if (buf.find("\r\n\r\n") != std::string::npos) break;
         if (buf.size() > 16384) return;
-        const long n = recv_some(c->s, chunk, sizeof chunk);
+        const long n = recv_some(*c, chunk, sizeof chunk);
         if (n <= 0) return;
         buf.append(chunk, static_cast<std::size_t>(n));
     }
@@ -424,7 +431,7 @@ void Server::serve(std::shared_ptr<Connection> c) {
                 } else if (!send_line(handle(req, lop))) return;
             }
             if (!c->open.load()) return;
-            const long n = recv_some(c->s, chunk, sizeof chunk);
+            const long n = recv_some(*c, chunk, sizeof chunk);
             if (n <= 0) return;
             buf.append(chunk, static_cast<std::size_t>(n));
         }
@@ -497,7 +504,7 @@ void Server::serve(std::shared_ptr<Connection> c) {
                 if (!send_ws(WsOpcode::text, reply.dump())) return;
             }
             if (!dec.error().empty() || !c->open.load()) return;
-            const long n = recv_some(c->s, chunk, sizeof chunk);
+            const long n = recv_some(*c, chunk, sizeof chunk);
             if (n <= 0) return;
             pending.assign(chunk, static_cast<std::size_t>(n));
         }
