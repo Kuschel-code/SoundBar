@@ -1,20 +1,21 @@
 # SoundBar
 
 <!-- installer-download -->
-[![Download Windows installer](https://img.shields.io/badge/Download-Windows_installer-2876c8)](https://github.com/Kuschel-code/SoundBar/releases/download/v1.0.0-alpha.17/SoundBar-Setup-1.0.0-alpha.17.exe)
+[![Windows installer](https://img.shields.io/badge/Windows-x64-2876c8)](https://github.com/Kuschel-code/SoundBar/releases/download/v1.0.0-alpha.17/SoundBar-Setup-1.0.0-alpha.17.exe)
+[![macOS universal app](https://img.shields.io/badge/macOS-Apple_Silicon_%2B_Intel-2876c8)](https://github.com/Kuschel-code/SoundBar/releases/download/v1.0.0-alpha.17/SoundBar-1.0.0-alpha.17-macos-universal.zip)
+[![Linux archive](https://img.shields.io/badge/Linux-x64-2876c8)](https://github.com/Kuschel-code/SoundBar/releases/download/v1.0.0-alpha.17/SoundBar-1.0.0-alpha.17-linux-x64.tar.gz)
 <!-- /installer-download -->
-![Windows 10 and 11](https://img.shields.io/badge/Windows-10_%2F_11_x64-2876c8)
 ![Claude Opus 5.5](https://img.shields.io/badge/Claude-Opus_5.5-b46744)
 ![ChatGPT Astra and OpenAI Codex](https://img.shields.io/badge/ChatGPT-Astra_%2F_Codex-257e70)
 
-SoundBar is a Windows audio mixer for routing apps and microphones, shaping sound per track, and recording mixes. The App Manager adds features such as a WAV soundboard, replay buffer, analyzer, and 30 interface languages.
+SoundBar is an audio mixer for Windows, macOS and Linux. Route audio inputs, shape sound per track and record mixes with the built-in cassette.
 
 ## Get started
 
-1. Download the installer above and open SoundBar.
-2. Choose a language and confirm your audio devices.
-3. Open **Reference** in SoundBar to search settings, features, and add-ons.
+- **Windows 10 2004+ and Windows 11 (x64)** — Run the installer and open SoundBar. The desktop interface uses WebView2. Windows 11 is the target for capturing individual apps.
+- **macOS 12+ (Apple Silicon and Intel)** — Extract the ZIP and open `SoundBar.app`. The mixer opens in your browser and uses Core Audio. This alpha build is ad-hoc signed.
+- **Linux (x64, glibc 2.35+)** — Extract the archive and run `./SoundBar` from the extracted folder. The mixer opens in your browser and uses the system ALSA library and `xdg-open`.
 
-The x64 installer supports Windows 10 version 2004 or later and Windows 11. The desktop interface uses WebView2. Windows 11 is the target for capturing individual apps. Python 3.11 or newer is a development dependency.
+Choose a language and confirm your audio devices on first start. Open **Reference** in SoundBar to search settings, features and add-ons. The new macOS and Linux editions cover hardware audio, mixing, EQ and cassette playback, and include the offline language pack. App capture, automatic updates and the downloadable App Manager catalog are available in the Windows edition. Python 3.11 or newer is a development dependency.
 
 [Releases](https://github.com/Kuschel-code/SoundBar/releases) · [Settings reference](docs/parameters.md) · [Add-on catalog](docs/app-catalog.md) · [Development](docs/development.md)

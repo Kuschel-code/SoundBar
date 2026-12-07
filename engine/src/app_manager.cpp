@@ -11,6 +11,20 @@ namespace sb::engine {
 namespace fs = std::filesystem;
 
 namespace {
+const char* host_platform() {
+#if defined(__APPLE__) && (defined(__aarch64__) || defined(__arm64__))
+    return "macos-arm64";
+#elif defined(__APPLE__)
+    return "macos-x64";
+#elif defined(__linux__) && defined(__aarch64__)
+    return "linux-arm64";
+#elif defined(__linux__)
+    return "linux-x64";
+#else
+    return "windows-x64";
+#endif
+}
+
 double now_s() {
     return std::chrono::duration<double>(std::chrono::steady_clock::now().time_since_epoch()).count();
 }
@@ -31,6 +45,7 @@ AppManager::AppManager(AppManagerOptions opt) : opt_(std::move(opt)) {
     AppHost::Options ho;
     ho.root = opt_.root;
     ho.host_version = SemVer::parse(opt_.host_version).value_or(SemVer{});
+    ho.platform = host_platform();
     host_ = std::make_unique<AppHost>(ho, *loader_, *launcher_);
 }
 
@@ -39,6 +54,7 @@ AppManager::~AppManager() { stop(); }
 HostInfo AppManager::host_info() const {
     HostInfo h;
     h.soundbar = SemVer::parse(opt_.host_version).value_or(SemVer{});
+    h.platform = host_platform();
     h.allow_prerelease = opt_.allow_prerelease;
     return h;
 }

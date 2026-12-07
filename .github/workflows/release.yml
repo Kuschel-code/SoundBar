@@ -139,9 +139,12 @@ jobs:
           path: dist/setup
           if-no-files-found: error
 
+  portable:
+    uses: ./.github/workflows/portable.yml
+
   publish:
     name: Release files, signature, GitHub release
-    needs: build
+    needs: [build, portable]
     runs-on: ubuntu-24.04
     env:
       VERSION: ${{ needs.build.outputs.version }}
@@ -166,6 +169,12 @@ jobs:
           name: setup
           path: dist/setup
 
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: package-*
+          merge-multiple: true
+          path: dist/portable
+
       - name: Fetch the previous version for the delta
         run: |
           mkdir -p previous
@@ -181,7 +190,7 @@ jobs:
       - name: Build the release files
         run: |
           args=(--version "$VERSION" --app-dir dist/app --out dist/release --driver-version "$DRIVER")
-          for f in dist/setup/*.exe; do args+=(--extra "$f"); done
+          for f in dist/setup/*.exe dist/portable/*.zip dist/portable/*.tar.gz; do args+=(--extra "$f"); done
           if [[ -n "${PREVIOUS:-}" ]]; then args+=(--previous "$PREVIOUS"); fi
           python tools/release/make_release.py "${args[@]}"
 

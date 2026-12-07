@@ -104,5 +104,8 @@ std::unique_ptr<AudioApi> make_null_api(double test_tone_hz) { return std::make_
 #ifndef _WIN32
 std::unique_ptr<AudioApi> make_wasapi_api() { return nullptr; }
 #endif
+#if !defined(__APPLE__) && !defined(__linux__)
+std::unique_ptr<AudioApi> make_platform_audio_api() { return {}; }
+#endif
 
 }  // namespace sb::engine

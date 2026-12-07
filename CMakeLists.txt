@@ -1,4 +1,4 @@
-# SoundBar – build (Windows + Linux). Linux builds the core, tools and tests; engine/UI/driver are Windows only.
+# SoundBar – build for Windows, macOS and Linux. The Windows desktop shell and driver are platform-specific.
 #
 #   cmake -S . -B build                       (Windows: -A x64; Linux: -G Ninja -DCMAKE_BUILD_TYPE=Debug)
 #   cmake --build build

@@ -298,6 +298,7 @@ TEST_CASE("App Manager offers the latest bundled language pack without a catalog
     const Files files{{"lang/de.json", "{}"}};
     for (const std::string version : {"1.4.0", "1.5.0"}) {
         auto manifest = nlohmann::json::parse(make_manifest("sb.language-pack", version, files, "", ""));
+        manifest["requires"].erase("platform");
         manifest["components"]["lang"] = {{"dir", "lang"}};
         write_package(bundled / ("sb.language-pack-" + version + ".sbapp"), manifest.dump(), files);
     }

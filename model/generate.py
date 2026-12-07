@@ -1068,10 +1068,17 @@ def render_docs(r: dict) -> dict[Path, str]:
     readme = ROOT / "README.md"
     version = json.loads((ROOT / "version.json").read_text(encoding="utf-8"))["app"]
     repo = r["adoc"]["catalog"]
-    download = f"https://github.com/{repo['owner']}/{repo['repo']}/releases/download/v{version}/SoundBar-Setup-{version}.exe"
+    release = f"https://github.com/{repo['owner']}/{repo['repo']}/releases/download/v{version}"
+    downloads = [
+        ("Windows installer", "Windows-x64", f"SoundBar-Setup-{version}.exe"),
+        ("macOS universal app", "macOS-Apple_Silicon_%2B_Intel", f"SoundBar-{version}-macos-universal.zip"),
+        ("Linux archive", "Linux-x64", f"SoundBar-{version}-linux-x64.tar.gz"),
+    ]
+    links = chr(10).join(f"[![{label}](https://img.shields.io/badge/{badge}-2876c8)]({release}/{asset})"
+                        for label, badge, asset in downloads)
     docs[readme] = re.sub(
         r"(?<=<!-- installer-download -->\n).*?(?=\n<!-- /installer-download -->)",
-        f"[![Download Windows installer](https://img.shields.io/badge/Download-Windows_installer-2876c8)]({download})",
+        links,
         readme.read_text(encoding="utf-8"), flags=re.S,
     )
     entries = [{"kind": "parameter", "id": p.path, "name": p.spec.get("name", ""),
