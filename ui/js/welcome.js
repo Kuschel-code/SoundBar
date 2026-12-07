@@ -1,6 +1,6 @@
 // First-start setup in the SoundBar window after installation.
 
-import { h, icons } from './dom.js';
+import { h } from './dom.js';
 import { t, setCatalog } from './i18n.js';
 import { enableDrag, windowButtons } from './winchrome.js';
 import { suggest } from './analyze.js';
@@ -13,56 +13,6 @@ let shown = false;
 
 const reduced = (store) => window.matchMedia('(prefers-reduced-motion: reduce)').matches || store.get('ui.animations', true) === false;
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
-
-// ─── The water button ────────────────────────────────────────────────────────
-
-function dropSvg() {
-  return h('svg', { class: 'sb-drop', viewBox: '0 0 24 34', width: 24, height: 34, 'aria-hidden': 'true' },
-    h('path', { d: 'M12 1 C12 1 3 14 3 22 a9 9 0 0 0 18 0 C21 14 12 1 12 1 Z', fill: 'currentColor' }),
-    h('path', { d: 'M8 21 a4.5 4.5 0 0 0 3.5 4.4', fill: 'none', stroke: 'rgba(255,255,255,.55)', 'stroke-width': 1.6, 'stroke-linecap': 'round' }));
-}
-
-function tapSvg() {
-  return h('svg', { class: 'sb-tap', viewBox: '0 0 96 52', width: 96, height: 52, 'aria-hidden': 'true' },
-    h('path', { d: 'M6 22h45a14 14 0 0 1 14 14v4h21v-4A31 31 0 0 0 55 5H6z', fill: 'var(--raised)', stroke: 'currentColor', 'stroke-width': 2, 'stroke-linejoin': 'round' }),
-    h('path', { d: 'M4 3v22M63 40h25M75.5 40v5', fill: 'none', stroke: 'currentColor', 'stroke-width': 3, 'stroke-linecap': 'round' }));
-}
-
-// Start the ripples at the button edge and let them reach the corners of the setup screen.
-function wave(overlay, button) {
-  const r = button.getBoundingClientRect();
-  const o = overlay.getBoundingClientRect();
-  const cx = r.left + r.width / 2 - o.left;
-  const cy = r.top + r.height / 2 - o.top;
-  const reach = Math.hypot(Math.max(cx, o.width - cx), Math.max(cy, o.height - cy));
-  for (let i = 0; i < 2; i++) {
-    const ring = h('div', { class: 'sb-wave', style: { left: cx + 'px', top: cy + 'px', '--to': String((reach * 2.1) / r.width), '--delay': i * 110 + 'ms' } });
-    ring.addEventListener('animationend', () => ring.remove(), { once: true });
-    overlay.append(ring);
-  }
-}
-
-function intro(ctx, overlay, next) {
-  const { store } = ctx;
-  const button = h('button', { type: 'button', class: 'sb-drop-btn' }, t('ui.welcome.begin'));
-  const stage = h('div', { class: 'sb-drop-stage' }, tapSvg(), dropSvg(), button);
-  button.addEventListener('click', async () => {
-    button.disabled = true;
-    if (reduced(store)) { next(); return; }
-    stage.classList.add('is-falling');
-    await wait(360);
-    stage.classList.add('is-impact');
-    wave(overlay, button);
-    await wait(560);
-    next();
-  });
-  const root = h('div', { class: 'sb-welcome-step sb-welcome-intro' },
-    h('div', { class: 'sb-welcome-logo' }, icons.logo()),
-    h('h1', null, t('ui.welcome.title')),
-    stage);
-  queueMicrotask(() => button.focus({ preventScroll: true }));
-  return root;
-}
 
 // ─── Language ────────────────────────────────────────────────────────────────
 
@@ -124,7 +74,7 @@ function languageStep(ctx, choice, next) {
         const cat = await ctx.conn.request('i18n', {});
         if (cat.ok) setCatalog(cat);
       }
-      next();
+      await next();
     } finally {
       go.disabled = languages.disabled = false;
     }
@@ -207,29 +157,12 @@ export function showWelcome(ctx, done) {
   enableDrag(top);
   const buttons = windowButtons();
   if (buttons) top.append(buttons);
-  const ripples = h('div', { class: 'sb-welcome-ripples', 'aria-hidden': 'true' });
-  const overlay = h('div', { class: 'sb-welcome', role: 'dialog', 'aria-modal': 'true', 'aria-label': t('ui.welcome.title') }, top, body, ripples);
+  const overlay = h('div', { class: 'sb-welcome', role: 'dialog', 'aria-modal': 'true', 'aria-label': t('ui.welcome.language_title') }, top, body);
   const root = document.querySelector('.sb-root');
   if (root) root.inert = true;
   if (reduced(store)) overlay.classList.add('is-static');
   document.body.append(overlay);
 
-  const steps = [
-    () => intro(ctx, ripples, () => go(1)),
-    () => languageStep(ctx, choice, () => go(2)),
-    () => scanStep(ctx, choice, finish),
-  ];
-  const go = async (n) => {
-    if (n === 2) {  // the device list may have changed since the page was loaded
-      const r = await ctx.conn.request('devices');
-      if (r.ok) ctx.devices = r.devices || ctx.devices;
-    }
-    body.replaceChildren(steps[n]());
-    overlay.setAttribute('aria-label', body.querySelector('h1, h2').textContent);
-    overlay.dataset.step = String(n);
-    const focus = body.querySelector('select, .sb-welcome-btn');
-    if (n > 0 && focus) focus.focus({ preventScroll: true });
-  };
   const finish = async () => {
     for (const r of choice.plan) {
       const previous = store.get(r.key, '');
@@ -255,5 +188,16 @@ export function showWelcome(ctx, done) {
     document.querySelector('.sb-nav[aria-current="page"]')?.focus();
     return '';
   };
-  go(0);
+
+  const show = (step) => {
+    body.replaceChildren(step);
+    overlay.setAttribute('aria-label', step.querySelector('h2').textContent);
+    step.querySelector('select, .sb-welcome-btn')?.focus({ preventScroll: true });
+  };
+  show(languageStep(ctx, choice, async () => {
+    // Audio devices may have changed while the user was selecting a language.
+    const r = await ctx.conn.request('devices');
+    if (r.ok) ctx.devices = r.devices || ctx.devices;
+    show(scanStep(ctx, choice, finish));
+  }));
 }

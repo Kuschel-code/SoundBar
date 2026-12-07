@@ -261,27 +261,9 @@ h3 { margin: 12px 0 4px; }
 .sb-welcome-top { position: absolute; inset: 0 0 auto; z-index: 3; height: 44px; display: flex; justify-content: flex-end; align-items: stretch; padding: 0 12px; user-select: none; }
 .sb-welcome-body { position: relative; z-index: 2; width: min(560px, 100%); }
 .sb-welcome-step { display: flex; flex-direction: column; align-items: stretch; gap: 16px; padding: 26px; background: var(--panel); border: 1px solid var(--line); border-radius: 8px; animation: sb-step-in .2s ease-out both; }
-.sb-welcome-intro { align-items: center; text-align: center; padding-bottom: 32px; }
-.sb-welcome h1, .sb-welcome h2 { font-size: clamp(24px, 5vw, 32px); line-height: 1.18; font-weight: 650; letter-spacing: -.025em; margin: 0; }
+.sb-welcome h2 { font-size: clamp(24px, 5vw, 32px); line-height: 1.18; font-weight: 650; letter-spacing: -.025em; margin: 0; }
 .sb-welcome-sub { margin: 0; color: var(--text2); font-size: 13px; }
 .sb-welcome-sub:empty { display: none; }
-.sb-welcome-logo { color: var(--accent); }
-.sb-welcome-logo svg { width: 24px; height: 24px; }
-
-/* The water button: a drop falls onto it and a wave runs outward */
-.sb-drop-stage { position: relative; display: grid; justify-items: center; gap: 44px; padding-top: 4px; }
-.sb-tap { display: block; transform: translateX(-27.5px); color: var(--text2); }
-.sb-drop-btn { display: grid; place-items: center; width: 96px; height: 96px; padding: 10px; border: 1px solid var(--accent); border-radius: 50%; background: var(--accent); color: var(--on-accent); font: inherit; font-weight: 650; box-shadow: 0 4px 0 var(--bg); overflow-wrap: anywhere; }
-.sb-drop-btn:hover { background: color-mix(in srgb, var(--accent) 88%, var(--text) 12%); }
-.sb-drop-btn:active { transform: translateY(3px); box-shadow: none; }
-.sb-drop-btn:focus-visible { outline-offset: 4px; }
-.sb-drop { position: absolute; z-index: 1; left: calc(50% - 8px); top: 48px; width: 16px; height: 23px; color: var(--accent); opacity: 0; pointer-events: none; }
-.sb-drop-stage.is-falling .sb-drop { animation: sb-drop-fall .36s cubic-bezier(.5, 0, .9, .55) both; }
-.sb-drop-stage.is-impact .sb-drop { animation: none; opacity: 0; }
-.sb-drop-stage.is-impact .sb-drop-btn { animation: sb-dent .36s ease-out both; }
-.sb-welcome-ripples { position: fixed; z-index: 2; inset: 0; overflow: hidden; pointer-events: none; }
-.sb-wave { position: absolute; z-index: 2; width: 96px; height: 96px; margin: -48px; border-radius: 50%; pointer-events: none; opacity: 0;
-  border: 1px solid var(--accent); animation: sb-wave .62s cubic-bezier(.18, .4, .45, 1) var(--delay) both; }
 
 /* Design cards */
 .sb-design-cards { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; width: 100%; margin: 14px 0 8px; }
@@ -321,9 +303,6 @@ h3 { margin: 12px 0 4px; }
 @keyframes sb-w-out { to { opacity: 0; } }
 @keyframes sb-step-in { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
 @keyframes sb-card-in { from { opacity: 0; transform: translateY(26px) scale(.94); } to { opacity: 1; transform: none; } }
-@keyframes sb-drop-fall { from { transform: translateY(0) scale(.7); opacity: 1; } to { transform: translateY(79px); opacity: 1; } }
-@keyframes sb-dent { 30% { transform: translateY(3px) scale(.97); } }
-@keyframes sb-wave { from { transform: scale(1); opacity: .75; } to { transform: scale(var(--to)); opacity: 0; } }
 
 @media (max-width: 760px) {
   .sb-design-cards { grid-template-columns: 1fr; }

@@ -77,7 +77,7 @@ Important rules: never touch or print the private release key; no downloads with
 
 ## First-run and App Manager follow-up
 
-- Reset `ui.welcome_done` and launch SoundBar. Press Begin with the mouse and keyboard in separate runs. Watch the drop hit the button and the ripples expand. Repeat with reduced motion enabled.
+- Reset `ui.welcome_done` and launch SoundBar. Confirm that language selection opens directly and that keyboard focus is on the language selector.
 - With the network disconnected and a fresh profile, choose a bundled language. Confirm that SoundBar uses it. Pick real devices for A1, A2 and the first input, then confirm that the mixer uses those selections after a restart. Choose A2 as the new A1 and confirm the duplicate is cleared.
 - Start Spotify, pause it and resume. Check that the selected input keeps the cover and paused time, then advances again on resume. Change songs and check that the new artwork belongs to the new title. Try a second program to see how Windows chooses the active media session.
 - In the App Manager, check the 15 package entries and the separate Built in filter. For downloadable packages, check the in-progress state, then install, turn off, turn on and remove. Confirm that the Analyzer and Soundboard tabs follow their enabled state. Repeat offline with the bundled Language Pack. Voicemeeter Import is a feature pack and needs a real settings XML for its mapping check.
