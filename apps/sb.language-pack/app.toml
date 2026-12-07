@@ -18,7 +18,6 @@ depends     = []
 soundbar         = ">=1.0.0-alpha.1 <2.0.0"
 module_abi       = 0
 control_protocol = 1
-platform         = "windows-x64"
 
 [components.lang]
 dir = "lang"

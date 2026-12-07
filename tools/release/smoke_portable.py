@@ -65,6 +65,11 @@ def main() -> None:
                         assert status['api'] == 'coreaudio', status
                         assert isinstance(request('devices')['devices'], list)
                     assert any(app['id'] == 'sb.language-pack' for app in request('apps')['apps'])
+                    language = request('app_install', app='sb.language-pack')
+                    assert language['ok'], language
+                    assert request('i18n', language='de')['language'] == 'de'
+                    assert request('app_remove', app='sb.language-pack')['ok']
+                    assert request('i18n', language='de')['language'] == 'en'
                     assert request('command', name='shutdown')['ok']
             assert process.wait(timeout=10) == 0
         finally:
