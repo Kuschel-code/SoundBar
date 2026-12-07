@@ -12,6 +12,9 @@ permissions:
   contents: read
 
 jobs:
+  portable:
+    uses: ./.github/workflows/portable.yml
+
   model-and-tools:
     name: Data model, translations and release tools
     runs-on: ubuntu-24.04

@@ -1,0 +1,21 @@
+SoundBar portable edition
+
+macOS 12 or later (Apple Silicon and Intel)
+  Extract the ZIP and open SoundBar.app. SoundBar uses Core Audio for inputs and
+  outputs. Allow microphone access in System Settings if prompted.
+  This alpha app uses an ad-hoc signature. It is not notarized by Apple.
+
+Linux x86-64 (glibc 2.35 or later)
+  Extract the archive and run ./SoundBar from the extracted folder.
+  It uses the system ALSA library (libasound.so.2). The default device follows
+  the machine's ALSA configuration, including a PipeWire or PulseAudio bridge
+  when installed. A desktop browser and xdg-open are needed for the launcher.
+
+Both editions open the local mixer in your default browser. Use Close in the
+console or Ctrl+C in the terminal to stop the background audio engine. The first
+run offers the bundled language pack and lets you choose audio devices.
+Recordings default to Documents/SoundBar/Recordings.
+
+The mixer, EQ and cassette playback run locally. Per-application capture,
+ASIO, VB-CABLE integration, global hotkeys and automatic updates are part of
+the Windows edition. The portable editions include the offline language pack.

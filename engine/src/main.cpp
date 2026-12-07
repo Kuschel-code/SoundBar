@@ -12,10 +12,12 @@
 #include <atomic>
 #include <chrono>
 #include <csignal>
+#include <cstdio>
 #include <cstdlib>
 #include <fstream>
 #include <iostream>
 #include <string>
+#include <string_view>
 #include <thread>
 #include <vector>
 
@@ -25,7 +27,13 @@
 #include "sb/utf8.hpp"
 
 #ifndef _WIN32
+#include <fcntl.h>
+#include <spawn.h>
+#include <sys/file.h>
 #include <sys/stat.h>
+#include <sys/wait.h>
+#include <unistd.h>
+extern char** environ;
 #endif
 
 namespace fs = std::filesystem;
@@ -61,21 +69,67 @@ fs::path first_existing(const std::vector<fs::path>& candidates, const char* fil
     return {};
 }
 
+#ifndef _WIN32
+pid_t open_desktop(int port, const std::string& token) {
+    std::string url = "http://127.0.0.1:" + std::to_string(port) + "/?desktop=1&welcome=1&token=" + token;
+#ifdef __APPLE__
+    char program[] = "/usr/bin/open";
+#else
+    char program[] = "xdg-open";
+#endif
+    char* args[] = {program, url.data(), nullptr};
+    pid_t child = 0;
+    if (posix_spawnp(&child, program, nullptr, nullptr, args, environ) != 0) {
+        std::cerr << "Could not open the desktop browser. Install or configure a default browser and try again.\n";
+        return 0;
+    }
+    return child;
+}
+
+bool write_control(const fs::path& info, const std::string& json) {
+    std::string staged = (info.parent_path() / "control.XXXXXX").string();
+    const int fd = mkstemp(staged.data());
+    if (fd < 0) return false;
+    std::FILE* file = fdopen(fd, "wb");
+    bool ok = false;
+    if (file) {
+        const auto written = std::fwrite(json.data(), 1, json.size(), file);
+        ok = std::fclose(file) == 0 && written == json.size();
+    } else {
+        ::close(fd);
+    }
+    std::error_code ec;
+    if (ok) fs::rename(staged, info, ec);
+    if (ok && !ec) return true;
+    fs::remove(staged, ec);
+    return false;
+}
+#endif
+
 int usage() {
-    std::cout << "soundbar-engine [--api auto|wasapi|null] [--port N] [--lan] [--model DIR] [--ui DIR] [--state-dir DIR]\n"
+    std::cout << "soundbar-engine [--api auto|wasapi|native|null] [--port N] [--lan] [--model DIR] [--ui DIR] [--state-dir DIR]\n"
                  "                [--strips N] [--buses N] [--tone HZ] [--list-devices] [--version]\n";
+#ifndef _WIN32
+    std::cout << "                [--desktop] launches the browser interface\n";
+#endif
     return 2;
 }
 
 }  // namespace
 
 int main(int argc, char** argv) {
+#ifndef _WIN32
+    std::signal(SIGPIPE, SIG_IGN);
+#endif
     EngineOptions eo;
     ServerOptions so;
     fs::path state_dir = default_state_dir();
     fs::path model_dir, ui_dir;
     bool list_devices = false;
     bool no_catalog = false;
+#ifndef _WIN32
+    bool desktop = false, explicit_port = false;
+#endif
     const auto& bi = sb::build_info();
     eo.version = bi.version;
 
@@ -89,7 +143,15 @@ int main(int argc, char** argv) {
             return argv[++i];
         };
         if (a == "--api") eo.api = next();
-        else if (a == "--port") so.port = std::atoi(next().c_str());
+        else if (a == "--port") {
+            so.port = std::atoi(next().c_str());
+#ifndef _WIN32
+            explicit_port = true;
+#endif
+        }
+#ifndef _WIN32
+        else if (a == "--desktop") desktop = true;
+#endif
         else if (a == "--lan") so.lan = true;
         else if (a == "--model") model_dir = sb::path_from_utf8(next());
         else if (a == "--ui") ui_dir = sb::path_from_utf8(next());
@@ -112,8 +174,18 @@ int main(int argc, char** argv) {
     }
 
     const fs::path here = exe_dir(argv[0]);
+    fs::path resources = here.parent_path();
+#ifdef __APPLE__
+    if (here.filename() == "MacOS" && resources.filename() == "Contents") {
+        resources /= "Resources";
+        if (argc == 1) desktop = true;
+    }
+#endif
+#ifndef _WIN32
+    if (desktop && !explicit_port) so.port = 0;
+#endif
     if (model_dir.empty()) {
-        std::vector<fs::path> c = {here / "model", here.parent_path() / "model"};
+        std::vector<fs::path> c = {here / "model", resources / "model"};
         if (const char* env = std::getenv("SOUNDBAR_MODEL_DIR")) c.insert(c.begin(), sb::path_from_utf8(env));
 #ifdef SB_MODEL_DIR
         c.push_back(SB_MODEL_DIR);
@@ -121,14 +193,14 @@ int main(int argc, char** argv) {
         model_dir = first_existing(c, "params.json");
     }
     if (ui_dir.empty()) {
-        std::vector<fs::path> c = {here / "ui", here.parent_path() / "ui"};
+        std::vector<fs::path> c = {here / "ui", resources / "ui"};
 #ifdef SB_UI_DIR
         c.push_back(SB_UI_DIR);
 #endif
         ui_dir = first_existing(c, "index.html");
     }
     {
-        std::vector<fs::path> c = {here / "lang", here.parent_path() / "lang"};
+        std::vector<fs::path> c = {here / "lang", resources / "lang"};
 #ifdef SB_I18N_DIR
         c.push_back(SB_I18N_DIR);
 #endif
@@ -142,8 +214,8 @@ int main(int argc, char** argv) {
 
     if (list_devices) {
         std::string err;
-        for (const char* name : {"wasapi", "null"}) {
-            auto api = std::string(name) == "wasapi" ? make_wasapi_api() : make_null_api();
+        for (const std::string_view name : {"wasapi", "native", "null"}) {
+            auto api = name == "wasapi" ? make_wasapi_api() : name == "native" ? make_platform_audio_api() : make_null_api();
             if (!api) continue;
             for (const auto& d : api->list(err))
                 std::cout << d.api << "  " << (d.dir == Direction::input ? "in " : "out") << "  " << d.sample_rate << " Hz  " << d.channels
@@ -167,15 +239,42 @@ int main(int argc, char** argv) {
 
     std::error_code ec;
     fs::create_directories(state_dir, ec);
+    if (ec) { std::cerr << "ERROR: cannot create the SoundBar state folder: " << ec.message() << '\n'; return 1; }
+    const fs::path info = state_dir / "control.json";
+#ifndef _WIN32
+    const int lock = ::open((state_dir / "engine.lock").c_str(), O_CREAT | O_RDWR | O_CLOEXEC, 0600);
+    if (lock < 0) { std::cerr << "ERROR: cannot open the SoundBar state lock\n"; return 1; }
+    if (flock(lock, LOCK_EX | LOCK_NB) != 0) {
+        if (desktop) {
+            for (int attempt = 0; attempt < 20; ++attempt) {
+                try {
+                    std::ifstream in(info);
+                    const auto connection = nlohmann::json::parse(in);
+                    if (open_desktop(connection.at("port").get<int>(), connection.at("token").get<std::string>()) != 0) return 0;
+                    break;
+                } catch (const nlohmann::json::exception&) {
+                    std::this_thread::sleep_for(std::chrono::milliseconds(100));
+                }
+            }
+        }
+        std::cerr << "ERROR: SoundBar is already running for this state folder\n";
+        return 3;
+    }
+    fs::remove(info, ec);
+#endif
     eo.model_dir = model_dir;
     eo.apps_root = state_dir.parent_path() / "apps";
-    eo.defaults_file = here.parent_path() / "defaults.json";
-    eo.bundled_apps = here.parent_path() / "bundled-apps";
-    eo.install_dir = here.parent_path();
+    eo.defaults_file = resources / "defaults.json";
+    eo.bundled_apps = resources / "bundled-apps";
+    eo.install_dir = resources;
     eo.release_pubkey = bi.release_pubkey;
     eo.fetch_catalog = !no_catalog;
+#ifndef _WIN32
+    eo.fetch_catalog = false;
+#endif
     eo.state_file = state_dir / "state.json";
-    Engine engine(eo);
+    auto engine_owner = std::make_unique<Engine>(eo);
+    auto& engine = *engine_owner;
     std::string err;
     if (!engine.start(err)) {
         std::cerr << "ERROR: " << err << "\n";
@@ -203,13 +302,16 @@ int main(int argc, char** argv) {
     }
 
     // Connection info for the UI shell and sbtool (readable only by this user).
-    const fs::path info = state_dir / "control.json";
+    const auto json = nlohmann::json({{"port", server.port()}, {"token", so.token}}).dump() + "\n";
+#ifdef _WIN32
     {
         std::ofstream out(info, std::ios::binary | std::ios::trunc);
-        out << nlohmann::json({{"port", server.port()}, {"token", so.token}}).dump() << "\n";
+        out << json;
     }
-#ifndef _WIN32
-    chmod(info.c_str(), 0600);
+#else
+    if (!write_control(info, json)) { std::cerr << "ERROR: cannot write the SoundBar control file\n"; return 1; }
+    pid_t browser = desktop ? open_desktop(server.port(), so.token) : 0;
+    if (desktop && browser == 0) { fs::remove(info, ec); return 1; }
 #endif
     const auto st = engine.status();
     std::cout << "SoundBar engine " << bi.version << " running: " << st["api"].get<std::string>() << ", " << st["sample_rate"].get<int>()
@@ -222,7 +324,12 @@ int main(int argc, char** argv) {
 #ifdef _WIN32
     SetConsoleCtrlHandler(on_console, TRUE);
 #endif
-    while (!g_stop.load() && !engine.shutdown_requested()) std::this_thread::sleep_for(std::chrono::milliseconds(100));
+    while (!g_stop.load() && !engine.shutdown_requested()) {
+#ifndef _WIN32
+        if (browser > 0 && waitpid(browser, nullptr, WNOHANG) == browser) browser = 0;
+#endif
+        std::this_thread::sleep_for(std::chrono::milliseconds(100));
+    }
 
     server.stop();
     engine.stop();

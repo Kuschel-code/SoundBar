@@ -21,9 +21,16 @@ import { reveal } from './motion.js';
 import { referenceData, renderReference } from './reference.js';
 
 const params = new URLSearchParams(location.search);
+const desktop = params.has('desktop');
 let token = params.get('token');
 try {
-  if (token) sessionStorage.setItem('sb-token', token);
+  if (token) {
+    sessionStorage.setItem('sb-token', token);
+    if (desktop) {
+      params.delete('token');
+      history.replaceState(null, '', `${location.pathname}?${params}${location.hash}`);
+    }
+  }
   else token = sessionStorage.getItem('sb-token') || localStorage.getItem('sb-device-token');
 } catch { /* storage unavailable */ }
 if (!token && location.pathname === '/') location.replace('/pair.html');
@@ -107,6 +114,15 @@ function updateChrome() {
   chromeLanguage = language;
   chromeButtons?.remove();
   chromeButtons = windowButtons();
+  if (!chromeButtons && desktop) {
+    const close = t('ui.action.close');
+    chromeButtons = h('button', { type: 'button', class: 'sb-winbtn sb-winclose', title: close, 'aria-label': close,
+      onclick: async () => {
+        if (!window.confirm(`${close} SoundBar?`)) return;
+        const reply = await conn.request('command', { name: 'shutdown' });
+        if (reply.ok) { conn.close(); conn.setState('closed'); }
+      } }, icons.close());
+  }
   if (chromeButtons) top.append(chromeButtons);
 }
 

@@ -4,8 +4,8 @@
 const OUT_RANK = { speakers: 0, headphones: 1, headset: 1, line: 2, spdif: 3, digital: 3, display: 4 };
 const IN_RANK = { microphone: 0, headset: 1, line: 2, handset: 3 };
 
-// Real hardware seen by WASAPI (MME, DirectSound and ASIO list the same devices again; virtual ones are skipped).
-const hardware = (devices, dir) => devices.filter((d) => d.dir === dir && d.api === 'wasapi' && !d.virtual);
+// Prefer the platform's device list and skip virtual endpoints and duplicate Windows APIs.
+const hardware = (devices, dir) => devices.filter((d) => d.dir === dir && ['wasapi', 'coreaudio', 'alsa'].includes(d.api) && !d.virtual);
 
 const byRank = (list, rank) => [...list].sort((a, b) => (rank[a.kind] ?? 9) - (rank[b.kind] ?? 9));
 

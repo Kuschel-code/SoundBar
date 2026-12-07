@@ -1,0 +1,5 @@
+#!/bin/sh
+# Open the SoundBar interface and keep the local engine attached to this terminal.
+set -eu
+bundle=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
+exec "$bundle/bin/soundbar-engine" --desktop "$@"

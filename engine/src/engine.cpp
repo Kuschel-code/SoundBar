@@ -121,10 +121,13 @@ std::filesystem::path default_state_dir() {
 #ifdef _WIN32
     if (const char* p = std::getenv("LOCALAPPDATA")) return path_from_utf8(p) / "SoundBar" / "state";
     return std::filesystem::temp_directory_path() / "SoundBar" / "state";
+#elif defined(__APPLE__)
+    if (const char* h = std::getenv("HOME")) return std::filesystem::path(h) / "Library" / "Application Support" / "SoundBar" / "state";
+    return std::filesystem::temp_directory_path() / "soundbar" / "state";
 #else
-    if (const char* p = std::getenv("XDG_STATE_HOME")) return std::filesystem::path(p) / "soundbar";
-    if (const char* h = std::getenv("HOME")) return std::filesystem::path(h) / ".local" / "state" / "soundbar";
-    return std::filesystem::temp_directory_path() / "soundbar";
+    if (const char* p = std::getenv("XDG_STATE_HOME"); p && *p) return std::filesystem::path(p) / "soundbar" / "state";
+    if (const char* h = std::getenv("HOME")) return std::filesystem::path(h) / ".local" / "state" / "soundbar" / "state";
+    return std::filesystem::temp_directory_path() / "soundbar" / "state";
 #endif
 }
 
@@ -169,8 +172,15 @@ bool Engine::start(std::string& error) {
     control_->on_op([this](const nlohmann::json& req, nlohmann::json& reply, ControlClient& c) { return extra_op(req, reply, c); });
 
     std::string api = opt_.api;
-    if (api == "auto") api = make_wasapi_api() ? "windows" : "null";
-    api_ = api == "windows" ? make_windows_api() : api == "wasapi" ? make_wasapi_api() : make_null_api(opt_.null_tone_hz);
+    if (api == "auto") {
+#ifdef _WIN32
+        api = "windows";
+#else
+        api = "native";
+#endif
+    }
+    api_ = api == "windows" ? make_windows_api() : api == "wasapi" ? make_wasapi_api() :
+           api == "native" ? make_platform_audio_api() : make_null_api(opt_.null_tone_hz);
     if (!api_) api_ = make_null_api(opt_.null_tone_hz);
     if (!api_) {
         error = "audio API not available: " + api;
@@ -940,6 +950,7 @@ nlohmann::json Engine::meters() {
 }
 
 std::filesystem::path default_recordings_dir(const std::filesystem::path& install_dir) {
+#ifdef _WIN32
     if (!install_dir.empty()) {
         // The installer makes <install dir>\Recordings writable for every user; if it is not (portable or
         // restricted installs), fall back to the Documents folder.
@@ -956,9 +967,9 @@ std::filesystem::path default_recordings_dir(const std::filesystem::path& instal
             }
         }
     }
-#ifdef _WIN32
     if (const char* p = std::getenv("USERPROFILE")) return path_from_utf8(p) / "Documents" / "SoundBar" / "Recordings";
 #else
+    (void)install_dir;
     if (const char* h = std::getenv("HOME")) return std::filesystem::path(h) / "Documents" / "SoundBar" / "Recordings";
 #endif
     return std::filesystem::temp_directory_path() / "SoundBar" / "Recordings";

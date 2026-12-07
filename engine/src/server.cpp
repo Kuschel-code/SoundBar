@@ -66,8 +66,10 @@ bool send_all(sock_t s, std::string_view data) {
     while (off < data.size()) {
 #ifdef _WIN32
         const int n = ::send(s, data.data() + off, static_cast<int>(data.size() - off), 0);
-#else
+#elif defined(MSG_NOSIGNAL)
         const auto n = ::send(s, data.data() + off, data.size() - off, MSG_NOSIGNAL);
+#else
+        const auto n = ::send(s, data.data() + off, data.size() - off, 0);
 #endif
         if (n <= 0) return false;
         off += static_cast<std::size_t>(n);
@@ -122,6 +124,9 @@ void set_timeouts(sock_t s) {
     setsockopt(s, SOL_SOCKET, SO_SNDTIMEO, &tv, sizeof tv);
 #endif
     int one = 1;
+#ifdef SO_NOSIGPIPE
+    setsockopt(s, SOL_SOCKET, SO_NOSIGPIPE, &one, sizeof one);
+#endif
     setsockopt(s, IPPROTO_TCP, TCP_NODELAY, reinterpret_cast<const char*>(&one), sizeof one);
 }
 
