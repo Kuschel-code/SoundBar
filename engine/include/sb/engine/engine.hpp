@@ -88,7 +88,8 @@ public:
     // Thread-safe entry for all clients (server threads).
     nlohmann::json handle(const nlohmann::json& request, ControlClient& client);
     // Registers a sink for change events (server); called under the engine lock.
-    void on_change(Control::ChangeListener l);
+    Control::ListenerId on_change(Control::ChangeListener listener);
+    void off_change(Control::ListenerId id);
     // Set by "Command.Shutdown" / {"op":"command","name":"shutdown"}.
     bool shutdown_requested() const { return shutdown_.load(); }
     void wait_for_shutdown();

@@ -900,9 +900,14 @@ nlohmann::json Engine::handle(const nlohmann::json& request, ControlClient& clie
     return control_->handle(request, client);
 }
 
-void Engine::on_change(Control::ChangeListener l) {
+Control::ListenerId Engine::on_change(Control::ChangeListener listener) {
     std::lock_guard<std::recursive_mutex> lock(lock_);
-    if (control_) control_->on_change(std::move(l));
+    return control_ ? control_->on_change(std::move(listener)) : 0;
+}
+
+void Engine::off_change(Control::ListenerId id) {
+    std::lock_guard<std::recursive_mutex> lock(lock_);
+    if (control_) control_->off_change(id);
 }
 
 void Engine::wait_for_shutdown() {

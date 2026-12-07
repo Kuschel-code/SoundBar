@@ -110,6 +110,42 @@ TEST_CASE("WebSocket pieces") {
     CHECK_FALSE(strict.error().empty());
 }
 
+TEST_CASE("Control server drains connected clients and removes its change listener") {
+    if (!fs::exists(model_dir / "params.json")) return;
+    const auto state = fs::temp_directory_path() / "sb-server-stop-test";
+    fs::remove_all(state);
+    sb::engine::EngineOptions eo;
+    eo.model_dir = model_dir;
+    eo.state_file = state / "state.json";
+    eo.api = "null";
+    auto engine = std::make_unique<sb::engine::Engine>(eo);
+    std::string err;
+    REQUIRE_MESSAGE(engine->start(err), err);
+    sb::engine::ServerOptions so;
+    so.port = 0;
+    so.token = "server-stop-test";
+
+    for (int i = 0; i < 2; ++i) {
+        auto server = std::make_unique<sb::engine::Server>(*engine, so);
+        REQUIRE_MESSAGE(server->start(err), err);
+        Client subscriber(server->port());
+        subscriber.send("SBCP/1 server-stop-test\n");
+        REQUIRE(subscriber.line()["op"] == "welcome");
+        REQUIRE(subscriber.request({{"op", "subscribe"}, {"paths", {"bus[0].gain"}}})["ok"] == true);
+
+        Client pending(server->port());
+        pending.send("GET / HTTP/1.1\r\n");  // still waiting for the end of the headers
+        server.reset();
+        CHECK(subscriber.read_until("\n").empty());
+        CHECK(pending.read_until("\n").empty());
+
+        sb::ControlClient local;
+        CHECK(engine->handle({{"op", "set"}, {"path", "bus[0].gain"}, {"value", -i - 1}}, local)["ok"] == true);
+    }
+    engine->stop();
+    fs::remove_all(state);
+}
+
 TEST_CASE("Engine with null devices: control server end to end") {
     if (!fs::exists(model_dir / "params.json")) {
         MESSAGE("data model missing – skipped");
