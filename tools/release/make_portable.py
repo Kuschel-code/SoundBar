@@ -33,7 +33,7 @@ def bundle_mac(stage: Path, folder: Path, version: str) -> Path:
             'LSMinimumSystemVersion': '12.0',
             'NSMicrophoneUsageDescription': 'SoundBar uses your microphone when you route it to a mixer channel.',
         }, info)
-    subprocess.run(['/usr/bin/lipo', '-verify_arch', 'arm64', 'x86_64', str(binaries / 'soundbar-engine')], check=True)
+    subprocess.run(['/usr/bin/lipo', str(binaries / 'soundbar-engine'), '-verify_arch', 'arm64', 'x86_64'], check=True)
     subprocess.run(['/usr/bin/codesign', '--force', '--deep', '--sign', '-', str(app)], check=True)
     subprocess.run(['/usr/bin/codesign', '--verify', '--deep', '--strict', str(app)], check=True)
     return app
