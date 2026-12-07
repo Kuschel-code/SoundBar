@@ -81,7 +81,7 @@ export function renderApps(scope, ctx, updateNav) {
   const drawDetail = (a) => {
     if (!a) { detail.replaceChildren(); return; }
     const error = errorFor(a.id);
-    detail.replaceChildren(
+    detail.replaceChildren(...[
       h('div', { class: 'sb-app-detail-head' }, h('h2', { class: 'sb-insp-title' }, appName(a)),
         h('span', { class: 'sb-app-state', role: 'status' }, stateLabel(a))),
       h('p', null, appSummary(a)),
@@ -100,7 +100,8 @@ export function renderApps(scope, ctx, updateNav) {
       a.permissions?.length ? h('h3', { class: 'sb-label' }, t('ui.apps.tab_permissions')) : null,
       a.permissions?.length ? h('ul', { class: 'sb-perms' }, a.permissions.map((p) => h('li', null, t('permission.' + p)))) : null,
       a.changelog ? h('h3', { class: 'sb-label' }, t('ui.apps.tab_changes')) : null,
-      a.changelog ? h('pre', { class: 'sb-changelog' }, a.changelog) : null);
+      a.changelog ? h('pre', { class: 'sb-changelog' }, a.changelog) : null,
+    ].filter(Boolean));
   };
 
   const draw = () => {

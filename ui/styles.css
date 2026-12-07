@@ -456,6 +456,7 @@ h3 { margin: 12px 0 4px; }
 .sb-track-btns .sb-tg { min-width: 34px; height: 28px; }
 .sb-design-tracks .sb-inspector { width: 380px; flex: none; padding: 16px; display: flex; flex-direction: column; gap: 10px; }
 .sb-design-tracks .sb-insp-title { font-size: 18px; margin: 0 0 4px; }
+.sb-design-tracks .sb-bar-row .sb-mono { flex: none; white-space: nowrap; }
 
 /* Device picker with search */
 .sb-combo { position: relative; }
@@ -468,7 +469,8 @@ h3 { margin: 12px 0 4px; }
 .sb-combo-item.cur { color: var(--accent); font-weight: 600; }
 @media (max-width: 900px) {
   .sb-design-tracks { flex-direction: column; overflow-y: auto; }
-  .sb-design-tracks .sb-inspector { width: auto; border-inline-start: 0; border-top: 1px solid var(--line); }
+  .sb-tracklist { flex: none; overflow: visible; }
+  .sb-design-tracks .sb-inspector { width: auto; overflow: visible; border-inline-start: 0; border-top: 1px solid var(--line); }
 }
 .sb-combo-pop .sb-search { flex: none; width: 100%; }
 
