@@ -66,6 +66,7 @@ private:
     std::unique_ptr<AppHost> host_;
     std::optional<Catalog> catalog_;
     std::string catalog_error_;
+    std::mutex refresh_mutex_;
     std::mutex mutex_;
     std::set<std::string> busy_;
     std::vector<std::string> last_errors_;

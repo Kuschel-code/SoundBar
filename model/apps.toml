@@ -131,7 +131,7 @@ phase       = 4
 [[app]]
 id          = "sb.loudness"
 name        = "Loudness (LUFS)"
-summary     = "Loudness in LUFS (EBU R128) per bus and automatic normalization of a channel to a target loudness."
+summary     = "Momentary LUFS metering and normalization to a target loudness."
 category    = "analysis"
 components  = ["ui"]
 permissions = []
@@ -141,7 +141,7 @@ phase       = 5
 [[app]]
 id          = "sb.analyzer"
 name        = "Analyzer"
-summary     = "Spectrum and spectrogram of every bus."
+summary     = "Spectrum and spectrogram for the first 16 output buses."
 category    = "analysis"
 components  = ["ui"]
 permissions = []
@@ -151,7 +151,7 @@ phase       = 4
 [[app]]
 id          = "sb.headphones"
 name        = "Headphones"
-summary     = "Crossfeed, AutoEQ import and virtual surround (5.1/7.1 to headphones with a head model)."
+summary     = "Crossfeed, AutoEQ import and virtual 5.1/7.1 surround using a head model."
 category    = "headphones"
 components  = ["ui"]
 permissions = ["files.user"]
@@ -171,17 +171,17 @@ phase       = 7
 [[app]]
 id          = "sb.scenes"
 name        = "Scenes"
-summary     = "Save complete mixer states, recall them with a crossfade and switch automatically when a program starts."
+summary     = "Save mixer settings and recall them with a crossfade."
 category    = "workflow"
 components  = ["ui"]
-permissions = ["control.read", "control.write", "process.watch"]
+permissions = ["control.read", "control.write"]
 features    = ["cmf.scenes", "cmf.scene_auto"]
 phase       = 6
 
 [[app]]
 id          = "sb.replay"
 name        = "Replay Buffer"
-summary     = "The last seconds of a bus are kept in memory and can be saved to a file with one click."
+summary     = "Keep the last seconds of one bus in memory and save them to a file."
 category    = "media"
 components  = ["ui"]
 permissions = ["files.user"]
@@ -191,7 +191,7 @@ phase       = 5
 [[app]]
 id          = "sb.soundboard"
 name        = "Soundboard"
-summary     = "Pads that play WAV sounds through their own channel into the stream or call – with play modes, fades, choke groups and level matching."
+summary     = "Play WAV files from pads with fades, playback modes and peak matching."
 category    = "media"
 components  = ["ui"]
 permissions = ["files.user"]
@@ -261,7 +261,7 @@ phase       = 5
 [[app]]
 id           = "sb.vm-import"
 name         = "Voicemeeter Import"
-summary      = "Takes over settings from a Voicemeeter settings file (XML) and shows what could not be mapped."
+summary      = "Import supported settings from a Voicemeeter XML file and review unmapped values."
 category     = "tools"
 components   = ["ui"]
 permissions  = ["control.write", "files.user"]
@@ -272,7 +272,7 @@ phase        = 7
 [[app]]
 id          = "sb.ab-compare"
 name        = "A/B Compare"
-summary     = "Store two settings of an EQ or effect and compare them with one click."
+summary     = "Save and compare two equalizer settings."
 category    = "workflow"
 components  = ["ui"]
 permissions = ["control.read", "control.write"]

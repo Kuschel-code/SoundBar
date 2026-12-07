@@ -5,7 +5,7 @@
 
 id          = "sb.loudness"
 name        = "Loudness (LUFS)"
-summary     = "Loudness in LUFS (EBU R128) per bus and automatic normalization of a channel to a target loudness."
+summary     = "Momentary LUFS metering and normalization to a target loudness."
 category    = "analysis"
 publisher   = "SoundBar"
 license     = "see repository"

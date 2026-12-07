@@ -164,33 +164,37 @@ std::vector<std::string> Translations::load_language_dir(const fs::path& dir) {
         problems.push_back(path_to_utf8(dir / "languages.json") + ": " + e.what());
         return problems;
     }
-    if (!index.is_object() || index.value("format", 0) != 1 || !index.contains("languages") || !index["languages"].is_array()) {
+    if (!index.is_object() || !index.contains("format") || index["format"] != 1 || !index.contains("languages") || !index["languages"].is_array()) {
         problems.push_back(path_to_utf8(dir / "languages.json") + ": unknown format");
         return problems;
     }
     for (const auto& l : index["languages"]) {
-        LanguageInfo info;
-        info.code = l.value("code", std::string());
-        info.name = l.value("name", info.code);
-        info.native = l.value("native", info.name);
-        info.rtl = l.value("direction", std::string("ltr")) == "rtl";
-        const auto rule = parse_plural_rule(l.value("plural", std::string()));
-        if (info.code.empty() || info.code == "en" || !rule || info.code.find_first_of("/\\.") != std::string::npos) {
-            problems.push_back("languages.json: invalid entry " + info.code);
-            continue;
-        }
-        info.plural = *rule;
-        const std::string code = info.code;
+        std::string code;
         try {
+            code = l.at("code").get<std::string>();
+            const auto rule = parse_plural_rule(l.value("plural", std::string()));
+            const std::string direction = l.value("direction", std::string("ltr"));
+            if (code.empty() || lower(code) == "en" || !rule || (direction != "ltr" && direction != "rtl") ||
+                code.find_first_not_of("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-") != std::string::npos)
+                throw Error("invalid language metadata");
+            const std::string name = l.value("name", code);
+            const std::string native = l.value("native", name);
+            if (name.empty() || native.empty()) throw Error("missing language name");
             const std::string json = read_text(dir / path_from_utf8(code + ".json"));
-            add_language(std::move(info));
-            add_catalog(json);
+            const auto catalog = parse_catalog_doc(json, "translation");
+            if (lower(catalog.value("language", std::string())) != lower(code)) throw Error("language code does not match the index");
+            const auto* old = find_language(code);
+            const std::optional<LanguageInfo> previous = old ? std::optional(*old) : std::nullopt;
+            add_language({code, name, native, direction == "rtl", *rule});
+            try {
+                add_catalog(json);
+            } catch (...) {
+                if (previous) add_language(*previous);
+                else std::erase_if(languages_, [&](const LanguageInfo& item) { return item.code == code; });
+                throw;
+            }
         } catch (const std::exception& e) {
-            catalogs_.erase(code);
-            languages_.erase(std::remove_if(languages_.begin(), languages_.end(),
-                                            [&](const LanguageInfo& x) { return x.code == code && !catalogs_.count(code); }),
-                             languages_.end());
-            problems.push_back(code + ": " + e.what());
+            problems.push_back((code.empty() ? std::string("languages.json") : code) + ": " + e.what());
         }
     }
     return problems;

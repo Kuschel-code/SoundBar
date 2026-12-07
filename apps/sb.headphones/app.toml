@@ -5,7 +5,7 @@
 
 id          = "sb.headphones"
 name        = "Headphones"
-summary     = "Crossfeed, AutoEQ import and virtual surround (5.1/7.1 to headphones with a head model)."
+summary     = "Crossfeed, AutoEQ import and virtual 5.1/7.1 surround using a head model."
 category    = "headphones"
 publisher   = "SoundBar"
 license     = "see repository"

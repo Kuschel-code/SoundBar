@@ -5,7 +5,7 @@
 
 id          = "sb.replay"
 name        = "Replay Buffer"
-summary     = "The last seconds of a bus are kept in memory and can be saved to a file with one click."
+summary     = "Keep the last seconds of one bus in memory and save them to a file."
 category    = "media"
 publisher   = "SoundBar"
 license     = "see repository"

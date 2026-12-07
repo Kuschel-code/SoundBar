@@ -5,12 +5,12 @@
 
 id          = "sb.scenes"
 name        = "Scenes"
-summary     = "Save complete mixer states, recall them with a crossfade and switch automatically when a program starts."
+summary     = "Save mixer settings and recall them with a crossfade."
 category    = "workflow"
 publisher   = "SoundBar"
 license     = "see repository"
 homepage    = "https://github.com/Kuschel-code/SoundBar/tree/main/apps/sb.scenes"
-permissions = ["control.read", "control.write", "process.watch"]
+permissions = ["control.read", "control.write"]
 features    = ["cmf.scenes", "cmf.scene_auto"]
 depends     = []
 

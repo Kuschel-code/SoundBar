@@ -5,7 +5,7 @@
 
 id          = "sb.soundboard"
 name        = "Soundboard"
-summary     = "Pads that play WAV sounds through their own channel into the stream or call – with play modes, fades, choke groups and level matching."
+summary     = "Play WAV files from pads with fades, playback modes and peak matching."
 category    = "media"
 publisher   = "SoundBar"
 license     = "see repository"

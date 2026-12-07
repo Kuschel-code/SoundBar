@@ -14,6 +14,12 @@ patch = "Patch"
 recording = "Recording"
 apps = "Apps"
 settings = "Settings"
+reference = "Reference"
+
+[ui.reference]
+parameters = "Parameters"
+empty = "No reference entries match your search."
+error = "The reference could not be loaded."
 
 [ui.action]
 install = "Install"

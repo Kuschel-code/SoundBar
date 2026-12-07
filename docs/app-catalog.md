@@ -101,7 +101,7 @@ Automatically lowers music or game audio as soon as the microphone speaks.
 
 ### Loudness (LUFS) (`sb.loudness`)
 
-Loudness in LUFS (EBU R128) per bus and automatic normalization of a channel to a target loudness.
+Momentary LUFS metering and normalization to a target loudness.
 
 - **Category:** Analysis · **Phase:** 5
 - **Components:** UI part
@@ -112,7 +112,7 @@ Loudness in LUFS (EBU R128) per bus and automatic normalization of a channel to 
 
 ### Analyzer (`sb.analyzer`)
 
-Spectrum and spectrogram of every bus.
+Spectrum and spectrogram for the first 16 output buses.
 
 - **Category:** Analysis · **Phase:** 4
 - **Components:** UI part
@@ -123,7 +123,7 @@ Spectrum and spectrogram of every bus.
 
 ### Headphones (`sb.headphones`)
 
-Crossfeed, AutoEQ import and virtual surround (5.1/7.1 to headphones with a head model).
+Crossfeed, AutoEQ import and virtual 5.1/7.1 surround using a head model.
 
 - **Category:** Headphones & room · **Phase:** 7
 - **Components:** UI part
@@ -145,18 +145,18 @@ Bus type with low-pass, compressor and delay compensation for tactile transducer
 
 ### Scenes (`sb.scenes`)
 
-Save complete mixer states, recall them with a crossfade and switch automatically when a program starts.
+Save mixer settings and recall them with a crossfade.
 
 - **Category:** Comfort · **Phase:** 6
 - **Components:** UI part
 - **Features:** Scenes/snapshots (`cmf.scenes`), Scene automation (`cmf.scene_auto`)
-- **Permissions:** Read the mixer state; Change mixer settings; Detect which programs are running
+- **Permissions:** Read the mixer state; Change mixer settings
 - **Parameter scopes:** `app`, `scene`
 - **Needs:** –
 
 ### Replay Buffer (`sb.replay`)
 
-The last seconds of a bus are kept in memory and can be saved to a file with one click.
+Keep the last seconds of one bus in memory and save them to a file.
 
 - **Category:** Recording & playback · **Phase:** 5
 - **Components:** UI part
@@ -167,7 +167,7 @@ The last seconds of a bus are kept in memory and can be saved to a file with one
 
 ### Soundboard (`sb.soundboard`)
 
-Pads that play WAV sounds through their own channel into the stream or call – with play modes, fades, choke groups and level matching.
+Play WAV files from pads with fades, playback modes and peak matching.
 
 - **Category:** Recording & playback · **Phase:** 6
 - **Components:** UI part
@@ -244,7 +244,7 @@ Sends the screen to other computers via VBAN.
 
 ### Voicemeeter Import (`sb.vm-import`)
 
-Takes over settings from a Voicemeeter settings file (XML) and shows what could not be mapped.
+Import supported settings from a Voicemeeter XML file and review unmapped values.
 
 - **Category:** Tools · **Phase:** 7 · **preinstalled**
 - **Components:** UI part
@@ -255,7 +255,7 @@ Takes over settings from a Voicemeeter settings file (XML) and shows what could 
 
 ### A/B Compare (`sb.ab-compare`)
 
-Store two settings of an EQ or effect and compare them with one click.
+Save and compare two equalizer settings.
 
 - **Category:** Comfort · **Phase:** 7
 - **Components:** UI part

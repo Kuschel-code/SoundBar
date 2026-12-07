@@ -571,7 +571,7 @@ The App Manager is the one place where all features are managed. Full specificat
 
 ## 10. Interface (structure, not design)
 
-- **Console design** chosen on the welcome screen at the first start (water button) and changeable in the settings (`ui.console_design`): A channel strips (default), B matrix, C focus/streamer – all three are built on the same components ([design/](design/)).
+- **First-run setup** opens at language selection and then asks the user to confirm the suggested audio devices. The console uses track rows with an inspector on the right ([design/](design/)).
 - Views: **Console** (hardware on the left, virtual in the middle, buses on the right – freely reorderable), **Simple**, **Expert** (every parameter, generated from the data model), **Compact/Streamer**, **Matrix**, **Cable view** (connect nodes). Matrix and cable view show the same model.
 - Control rules for all controls: double-click = default, right-click = exact input, mouse wheel = step, Shift + mouse wheel = fine step, tooltip with range and unit, keyboard: arrows/Page/Home/End.
 - Undo/redo through gesture groups (one fader move = one step), A/B comparison per module.

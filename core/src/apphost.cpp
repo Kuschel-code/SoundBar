@@ -28,6 +28,7 @@ void write_text_atomic(const fs::path& p, const std::string& text) {
     {
         std::ofstream out(tmp, std::ios::binary | std::ios::trunc);
         out.write(text.data(), static_cast<std::streamsize>(text.size()));
+        out.close();
         if (!out) throw Error("writing failed: " + path_to_utf8(tmp));
     }
     fs::rename(tmp, p);
@@ -79,6 +80,8 @@ std::vector<AppEvent> AppHost::load_state() {
         try {
             AppManifest m = AppManifest::parse(read_text(dir / kAppManifestName));
             if (m.id != id || m.version != *v) throw Error("manifest does not match the folder");
+            const auto problems = verify_app_files(m, dir);
+            if (!problems.empty()) throw Error(problems.front());
             apps_[id] = InstalledApp{id, *v, it.value().value("enabled", true), dir, std::move(m)};
         } catch (const std::exception& e) {
             events.push_back({id, std::string("damaged, please reinstall: ") + e.what()});
@@ -129,17 +132,37 @@ const InstalledApp& AppHost::install(const fs::path& package, const std::string&
         fs::remove_all(staging, ec);
         throw;
     }
-    if (is_running(m.id)) stop_app(m.id);
-    const fs::path dir = opt_.root / path_from_utf8(m.id) / path_from_utf8(m.version.str());
-    fs::remove_all(dir, ec);  // same version again = repair
-    fs::create_directories(dir.parent_path());
-    fs::rename(staging, dir);
-    bool enabled = true;
-    if (const auto it = apps_.find(m.id); it != apps_.end()) enabled = it->second.enabled;
     const std::string id = m.id;
     const SemVer version = m.version;
-    apps_[id] = InstalledApp{id, version, enabled, dir, std::move(m)};
-    save_state();
+    const fs::path dir = opt_.root / path_from_utf8(id) / path_from_utf8(version.str());
+    fs::path backup = staging;
+    backup += "-previous";
+    const auto old = apps_.find(id);
+    const std::optional<InstalledApp> previous = old == apps_.end() ? std::nullopt : std::optional(old->second);
+    const bool running = is_running(id);
+    bool backed_up = false, moved = false;
+    if (running) stop_app(id);
+    try {
+        fs::create_directories(dir.parent_path());
+        if (fs::exists(dir)) {
+            fs::rename(dir, backup);
+            backed_up = true;
+        }
+        fs::rename(staging, dir);
+        moved = true;
+        apps_[id] = InstalledApp{id, version, !previous || previous->enabled, dir, std::move(m)};
+        save_state();
+    } catch (const std::exception& e) {
+        if (previous) apps_[id] = *previous;
+        else apps_.erase(id);
+        fs::remove_all(staging, ec);
+        if (moved) fs::remove_all(dir, ec);
+        if (!ec && backed_up) fs::rename(backup, dir, ec);
+        if (ec) throw Error(std::string(e.what()) + "; app rollback failed: " + ec.message());
+        if (running) start_app(id, 0);
+        throw;
+    }
+    if (backed_up) fs::remove_all(backup, ec);
     prune_versions(id);
     return apps_.at(id);
 }
@@ -174,9 +197,8 @@ void AppHost::remove(const std::string& id, bool keep_settings) {
         if (std::find(deps.begin(), deps.end(), id) != deps.end()) throw Error(other + " needs " + id);
     }
     stop_app(id);
-    std::error_code ec;
-    fs::remove_all(opt_.root / path_from_utf8(id), ec);
-    if (!keep_settings) fs::remove(opt_.root / "settings" / path_from_utf8(id + ".json"), ec);
+    if (!keep_settings) fs::remove(opt_.root / "settings" / path_from_utf8(id + ".json"));
+    fs::remove_all(opt_.root / path_from_utf8(id));
     apps_.erase(it);
     save_state();
 }
@@ -346,7 +368,7 @@ std::string AppHost::token_for(const std::string& id) const {
 std::vector<fs::path> AppHost::language_dirs() const {
     std::vector<fs::path> dirs;
     for (const auto& [id, app] : apps_) {
-        if (app.enabled && app.manifest.lang_dir) dirs.push_back(app.dir / path_from_utf8(*app.manifest.lang_dir));
+        if (app.enabled && is_running(id) && app.manifest.lang_dir) dirs.push_back(app.dir / path_from_utf8(*app.manifest.lang_dir));
     }
     return dirs;
 }

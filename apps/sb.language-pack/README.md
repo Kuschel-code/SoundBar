@@ -1,6 +1,6 @@
 # Language Pack
 
-SoundBar itself is in English. This pack adds translations of the interface. Install it once, then choose the language under **Settings → Language** – the change takes effect immediately, without a restart. "System" follows the Windows display language.
+SoundBar itself is in English. This pack adds 30 interface languages. Choose one in first-run setup or under **Settings → General → Language**. "System" follows the Windows display language. Disabling or removing the pack switches the interface to English until the pack is enabled again.
 
 ## Included languages
 

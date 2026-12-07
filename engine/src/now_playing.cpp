@@ -26,6 +26,7 @@ struct NowPlaying::Impl {
     std::thread thread;
     std::atomic<bool> run{false};
     bool available = false;
+    bool active = false;
     bool playing = false;
     std::string title, artist, app, track, thumb;
     double position = 0, duration = 0;
@@ -61,26 +62,30 @@ struct NowPlaying::Impl {
         while (run.load()) {
             try {
                 if (!manager) manager = GlobalSystemMediaTransportControlsSessionManager::RequestAsync().get();
-                auto is_playing = [](GlobalSystemMediaTransportControlsSession const& s) {
-                    return s && s.GetPlaybackInfo().PlaybackStatus() == GlobalSystemMediaTransportControlsSessionPlaybackStatus::Playing;
+                using Playback = GlobalSystemMediaTransportControlsSessionPlaybackStatus;
+                auto playback = [](GlobalSystemMediaTransportControlsSession const& s) {
+                    return s ? s.GetPlaybackInfo().PlaybackStatus() : Playback::Closed;
                 };
                 GlobalSystemMediaTransportControlsSession chosen{nullptr};
                 const auto current = manager.GetCurrentSession();
-                if (is_playing(current)) {
+                if (playback(current) == Playback::Playing) {
                     chosen = current;
                 } else {
                     for (auto const& s : manager.GetSessions()) {
-                        if (is_playing(s)) {
+                        if (playback(s) == Playback::Playing) {
                             chosen = s;
                             break;
                         }
                     }
                 }
+                if (!chosen && playback(current) == Playback::Paused) chosen = current;
                 if (!chosen) {
                     std::lock_guard<std::mutex> lock(mutex);
                     available = true;
+                    active = false;
                     playing = false;
                 } else {
+                    const bool running = playback(chosen) == Playback::Playing;
                     const auto props = chosen.TryGetMediaPropertiesAsync().get();
                     const std::string t = winrt::to_string(props.Title());
                     const std::string a = winrt::to_string(props.Artist());
@@ -122,13 +127,14 @@ struct NowPlaying::Impl {
                         pos = std::chrono::duration<double>(tl.Position() - tl.StartTime()).count();
                         dur = std::chrono::duration<double>(tl.EndTime() - tl.StartTime()).count();
                         const double age = std::chrono::duration<double>(winrt::clock::now() - tl.LastUpdatedTime()).count();
-                        if (age > 0 && age < 3600) pos += age;
+                        if (running && age > 0 && age < 3600) pos += age;
                         if (dur > 0 && pos > dur) pos = dur;
                     } catch (...) {
                     }
                     std::lock_guard<std::mutex> lock(mutex);
                     available = true;
-                    playing = true;
+                    active = true;
+                    playing = running;
                     title = t;
                     artist = a;
                     app = src;
@@ -142,6 +148,7 @@ struct NowPlaying::Impl {
                 manager = nullptr;
                 std::lock_guard<std::mutex> lock(mutex);
                 available = false;
+                active = false;
                 playing = false;
             }
             for (int i = 0; i < 10 && run.load(); ++i) std::this_thread::sleep_for(std::chrono::milliseconds(100));
@@ -172,7 +179,7 @@ nlohmann::json NowPlaying::json(bool with_thumb) {
         pos += std::chrono::duration<double>(std::chrono::steady_clock::now() - impl_->stamp).count();
         if (impl_->duration > 0 && pos > impl_->duration) pos = impl_->duration;
     }
-    nlohmann::json r = {{"ok", true}, {"available", impl_->available}, {"playing", impl_->playing}, {"title", impl_->title},
+    nlohmann::json r = {{"ok", true}, {"available", impl_->available}, {"active", impl_->active}, {"playing", impl_->playing}, {"title", impl_->title},
                         {"artist", impl_->artist}, {"app", impl_->app}, {"track", impl_->track}, {"position", pos},
                         {"duration", impl_->duration}, {"has_thumb", !impl_->thumb.empty()}};
     if (with_thumb && !impl_->thumb.empty()) r["thumb"] = impl_->thumb;

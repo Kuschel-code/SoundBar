@@ -865,9 +865,24 @@ bool Engine::extra_op(const nlohmann::json& req, nlohmann::json& reply, ControlC
             if (!err.empty()) r["error"] = err;
         } else if (op == "app_install" || op == "app_remove" || op == "app_enable") {
             const std::string id = req.value("app", std::string());
+            const bool keep_settings = op == "app_remove" && req.value("keep_settings", false);
             const std::string err = op == "app_install" ? apps_->install(id)
-                                    : op == "app_remove" ? apps_->remove(id, req.value("keep_settings", false))
+                                    : op == "app_remove" ? apps_->remove(id, keep_settings)
                                                          : apps_->enable(id, req.value("enabled", true));
+            if (err.empty() && op == "app_remove") {
+                if (id == "sb.replay") replay_on_.store(false);
+                if (id == "sb.soundboard") soundboard_.stop_all();
+                if (id == "sb.scenes") scene_cancel_.store(true);
+                if (!keep_settings) {
+                    std::vector<std::pair<std::string, nlohmann::json>> defaults;
+                    for (const auto& [key, value] : store_->values()) {
+                        const auto resolved = registry_->resolve(key);
+                        if (resolved && resolved->param->app == id)
+                            defaults.emplace_back(key, store_->default_value(*resolved->param, resolved->index));
+                    }
+                    for (const auto& [key, value] : defaults) control_->set(key, value, "app-remove");
+                }
+            }
             r = {{"ok", err.empty()}};
             if (!err.empty()) r["error"] = err;
         } else {
@@ -1154,7 +1169,8 @@ nlohmann::json Engine::status() {
     if (recordings_dir_.empty()) recordings_dir_ = path_to_utf8(default_recordings_dir(opt_.install_dir));
     return {{"ok", true}, {"running", running_.load()}, {"api", api_ ? api_->name() : ""}, {"sample_rate", engine_rate_},
             {"recordings_dir", recordings_dir_}, {"apps", apps_ ? apps_->installed_ids() : nlohmann::json::array()},
-            {"strips", mixer_.strips()}, {"buses", mixer_.buses()}, {"cycles", cycles_.load()}, {"master", master},
+            {"strips", mixer_.strips()}, {"buses", mixer_.buses()}, {"analyzer_buses", analyzer_.size()},
+            {"cycles", cycles_.load()}, {"master", master},
             {"inputs", ins}, {"outputs", outs},
             {"vban", {{"running", vban_.running()}, {"packets_in", vban_.packets_in()}, {"packets_out", vban_.packets_out()}}},
             {"driver", {{"endpoints", driver_endpoints_.load()}, {"vb_cable", cable_endpoints_.load()}}},

@@ -1,7 +1,8 @@
 // Settings page: language, console design, appearance, devices and engine – split into categories (side list).
 
 import { h, Scope } from './dom.js';
-import { t, paramLabel, enumLabel, availableLanguages } from './i18n.js';
+import { t, paramLabel, enumLabel, availableLanguages, currentLanguage } from './i18n.js';
+import { reveal } from './motion.js';
 import { deviceSelect, layoutInfo, stripName, busName } from './console.js';
 import { paramRows, paramTable, boolChips, schemaFor } from './forms.js';
 import { hasApp } from './features.js';
@@ -251,20 +252,30 @@ function latencyGroup(scope, ctx, buses) {
 function appRoutingGroup(scope, ctx, strips) {
   const { store } = ctx;
   const hw = strips.filter((s) => !s.virtual);
-  const programs = (ctx.devices || []).filter((d) => d.dir === 'in' && d.kind === 'program' && d.bus === 'running');
-  const rows = programs.map((d) => {
-    const sel = h('select', { class: 'sb-sel', 'aria-label': d.name },
-      h('option', { value: '' }, t('ui.console.no_device')), hw.map((s) => h('option', { value: String(s.index) }, stripName(store, s))));
-    const current = () => hw.find((s) => store.get(`strip[${s.index}].in.device`, '') === d.id);
-    const sync = () => { const c = current(); sel.value = c ? String(c.index) : ''; };
-    sync();
-    sel.addEventListener('change', () => {
-      for (const s of hw) if (store.get(`strip[${s.index}].in.device`, '') === d.id) store.set(`strip[${s.index}].in.device`, '');
-      if (sel.value !== '') store.set(`strip[${sel.value}].in.device`, d.id);
+  const list = h('div');
+  let running = '';
+  const draw = () => {
+    const programs = ctx.devices.filter((d) => d.dir === 'in' && d.kind === 'program' && d.bus === 'running');
+    const next = JSON.stringify(programs.map((d) => [d.id, d.name]));
+    if (next === running || list.contains(document.activeElement)) return;
+    running = next;
+    const rows = programs.map((d) => {
+      const sel = h('select', { class: 'sb-sel', 'aria-label': d.name },
+        h('option', { value: '' }, t('ui.console.no_device')), hw.map((s) => h('option', { value: String(s.index) }, stripName(store, s))));
+      const current = hw.find((s) => store.get(`strip[${s.index}].in.device`, '') === d.id);
+      sel.value = current ? String(current.index) : '';
+      sel.addEventListener('change', () => {
+        for (const s of hw) if (store.get(`strip[${s.index}].in.device`, '') === d.id) store.set(`strip[${s.index}].in.device`, '');
+        if (sel.value !== '') store.set(`strip[${sel.value}].in.device`, d.id);
+      });
+      return row(d.name, sel);
     });
-    return row(d.name, sel);
-  });
-  return group(t('app.sb.app-routing'), ...(rows.length ? rows : [h('p', { class: 'sb-hint' }, t('ui.console.group_programs'))]));
+    list.replaceChildren(...(rows.length ? rows : [h('p', { class: 'sb-hint' }, t('ui.console.group_programs'))]));
+  };
+  list.addEventListener('focusout', (e) => { if (!list.contains(e.relatedTarget)) queueMicrotask(draw); });
+  scope.add(ctx.onDevices(draw));
+  draw();
+  return group(t('app.sb.app-routing'), list);
 }
 
 function updatesGroup(scope, ctx) {
@@ -334,9 +345,19 @@ function profilesGroup(scope, ctx) {
 
 function deviceChecker(scope, ctx) {
   const { conn } = ctx;
-  const list = (ctx.devices || []);
-  const sel = h('select', { class: 'sb-sel', 'aria-label': t('ui.checker.device') },
-    list.map((d) => h('option', { value: `${d.dir}|${d.id}` }, `${d.dir === 'in' ? '🎙' : '🔊'} ${d.name}`)));
+  const sel = h('select', { class: 'sb-sel', 'aria-label': t('ui.checker.device') });
+  let devices = '';
+  const updateDevices = () => {
+    const next = JSON.stringify(ctx.devices.map((d) => [d.dir, d.id, d.name]));
+    if (document.activeElement === sel || devices === next) return;
+    devices = next;
+    const previous = sel.value;
+    sel.replaceChildren(...ctx.devices.map((d) => h('option', { value: `${d.dir}|${d.id}` }, `${d.dir === 'in' ? '🎙' : '🔊'} ${d.name}`)));
+    if ([...sel.options].some((option) => option.value === previous)) sel.value = previous;
+  };
+  sel.addEventListener('blur', updateDevices);
+  scope.add(ctx.onDevices(updateDevices));
+  updateDevices();
   const tone = h('input', { type: 'number', class: 'sb-in sb-mono', value: 1000, min: 20, max: 20000, step: 1, 'aria-label': t('ui.checker.tone') });
   const status = h('div', { class: 'sb-hint', role: 'status' });
   const meters = h('div', { class: 'sb-check-meters' });
@@ -380,7 +401,9 @@ export function renderSettings(scope, ctx) {
     h('option', { value: 'system' }, t('ui.settings.language_system')),
     availableLanguages().map((l) => h('option', { value: l.code }, l.native === l.name ? l.native : `${l.native} – ${l.name}`)));
   lang.addEventListener('change', () => store.set('app.language', lang.value));
-  scope.add(store.watch('app.language', (v) => { lang.value = v; }));
+  scope.add(store.watch('app.language', (v) => {
+    lang.value = [...lang.options].some((option) => option.value === v) ? v : currentLanguage();
+  }));
 
   const accent = h('input', { type: 'color', class: 'sb-color', 'aria-label': t('ui.settings.accent_color') });
   accent.addEventListener('change', () => store.set('ui.accent', accent.value));
@@ -394,9 +417,9 @@ export function renderSettings(scope, ctx) {
   const devRows = (sc) => [
     ...buses.filter((b) => b.type !== 'virtual').map((b) =>
       row(`${busName(store, b)}${b.index === 0 ? ' · ' + t('ui.settings.master_clock') : ''}`,
-        deviceSelect(sc, store, `bus[${b.index}].out.device`, ctx.devices, 'out', { allowDefault: b.index === 0 }))),
+        deviceSelect(sc, ctx, `bus[${b.index}].out.device`, 'out', { allowDefault: b.index === 0 }))),
     ...strips.filter((s) => !s.virtual).map((s) =>
-      row(stripName(store, s), deviceSelect(sc, store, `strip[${s.index}].in.device`, ctx.devices, 'in'))),
+      row(stripName(store, s), deviceSelect(sc, ctx, `strip[${s.index}].in.device`, 'in'))),
   ];
 
   const sections = {
@@ -407,6 +430,7 @@ export function renderSettings(scope, ctx) {
         row(t('ui.settings.theme'), enumSelect(sc, store, 'ui.theme', ['dark', 'light', 'contrast'])),
         row(t('ui.settings.accent_color'), accent),
         row(paramLabel('ui.now_playing'), checkbox(sc, store, 'ui.now_playing')),
+        row(paramLabel('ui.animations'), checkbox(sc, store, 'ui.animations')),
         row(t('ui.settings.scaling'), scale)),
       profilesGroup(sc, ctx),
       hasApp(ctx, 'sb.scenes') ? group(t('app.sb.scenes'), paramRows(sc, ctx, ['scene'])) : null,
@@ -451,13 +475,16 @@ export function renderSettings(scope, ctx) {
   let tabScope = null;
   scope.add(() => { if (tabScope) tabScope.dispose(); });
   const show = (key) => {
+    if (tabScope && key === current) return;
+    const animate = !!tabScope;
     current = key;
     try { sessionStorage.setItem('sb-settings-tab', key); } catch { /* storage unavailable */ }
     if (tabScope) tabScope.dispose();
     tabScope = new Scope();
-    content.replaceChildren(...sections[key](tabScope));
+    content.replaceChildren(...sections[key](tabScope).filter(Boolean));
     content.scrollTop = 0;
     for (const b of nav.children) b.setAttribute('aria-current', b.dataset.key === key ? 'true' : 'false');
+    if (animate) reveal(content);
   };
   for (const key of Object.keys(sections)) {
     nav.append(h('button', { type: 'button', class: 'sb-set-tab', 'data-key': key, onclick: () => show(key) }, labels[key]));

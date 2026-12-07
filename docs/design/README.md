@@ -8,6 +8,10 @@ Drafts for approval before the interface is built (brief 0c). All drafts are on 
 
 **Decision (2026-12-06, supersedes the one below): there is ONE console design.** Every track is a row from left to right (picture of what plays on it, name, horizontal level bar with the fader on it, M/S); a click on a track opens its settings on the right. The three designs A/B/C and the design choice on the welcome screen were removed. The text below is kept as history.
 
+The track rows use flat surfaces and a single selection marker. An app input displays artwork and metadata from the matching Windows media session. The cover, title, artist and timeline stay with the track while it is paused, when Windows reports that session. The inspector still opens on the right. On narrow screens the media directly precedes the fader in the same track row.
+
+First-run setup opens at language selection after the Windows installer launches SoundBar. The next step suggests real audio devices from Windows and lets the user confirm or replace them. The App Manager uses a searchable list with a separate detail pane for actions, permissions and changes.
+
 **Decision (2026-12-05, history):** all three console designs are built. The user picks one on the welcome screen at the first start (setting `ui.console_design`, default A) and can switch at any time in the settings. The App Manager look applies to all of them.
 
 | Draft | Content | Status |
@@ -23,6 +27,6 @@ Common to all console drafts:
 - Tweaks: theme dark/light/high contrast, accent color, scaling 75–200 %.
 - Interface language: English; with the language pack, right-to-left languages (Arabic, Urdu, Persian) mirror the layout.
 
-Design rules (from the brief): dense lists instead of tile walls, warm grays, one freely chosen accent color, signal colors only with meaning (level, mute, solo, record), IBM Plex Sans + IBM Plex Mono with tabular figures, 4 px grid, radii 2–3 px, 1 px lines instead of shadows, own line icons, no emojis, motion only 120 ms when expanding/collapsing and for meters.
+Design rules from the brief include dense lists, warm grays, one freely chosen accent color, meaningful signal colors, tabular figures and simple line icons. Keep common controls stationary as views change. Use short reveals for new content and keep the track selection, scroll position and app search state during navigation. Live controls respond immediately. The Animations setting and the system preference for reduced motion disable the transitions.
 
 Versions, sizes, device names, levels and status values in the drafts are sample data.

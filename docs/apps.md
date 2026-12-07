@@ -9,6 +9,10 @@ The App Manager replaces the plain feature manager. It is the one place in Sound
 
 Which feature is built in and which comes as an app is listed in [app-catalog.md](app-catalog.md) (generated from `model/apps.toml`).
 
+The alpha catalog contains 15 packages. The App Manager also shows six built-in tools under its Built in filter. Voicemeeter Import needs its package in the alpha even though the model lists it as part of the planned base scope. VST3 Plug-ins are planned and have no published package.
+
+The Language Pack shipped in the installer can be installed from the App Manager or selected during setup with no network. SoundBar uses it when its version is at least as recent as the compatible catalog version. Downloaded packages still use the signed catalog and the package checksums.
+
 ---
 
 ## 1. Terms

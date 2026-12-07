@@ -5,7 +5,7 @@
 
 id          = "sb.analyzer"
 name        = "Analyzer"
-summary     = "Spectrum and spectrogram of every bus."
+summary     = "Spectrum and spectrogram for the first 16 output buses."
 category    = "analysis"
 publisher   = "SoundBar"
 license     = "see repository"

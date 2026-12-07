@@ -5,9 +5,10 @@ import { paramRows } from './forms.js';
 import { h, Scope } from './dom.js';
 import { t, tp, enumLabel, paramLabel } from './i18n.js';
 import { levelBar, toggle, hfader, hmeter, fmtDb } from './controls.js';
-import { onMedia, mediaPosition } from './nowplaying.js';
+import { onMedia, mediaMatchesDevice, mediaPosition } from './nowplaying.js';
 import { deviceLabel } from './devicelabels.js';
 import { hasApp } from './features.js';
+import { reveal } from './motion.js';
 
 export function layoutInfo(store, counts) {
   const strips = [], buses = [];
@@ -148,7 +149,8 @@ function triggerRow(scope, ctx, key, self) {
 
 // Device picker with a search field (a PC has dozens of devices and programs): a button that shows the choice and
 // opens a list with a filter box; running programs come first, then everything installed.
-export function deviceSelect(scope, store, key, devices, dir, { allowDefault = false } = {}) {
+export function deviceSelect(scope, ctx, key, dir, { allowDefault = false } = {}) {
+  const { store, devices } = ctx;
   const wrap = h('div', { class: 'sb-combo' });
   const button = h('button', { type: 'button', class: 'sb-sel sb-combo-btn', 'aria-haspopup': 'listbox', 'aria-expanded': 'false', 'aria-label': t('ui.console.device') });
   wrap.append(button);
@@ -163,10 +165,15 @@ export function deviceSelect(scope, store, key, devices, dir, { allowDefault = f
       ...ordered.map((d) => ({ id: d.id, label: deviceLabel(d), group: t('ui.console.group_programs') })),
     ];
   };
-  const labelOf = (id) => entries().find((e) => e.id === id)?.label || id;
-  const showCurrent = () => { button.textContent = labelOf(store.get(key, '') || ''); };
+  const showCurrent = () => {
+    const id = store.get(key, '') || '';
+    const device = id && devices.find((d) => d.id === id && d.dir === dir);
+    if (!id) button.textContent = t(allowDefault ? 'ui.console.default_device' : 'ui.console.no_device');
+    else button.textContent = device ? deviceLabel(device) + (device.kind !== 'program' && device.default ? ' *' : '') : id;
+  };
   showCurrent();
   scope.add(store.watch(key, showCurrent));
+  scope.add(ctx.onDevices(showCurrent));
 
   let pop = null;
   const close = () => {
@@ -210,53 +217,92 @@ export function deviceSelect(scope, store, key, devices, dir, { allowDefault = f
     pop = h('div', { class: 'sb-combo-pop' }, search, list);
     const r = button.getBoundingClientRect();
     const below = window.innerHeight - r.bottom;
-    pop.style.left = `${Math.max(8, Math.min(r.left, window.innerWidth - 340))}px`;
-    pop.style.width = `${Math.max(r.width, 320)}px`;
-    if (below > 260 || below > r.top) pop.style.top = `${r.bottom + 4}px`;
+    const width = Math.min(Math.max(r.width, 320), window.innerWidth - 16);
+    const opensBelow = below > 260 || below > r.top;
+    pop.style.left = `${Math.max(8, Math.min(r.left, window.innerWidth - width - 8))}px`;
+    pop.style.width = `${width}px`;
+    pop.style.maxHeight = `min(420px, ${Math.max(0, (opensBelow ? below : r.top) - 12)}px)`;
+    if (opensBelow) pop.style.top = `${r.bottom + 4}px`;
     else pop.style.bottom = `${window.innerHeight - r.top + 4}px`;
     document.body.append(pop);
     button.setAttribute('aria-expanded', 'true');
     document.addEventListener('pointerdown', outside, true);
     draw();
     search.focus();
+    reveal(pop, pop.style.bottom ? 3 : -3);
   });
   return wrap;
 }
 
 // ─── The console: tracks from left to right, click one to set it up ─────────
 
-const initialOf = (text) => (String(text || '?').replace(/\(.*$/, '').trim()[0] || '?').toUpperCase();
+const initialOf = (text) => text.replace(/\(.*$/, '').trim().slice(0, 1).toUpperCase();
+const trackTime = (seconds) => {
+  const n = Math.floor(seconds);
+  return `${Math.floor(n / 60)}:${String(n % 60).padStart(2, '0')}`;
+};
+
+function sourceIcon(kind) {
+  const d = kind === 'strip' ? 'M9 10V6a3 3 0 0 1 6 0v4a3 3 0 0 1-6 0zm-3-1v1a6 6 0 0 0 12 0V9m-6 7v5m-3 0h6' : 'M4 9h4l5-4v14l-5-4H4zm12-1a6 6 0 0 1 0 8m2-10a9 9 0 0 1 0 12';
+  return h('svg', { viewBox: '0 0 24 24', width: 23, height: 23, 'aria-hidden': 'true' },
+    h('path', { d, fill: 'none', stroke: 'currentColor', 'stroke-width': 1.5, 'stroke-linecap': 'round', 'stroke-linejoin': 'round' }));
+}
 
 // What a track shows on its left: when the program that feeds it is playing something, its cover, title and artist
 // (with a progress line); otherwise the program or device it is fed from.
 function mediaBlock(ctx, kind, item) {
   const { store } = ctx;
-  const art = h('div', { class: 'sb-track-art' });
-  const line1 = h('div', { class: 'sb-media-title sb-ellipsis' });
+  const art = h('div', { class: 'sb-track-art', 'aria-hidden': 'true' });
+  const line1 = h('div', { class: 'sb-media-title sb-ellipsis', id: `media-${kind}-${item.index}` });
   const line2 = h('div', { class: 'sb-media-sub sb-ellipsis' });
   const fill = h('i');
-  const el = h('div', { class: 'sb-media' }, art, h('div', { class: 'sb-media-text' }, line1, line2, h('div', { class: 'sb-media-bar' }, fill)));
-  let media = { playing: false };
+  const time = h('span', { class: 'sb-media-time sb-mono', 'aria-hidden': 'true' });
+  const progress = h('div', { class: 'sb-media-bar', role: 'progressbar', 'aria-labelledby': line1.id, 'aria-valuemin': 0 }, fill);
+  const timeline = h('div', { class: 'sb-media-timeline' }, progress, time);
+  const el = h('div', { class: 'sb-media' }, art, h('div', { class: 'sb-media-text' }, line1, line2, timeline));
+  let media = null, matched = null, artwork = '';
   const deviceKey = kind === 'strip' ? `strip[${item.index}].in.device` : `bus[${item.index}].out.device`;
+  const tick = () => {
+    if (!matched || !(matched.duration > 0)) return;
+    const position = mediaPosition(matched);
+    const elapsed = trackTime(position);
+    const total = trackTime(matched.duration);
+    fill.style.setProperty('--p', String(position / matched.duration));
+    progress.setAttribute('aria-valuenow', String(Math.floor(position)));
+    progress.setAttribute('aria-valuemax', String(Math.floor(matched.duration)));
+    time.textContent = `${elapsed} / ${total}`;
+  };
   const redraw = () => {
     const d = String(store.get(deviceKey, '') || '');
     const label = d ? (ctx.devices.find((x) => x.id === d)?.name || d.replace(/^app:/, '')) : '';
-    const stem = d.startsWith('app:') ? d.slice(4).replace(/\.exe$/i, '').toLowerCase() : '';
-    const on = !!(media.playing && stem && String(media.app || '').toLowerCase().includes(stem));
-    art.replaceChildren();
-    art.classList.toggle('has-cover', on && !!media.cover);
-    if (on && media.cover) art.append(h('img', { src: media.cover, alt: '', draggable: 'false' }));
-    else art.append(h('span', null, kind === 'strip' ? (label ? initialOf(label) : '·') : item.short));
-    el.classList.toggle('playing', on);
-    line1.textContent = on ? media.title : (label || (kind === 'strip' ? t('ui.console.no_device') : ''));
-    line2.textContent = on ? media.artist : (kind === 'strip' && label && d.startsWith('app:') ? t('ui.console.group_programs') : '');
-    el._on = on;
+    matched = media && mediaMatchesDevice(d, media.app) ? media : null;
+    const fallback = d.startsWith('app:') && label ? initialOf(label) : '';
+    const cover = matched?.cover;
+    const identity = cover || `source:${fallback}`;
+    if (artwork !== identity) {
+      artwork = identity;
+      const source = fallback ? h('span', null, fallback) : sourceIcon(kind);
+      art.replaceChildren(source);
+      if (cover) {
+        const image = h('img', { alt: '', draggable: 'false', onload: () => {
+          if (artwork !== identity || !art.isConnected) return;
+          art.append(image);
+          reveal(image, 0);
+        } });
+        image.src = cover;
+      }
+    }
+    el.classList.toggle('has-media', !!matched);
+    el.classList.toggle('playing', !!matched?.playing);
+    const title = matched?.title || label || t('ui.console.no_device');
+    const subtitle = matched ? (matched.artist || label) : '';
+    if (line1.textContent !== title) line1.title = line1.textContent = title;
+    if (line2.textContent !== subtitle) line2.title = line2.textContent = subtitle;
+    line2.hidden = !line2.textContent;
+    timeline.hidden = !(matched?.duration > 0);
+    tick();
   };
   redraw();
-  const tick = () => {
-    if (el._on && media.duration > 0) fill.style.setProperty('--p', String(mediaPosition(media) / media.duration));
-    else fill.style.setProperty('--p', '0');
-  };
   return { el, redraw, deviceKey, tick, setMedia: (m) => { media = m; redraw(); } };
 }
 
@@ -267,6 +313,7 @@ function trackRow(scope, ctx, kind, item, select) {
   const name = isStrip ? stripName(store, item) : busName(store, item);
   const media = mediaBlock(ctx, kind, item);
   scope.add(store.watch(media.deviceKey, media.redraw));
+  scope.add(ctx.onDevices(media.redraw));
   scope.add(onMedia(media.setMedia));
   const timer = setInterval(media.tick, 500);
   scope.add(() => clearInterval(timer));
@@ -300,7 +347,7 @@ function stripInspector(scope, ctx, s) {
   const k = (p) => `strip[${s.index}].${p}`;
   return [
     h('h2', { class: 'sb-insp-title' }, stripName(store, s)),
-    h('label', { class: 'sb-field' }, h('span', { class: 'sb-label' }, t('ui.console.device')), deviceSelect(scope, store, k('in.device'), ctx.devices, 'in')),
+    h('label', { class: 'sb-field' }, h('span', { class: 'sb-label' }, t('ui.console.device')), deviceSelect(scope, ctx, k('in.device'), 'in')),
     h('div', { class: 'sb-label' }, t('ui.console.bus_assignment')),
     routeButtons(scope, store, s, buses),
     bind(scope, levelBar(store, k('gain'), { label: t('ui.console.fader') })),
@@ -327,7 +374,7 @@ function busInspector(scope, ctx, b) {
     h('h2', { class: 'sb-insp-title' }, busName(store, b)),
     b.type !== 'virtual'
       ? h('label', { class: 'sb-field' }, h('span', { class: 'sb-label' }, t('ui.console.device')),
-        deviceSelect(scope, store, k('out.device'), ctx.devices, 'out', { allowDefault: b.index === 0 }))
+        deviceSelect(scope, ctx, k('out.device'), 'out', { allowDefault: b.index === 0 }))
       : null,
     bind(scope, levelBar(store, k('gain'), { label: t('ui.console.fader') })),
     h('label', { class: 'sb-field' }, h('span', { class: 'sb-label' }, paramLabel(k('mono'))), mono),
@@ -343,23 +390,32 @@ function groupTracks(title, items) {
 
 function designTracks(scope, ctx) {
   const { strips, buses } = ctx;
-  let sel = strips.length ? { kind: 'strip', index: strips[0].index } : buses.length ? { kind: 'bus', index: buses[0].index } : null;
+  const items = (kind) => kind === 'strip' ? strips : buses;
+  const saved = ctx.console.selected;
+  let sel = saved && items(saved.kind).some((item) => item.index === saved.index) ? saved :
+    strips.length ? { kind: 'strip', index: strips[0].index } : buses.length ? { kind: 'bus', index: buses[0].index } : null;
   const inspector = h('aside', { class: 'sb-inspector sb-scroll', 'aria-label': t('ui.console.inspector') });
   const inspScope = new Scope();
   scope.add(() => inspScope.dispose());
   const rows = new Map();
-  const drawInspector = () => {
+  const drawInspector = (animate) => {
     inspScope.dispose();
-    inspector.replaceChildren();
     if (!sel) return;
-    const item = sel.kind === 'strip' ? strips.find((x) => x.index === sel.index) : buses.find((x) => x.index === sel.index);
-    if (item) inspector.replaceChildren(...(sel.kind === 'strip' ? stripInspector(inspScope, ctx, item) : busInspector(inspScope, ctx, item)).filter(Boolean));
+    const item = items(sel.kind).find((x) => x.index === sel.index);
+    const fields = sel.kind === 'strip' ? stripInspector(inspScope, ctx, item) : busInspector(inspScope, ctx, item);
+    const content = h('div', { class: 'sb-inspector-content' }, fields);
+    inspector.replaceChildren(content);
+    if (animate) {
+      inspector.scrollTop = 0;
+      reveal(content);
+    }
   };
   const select = (kind, index) => {
     if (sel && sel.kind === kind && sel.index === index) return;
     sel = { kind, index };
+    ctx.console.selected = sel;
     for (const [key, el] of rows) el.classList.toggle('sel', key === `${kind}:${index}`);
-    drawInspector();
+    drawInspector(true);
   };
   const make = (kind, item) => {
     const el = trackRow(scope, ctx, kind, item, select);
