@@ -161,6 +161,9 @@ int main(int argc, char** argv) {
         else if (a == "--tone") eo.null_tone_hz = std::atof(next().c_str());
         else if (a == "--list-devices") list_devices = true;
         else if (a == "--no-catalog") no_catalog = true;
+#ifdef __APPLE__
+        else if (a.starts_with("-psn_")) continue;  // Additional argument from older Launch Services.
+#endif
         else if (a == "--version") {
             std::cout << "SoundBar engine " << bi.version << "\n";
             return 0;
@@ -178,7 +181,7 @@ int main(int argc, char** argv) {
 #ifdef __APPLE__
     if (here.filename() == "MacOS" && resources.filename() == "Contents") {
         resources /= "Resources";
-        if (argc == 1) desktop = true;
+        if (argc == 1 || (argc == 2 && std::string_view(argv[1]).starts_with("-psn_"))) desktop = true;
     }
 #endif
 #ifndef _WIN32

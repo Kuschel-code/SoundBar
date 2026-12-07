@@ -19,8 +19,9 @@ def main() -> None:
     args = ap.parse_args()
     root = args.bundle.resolve()
     contents = root / 'SoundBar.app' / 'Contents'
-    executable = contents / 'MacOS/soundbar-engine' if contents.is_dir() else root / 'bin/soundbar-engine'
-    resources = contents / 'Resources' if contents.is_dir() else root
+    macos = contents.is_dir()
+    executable = contents / 'MacOS/soundbar-engine' if macos else root / 'bin/soundbar-engine'
+    resources = contents / 'Resources' if macos else root
     assert (resources / 'model/params.json').is_file(), 'installed model missing'
     assert (resources / 'ui/js/cassette.js').is_file(), 'cassette interface missing'
     assert list((resources / 'bundled-apps').glob('sb.language-pack-*.sbapp')), 'language package missing'
@@ -35,7 +36,7 @@ def main() -> None:
             config = scratch / 'alsa.conf'
             config.write_text('pcm.!default { type null }\n', encoding='ascii')
             env['ALSA_CONFIG_PATH'] = str(config)
-        process = subprocess.Popen([executable, '--no-catalog', '--port', '0', '--api', 'native' if args.alsa else 'null',
+        process = subprocess.Popen([executable, '--no-catalog', '--port', '0', '--api', 'native' if args.alsa or macos else 'null',
                                     '--state-dir', str(state)], env=env)
         try:
             until = time.monotonic() + 15
@@ -60,6 +61,9 @@ def main() -> None:
                     if args.alsa:
                         assert status['api'] == 'alsa' and status['master']['api'] == 'alsa', status
                         assert status['cycles'] > 0, 'ALSA callback did not run'
+                    if macos:
+                        assert status['api'] == 'coreaudio', status
+                        assert isinstance(request('devices')['devices'], list)
                     assert any(app['id'] == 'sb.language-pack' for app in request('apps')['apps'])
                     assert request('command', name='shutdown')['ok']
             assert process.wait(timeout=10) == 0

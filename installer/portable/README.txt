@@ -4,6 +4,8 @@ macOS 12 or later (Apple Silicon and Intel)
   Extract the ZIP and open SoundBar.app. SoundBar uses Core Audio for inputs and
   outputs. Allow microphone access in System Settings if prompted.
   This alpha app uses an ad-hoc signature. It is not notarized by Apple.
+  If macOS blocks the downloaded app, see Apple's guidance for unnotarized
+  apps: https://support.apple.com/en-us/102445
 
 Linux x86-64 (glibc 2.35 or later)
   Extract the archive and run ./SoundBar from the extracted folder.

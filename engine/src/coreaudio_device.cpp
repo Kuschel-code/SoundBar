@@ -72,7 +72,7 @@ public:
             : AudioQueueNewOutput(&fmt, output, this, nullptr, nullptr, 0, &queue_);
         if (status != noErr) return status;
         const auto uid = CFStringCreateWithCString(nullptr, info_.id.c_str() + kPrefix.size(), kCFStringEncodingUTF8);
-        if (!uid) return kAudio_ParamError;
+        if (!uid) return kAudioQueueErr_InvalidParameter;
         const auto result = AudioQueueSetProperty(queue_, kAudioQueueProperty_CurrentDevice, &uid, sizeof(uid));
         CFRelease(uid);
         return result;
