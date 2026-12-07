@@ -15,7 +15,7 @@ I am continuing work on SoundBar (a Windows virtual audio mixer, Voicemeeter-Pot
 Things I want checked on this PC first:
 
 - The window has a fixed size, no Windows title bar, cannot be resized, and the top bar of the interface drags it (code: `shell/main.cpp`, `ui/js/app.js`).
-- Programs such as Spotify, Chrome, Discord appear in the input device list as "<program>.exe (App)" even when nothing plays (`engine/src/app_capture.cpp`), and capturing them works (Windows 10 2004+).
+- Check that Spotify, Chrome and Discord appear in the device list while idle. Test capturing each program on Windows 11. Microsoft documents [process loopback from build 20348](https://learn.microsoft.com/en-us/samples/microsoft/windows-classic-samples/applicationloopbackaudio-sample/).
 - Settings are split into categories (`ui/js/settings.js`).
 - All languages appear under Settings → General → Language (the Language Pack is bundled in `bundled-apps/` and installed at the first start).
 - Audio path: bus A1 plays through my speakers; virtual microphone through VB-CABLE (bus B1 → "CABLE Input").
@@ -27,7 +27,7 @@ Important rules: never touch or print the private release key; no downloads with
 1. **Echo:** capture Spotify on an input (device "Spotify.exe (App)") and play it. It must be heard once (through A1), not twice. SoundBar mutes Spotify's own session; if the capture then goes silent for 3 s it unmutes again by itself. Check both cases and check that Spotify is not left muted in the Windows volume mixer after quitting SoundBar (`engine/src/app_capture.cpp`, `SessionMuter`).
 2. **Programs list:** Settings → Devices lists installed programs (Start menu, App Paths, uninstall entries) under "Programs", running ones first. Choosing a program that is not running must start capturing as soon as it starts.
 3. **Ports:** devices show kind and connector (Speakers · Built-in, Headset · USB, …). On first start A1 = real speakers/headset (never Voicemeeter/VB-CABLE), input 1 = real microphone. `ui.welcome_done` = false shows the welcome screen again.
-4. **Packages:** nothing is installed at the first start. Install the Language Pack in the App Manager: it downloads; removing it deletes `%LOCALAPPDATA%\SoundBar\apps\sb.language-pack` completely; installing again downloads again.
+4. **Packages:** the installer bundles the Language Pack. For a downloadable app, check that it starts as available, installs from the App Manager, and removes its entire folder under `%LOCALAPPDATA%\SoundBar\apps`. Installing it again should download a fresh copy.
 5. **Recordings:** default folder is `<install dir>\Recordings` and writable without admin rights; Settings → Recorder → Browse opens the Windows folder dialog.
 6. **Now playing:** check that the cover, title, artist and progress follow the playing media session (`engine/src/now_playing.cpp`, needs Windows 10 1809+). The current console placement is covered in item 21.
 

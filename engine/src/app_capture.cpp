@@ -1,5 +1,5 @@
 // Capture without a driver (architecture.md 5.2, channel types "app" and "loopback"):
-//   "app:<program.exe>"  – the sound of one program and its child processes (Windows 10 2004+ process
+//   "app:<program.exe>"  – the sound of one program and its child processes (Windows build 20348+ process
 //                          loopback, ActivateAudioInterfaceAsync with PROCESS_LOOPBACK);
 //   "loop:<endpoint id>" – everything that plays on an output device (WASAPI loopback).
 // Both deliver float stereo at 48 kHz (Windows converts); the engine resamples like for any device.
@@ -461,7 +461,7 @@ std::unique_ptr<CaptureDevice> open_process(DWORD pid, const std::string& label,
     const HRESULT hr = ActivateAudioInterfaceAsync(VIRTUAL_AUDIO_DEVICE_PROCESS_LOOPBACK, __uuidof(IAudioClient), &pv, handler, &op);
     if (FAILED(hr) || !handler->wait(5000) || FAILED(handler->result) || !handler->client) {
         handler->Release();
-        error = "app capture needs Windows 10 version 2004 or newer (" + label + ")";
+        error = "could not open process loopback for " + label + " (documented on Windows build 20348 and later)";
         return nullptr;
     }
     ComPtr<IAudioClient> client = handler->client;
