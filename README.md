@@ -1,11 +1,20 @@
 # SoundBar
 
-Virtual audio mixer for Windows 10/11 with its own virtual drivers – the feature set of Voicemeeter Potato + VB-Cable A–D + Hi-Fi Cable, but every count, every range and every feature can be set freely and switched off. Extra features come as **apps** from GitHub and are installed, updated and configured with one button in the **App Manager**. The interface is in English; the **language pack** app adds 30 more languages. A complete rewrite with no code from the old version.
+Virtual audio mixer for Windows 10/11 with optional virtual drivers – the feature set of Voicemeeter Potato + VB-Cable A–D + Hi-Fi Cable, but every count, every range and every feature can be set freely and switched off. Extra features come as **apps** from GitHub and are installed, updated and configured with one button in the **App Manager**. The interface is in English; the **language pack** app adds 30 more languages. A complete rewrite with no code from the old version.
+
+SoundBar was developed with AI assistance from **Anthropic Claude Opus 5.5** using **Claude Code**.
+
+## System requirements
+
+- **Windows (x64).** The installer requires Windows 10 version 2004 (build 19041) or later, or Windows 11.
+- **Desktop interface.** The SoundBar window requires the Microsoft Edge WebView2 Runtime.
+- **Per-app audio capture.** Windows 11 is the target for capturing individual programs via `(App)` inputs. Microsoft documents OS build 20348 as the minimum for process loopback. SoundBar's per-app capture on Windows 10 still needs verification. [Microsoft process loopback requirements](https://learn.microsoft.com/en-us/windows/win32/api/audioclientactivationparams/ns-audioclientactivationparams-audioclient_process_loopback_params)
+- **Python.** Python 3.11 or newer is a development-only dependency for model generation and Python-based checks.
 
 ## Status: 1.0.0-alpha.16
 
-Download: **SoundBar-Setup-1.0.0-alpha.16.exe** under [Releases](https://github.com/Kuschel-code/SoundBar/releases) (Windows 10 2004+ / 11, x64).
-The first start shows a welcome screen: language (the Language Pack is downloaded), and a look at your PC (which connector has which device). No driver is needed: SoundBar captures the sound of programs directly, and for a virtual microphone (Discord, OBS …) it uses the free **VB-CABLE** (vb-audio.com) automatically. The own driver `sbaudio.sys` is optional and runs only in Windows test mode.
+Get **SoundBar-Setup-1.0.0-alpha.16.exe** from the [1.0.0-alpha.16 release](https://github.com/Kuschel-code/SoundBar/releases/tag/v1.0.0-alpha.16).
+The first start shows a welcome screen: language (the Language Pack is downloaded), and a look at your PC (which connector has which device). SoundBar can capture audio directly and use a separate installation of the free **VB-CABLE** (vb-audio.com) as a virtual microphone (Discord, OBS …). SoundBar's own driver `sbaudio.sys` is optional and runs only in Windows test mode.
 
 | Phase | Content | State |
 |---|---|---|
@@ -30,7 +39,7 @@ The catalog plans 22 apps ([docs/app-catalog.md](docs/app-catalog.md)). Nothing 
 
 **Updates:** At every start SoundBar looks for a newer version and, in the default mode "install automatically", installs it at once (once per version; Settings → Updates → Mode changes this). Settings → Updates → "Download and install" replaces SoundBar in place (the installer runs silently, asks once for administrator approval, and SoundBar starts again). Your settings, recordings folder choice, installed apps and the welcome screen choice stay: they live in your user profile, not in the program folder.
 
-**Testing on Windows:** Start menu → *SoundBar Self-test* checks the installation, driver, ASIO and engine, plays a test tone, listens to the microphone and writes `SoundBar-Selftest-<date>.txt` to the desktop – please attach that file to bug reports.
+**Testing on Windows.** GitHub Actions built and tested this release. Testing on physical Windows hardware is pending. Start menu → *SoundBar Self-test* checks the installation, driver, ASIO and engine, plays a test tone, listens to the microphone and writes `SoundBar-Selftest-<date>.txt` to the desktop. Please attach that file to bug reports. [Windows test checklist](docs/windows-session-prompt.md)
 
 What is "open" is tracked in [docs/deviations.md](docs/deviations.md) and the app catalog ([docs/app-catalog.md](docs/app-catalog.md)).
 
