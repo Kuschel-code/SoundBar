@@ -208,6 +208,7 @@ jobs:
         run: cmake --build build --config Debug --parallel
 
       - name: Tests (three runs; durations show the last finished test case if one crashes)
+        timeout-minutes: 4
         shell: bash
         run: |
           set -o pipefail

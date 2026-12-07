@@ -3,6 +3,7 @@
 // DLL, and the script language ("Strip(0).Gain = -6; Bus(2).Mute = 1;"). Transport-independent: the
 // engine feeds messages from its named pipe / WebSocket, tests feed them directly.
 
+#include <cstddef>
 #include <functional>
 #include <map>
 #include <string>
@@ -45,6 +46,7 @@ class Control {
 public:
     // Called for every value that changed: key, new value, source client name.
     using ChangeListener = std::function<void(const std::string& key, const nlohmann::json& value, const std::string& source)>;
+    using ListenerId = std::size_t;
     // Commands ("restart", "save", "load" …) are handled by the engine; returns an error text or "".
     using CommandHandler = std::function<std::string(const std::string& command, const nlohmann::json& args)>;
     // Extra ops ("meters", "devices", "status" …): returns true if it handled the request and filled the reply.
@@ -52,7 +54,8 @@ public:
 
     explicit Control(ParamStore& store) : store_(store) {}
 
-    void on_change(ChangeListener l) { listeners_.push_back(std::move(l)); }
+    ListenerId on_change(ChangeListener listener);
+    void off_change(ListenerId id);
     void on_command(CommandHandler h) { command_ = std::move(h); }
     void on_op(OpHandler h) { ops_.push_back(std::move(h)); }
     void set_server_info(nlohmann::json info) { server_info_ = std::move(info); }
@@ -73,7 +76,8 @@ private:
     void notify(const std::string& key, const nlohmann::json& value, const std::string& source);
 
     ParamStore& store_;
-    std::vector<ChangeListener> listeners_;
+    std::map<ListenerId, ChangeListener> listeners_;
+    ListenerId next_listener_ = 1;
     CommandHandler command_;
     std::vector<OpHandler> ops_;
     nlohmann::json server_info_ = nlohmann::json::object();

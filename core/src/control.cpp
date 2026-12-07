@@ -134,8 +134,18 @@ bool pattern_matches(std::string_view pattern, std::string_view key) {
     return k == key.size() || key[k] == '.' || key[k] == '[';
 }
 
+Control::ListenerId Control::on_change(ChangeListener listener) {
+    const auto id = next_listener_++;
+    listeners_.emplace(id, std::move(listener));
+    return id;
+}
+
+void Control::off_change(ListenerId id) {
+    listeners_.erase(id);
+}
+
 void Control::notify(const std::string& key, const nlohmann::json& value, const std::string& source) {
-    for (const auto& l : listeners_) l(key, value, source);
+    for (const auto& [id, listener] : listeners_) listener(key, value, source);
 }
 
 SetResult Control::set(std::string_view name, const nlohmann::json& value, const std::string& source) {
