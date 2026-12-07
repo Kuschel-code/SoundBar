@@ -392,6 +392,9 @@ h3 { margin: 12px 0 4px; }
 .sb-pad.playing { box-shadow: 0 0 0 2px var(--accent), 0 0 18px var(--accent); }
 .sb-pad.sel { outline: 2px solid var(--accent); }
 .sb-pad-editor { margin-top: 12px; }
+@media (max-width: 580px) {
+  .sb-pads { grid-template-columns: repeat(min(var(--cols, 4), 4), minmax(0, 1fr)); gap: 6px; }
+}
 .sb-details-toggle { margin-inline-start: auto; display: flex; gap: 6px; align-items: center; color: var(--text2); font-size: 12px; cursor: pointer; }
 .sb-update-badge { margin-inline-start: auto; padding: 3px 10px; border-radius: 12px; background: var(--accent); color: var(--on-accent); font-size: 12px; font-weight: 600; text-decoration: none; }
 .sb-update-badge:not([hidden]) + .sb-conn { margin-inline-start: 12px; }

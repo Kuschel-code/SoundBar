@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { matchesAppFilter } from '../js/apps.js';
-import { mediaMatchesDevice, mediaPosition } from '../js/nowplaying.js';
+import { mediaForDevice, mediaMatchesDevice, mediaPosition } from '../js/nowplaying.js';
 import { planDevices, preferredLanguage } from '../js/welcome.js';
 import { referenceMatches } from '../js/reference.js';
 
@@ -15,6 +15,16 @@ test('media sessions match the intended application and keep their position whil
   assert.equal(mediaPosition(media, 2500), 12.5);
   assert.equal(mediaPosition(media, 65000), 60);
   assert.equal(mediaPosition({ ...media, playing: false }, 2500), 11);
+});
+
+test('tracks keep the matching media source when another program starts playing', () => {
+  const spotify = { app: 'Spotify.exe', title: 'Song', playing: false };
+  const opera = { app: 'OperaGX', title: 'Video', playing: true };
+  const otherSpotify = { app: 'SpotifyAB.SpotifyMusic_demo!Spotify', title: 'Next song', playing: true };
+  assert.equal(mediaForDevice('app:spotify.exe', [opera, spotify]), spotify);
+  assert.equal(mediaForDevice('app:opera.exe', [spotify, opera]), opera);
+  assert.equal(mediaForDevice('app:spotify.exe', [spotify, opera, otherSpotify]), otherSpotify);
+  assert.equal(mediaForDevice('wasapi:line-in', [spotify, opera]), null);
 });
 
 test('the setup suggests real devices and keeps saved assignments visible', () => {

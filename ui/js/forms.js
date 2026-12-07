@@ -97,6 +97,7 @@ export function paramRows(scope, ctx, patterns, { exclude = [], arrays = false, 
   const box = h('div', { class: 'sb-param-rows', 'aria-busy': 'true' });
   Promise.all(patterns.map((p) => schemaFor(ctx.conn, p))).then(async (schemas) => {
     await ctx.store.load(patterns);
+    if (!box.isConnected) return;
     const rows = [];
     for (const schema of schemas) {
       for (const [key, spec] of Object.entries(schema)) {

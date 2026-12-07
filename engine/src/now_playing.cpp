@@ -1,5 +1,6 @@
 #include "sb/engine/now_playing.hpp"
 
+#include <algorithm>
 #include <atomic>
 #include <chrono>
 #include <cstdint>
@@ -7,7 +8,12 @@
 #include <mutex>
 #include <string>
 #include <thread>
+#include <unordered_map>
+#include <unordered_set>
+#include <utility>
 #include <vector>
+
+#include "sb/base64.hpp"
 
 #ifdef _WIN32
 #pragma warning(push, 0)
@@ -20,136 +26,163 @@
 #endif
 
 namespace sb::engine {
+namespace {
+using Clock = std::chrono::steady_clock;
+
+struct MediaState {
+    bool playing = false;
+    std::string title, artist, app, track;
+    double position = 0, duration = 0;
+    Clock::time_point stamp = Clock::now();
+    std::shared_ptr<const std::string> cover;
+
+    nlohmann::json json(Clock::time_point now, bool with_thumb) const {
+        double pos = position;
+        if (playing) pos += std::chrono::duration<double>(now - stamp).count();
+        if (duration > 0) pos = std::min(pos, duration);
+        nlohmann::json r = {{"active", !track.empty()}, {"playing", playing}, {"title", title}, {"artist", artist},
+                            {"app", app}, {"track", track}, {"position", pos}, {"duration", duration}, {"has_thumb", cover != nullptr}};
+        if (with_thumb && cover) r["thumb"] = *cover;
+        return r;
+    }
+};
+
+#ifdef _WIN32
+using namespace winrt::Windows::Media::Control;
+using namespace winrt::Windows::Storage::Streams;
+
+struct Artwork {
+    std::shared_ptr<const std::string> cover;
+    int tries = 0;
+};
+
+void read_cover(const GlobalSystemMediaTransportControlsSessionMediaProperties& props, Artwork& artwork) {
+    if (artwork.cover || artwork.tries >= 6) return;
+    ++artwork.tries;
+    try {
+        const auto ref = props.Thumbnail();
+        if (!ref) return;
+        const auto stream = ref.OpenReadAsync().get();
+        const std::uint64_t size = stream.Size();
+        if (size == 0 || size >= 3'000'000) return;
+        DataReader reader(stream);
+        if (reader.LoadAsync(static_cast<std::uint32_t>(size)).get() != size) return;
+        std::vector<std::uint8_t> bytes(static_cast<std::size_t>(size));
+        reader.ReadBytes(bytes);
+        std::string mime = winrt::to_string(stream.ContentType());
+        if (mime.empty()) mime = "image/jpeg";
+        if (!mime.starts_with("image/")) return;
+        artwork.cover = std::make_shared<const std::string>("data:" + mime + ";base64," + base64_encode(bytes.data(), bytes.size()));
+    } catch (...) {
+    }
+}
+
+void read_position(const GlobalSystemMediaTransportControlsSession& session, MediaState& state) {
+    try {
+        const auto tl = session.GetTimelineProperties();
+        double pos = std::chrono::duration<double>(tl.Position() - tl.StartTime()).count();
+        const double age = std::chrono::duration<double>(winrt::clock::now() - tl.LastUpdatedTime()).count();
+        if (state.playing && age > 0 && age < 3600) pos += age;
+        state.position = std::max(0.0, pos);
+        state.duration = std::max(0.0, std::chrono::duration<double>(tl.EndTime() - tl.StartTime()).count());
+        state.stamp = Clock::now();
+    } catch (...) {
+    }
+}
+#endif
+}  // namespace
 
 struct NowPlaying::Impl {
     std::mutex mutex;
     std::thread thread;
     std::atomic<bool> run{false};
     bool available = false;
-    bool active = false;
-    bool playing = false;
-    std::string title, artist, app, track, thumb;
-    double position = 0, duration = 0;
-    std::chrono::steady_clock::time_point stamp = std::chrono::steady_clock::now();
+    std::vector<MediaState> states;
+    MediaState last_primary;
 
 #ifdef _WIN32
-    std::string thumb_track;  // track the cached cover belongs to
-    int thumb_tries = 0;
-
-    static std::string base64(const std::vector<std::uint8_t>& in) {
-        static const char* t = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
-        std::string out;
-        out.reserve((in.size() + 2) / 3 * 4);
-        for (std::size_t i = 0; i < in.size(); i += 3) {
-            const std::uint32_t v = (static_cast<std::uint32_t>(in[i]) << 16) | (i + 1 < in.size() ? static_cast<std::uint32_t>(in[i + 1]) << 8 : 0) |
-                                    (i + 2 < in.size() ? in[i + 2] : 0);
-            out += t[(v >> 18) & 63];
-            out += t[(v >> 12) & 63];
-            out += i + 1 < in.size() ? t[(v >> 6) & 63] : '=';
-            out += i + 2 < in.size() ? t[v & 63] : '=';
-        }
-        return out;
-    }
-
     void loop() {
-        using namespace winrt::Windows::Media::Control;
-        using namespace winrt::Windows::Storage::Streams;
         try {
             winrt::init_apartment(winrt::apartment_type::multi_threaded);
         } catch (...) {
+            return;
         }
+        struct Apartment {
+            ~Apartment() { winrt::uninit_apartment(); }
+        } apartment;
         GlobalSystemMediaTransportControlsSessionManager manager{nullptr};
+        std::unordered_map<std::string, Artwork> last_art;
         while (run.load()) {
             try {
                 if (!manager) manager = GlobalSystemMediaTransportControlsSessionManager::RequestAsync().get();
                 using Playback = GlobalSystemMediaTransportControlsSessionPlaybackStatus;
-                auto playback = [](GlobalSystemMediaTransportControlsSession const& s) {
-                    return s ? s.GetPlaybackInfo().PlaybackStatus() : Playback::Closed;
-                };
-                GlobalSystemMediaTransportControlsSession chosen{nullptr};
+                using Session = GlobalSystemMediaTransportControlsSession;
+                struct PlayingSession { Session session; bool playing; };
+                std::vector<PlayingSession> candidates;
                 const auto current = manager.GetCurrentSession();
-                if (playback(current) == Playback::Playing) {
-                    chosen = current;
-                } else {
-                    for (auto const& s : manager.GetSessions()) {
-                        if (playback(s) == Playback::Playing) {
-                            chosen = s;
-                            break;
-                        }
-                    }
-                }
-                if (!chosen && playback(current) == Playback::Paused) chosen = current;
-                if (!chosen) {
-                    std::lock_guard<std::mutex> lock(mutex);
-                    available = true;
-                    active = false;
-                    playing = false;
-                } else {
-                    const bool running = playback(chosen) == Playback::Playing;
-                    const auto props = chosen.TryGetMediaPropertiesAsync().get();
-                    const std::string t = winrt::to_string(props.Title());
-                    const std::string a = winrt::to_string(props.Artist());
-                    const std::string src = winrt::to_string(chosen.SourceAppUserModelId());
-                    const std::string id = std::to_string(std::hash<std::string>{}(t + "\n" + a + "\n" + src));
-                    std::string cover;
-                    bool fetch = false;
-                    {
-                        std::lock_guard<std::mutex> lock(mutex);
-                        if (id != thumb_track) {
-                            thumb_track = id;
-                            thumb_tries = 0;
-                            thumb.clear();
-                        }
-                        fetch = thumb.empty() && thumb_tries < 6;  // the cover often arrives a moment after the title
-                        if (fetch) ++thumb_tries;
-                    }
-                    if (fetch) {
-                        try {
-                            if (const auto ref = props.Thumbnail()) {
-                                const auto stream = ref.OpenReadAsync().get();
-                                const std::uint64_t size = stream.Size();
-                                if (size > 0 && size < 3'000'000) {
-                                    DataReader reader(stream);
-                                    reader.LoadAsync(static_cast<std::uint32_t>(size)).get();
-                                    std::vector<std::uint8_t> bytes(static_cast<std::size_t>(size));
-                                    reader.ReadBytes(bytes);
-                                    std::string mime = winrt::to_string(stream.ContentType());
-                                    if (mime.empty()) mime = "image/jpeg";
-                                    cover = "data:" + mime + ";base64," + base64(bytes);
-                                }
-                            }
-                        } catch (...) {
-                        }
-                    }
-                    double pos = 0, dur = 0;
+                const auto add = [&](const Session& session) {
+                    if (!session) return;
                     try {
-                        const auto tl = chosen.GetTimelineProperties();
-                        pos = std::chrono::duration<double>(tl.Position() - tl.StartTime()).count();
-                        dur = std::chrono::duration<double>(tl.EndTime() - tl.StartTime()).count();
-                        const double age = std::chrono::duration<double>(winrt::clock::now() - tl.LastUpdatedTime()).count();
-                        if (running && age > 0 && age < 3600) pos += age;
-                        if (dur > 0 && pos > dur) pos = dur;
+                        const auto info = session.GetPlaybackInfo();
+                        if (!info) return;
+                        const auto status = info.PlaybackStatus();
+                        if (status == Playback::Playing || status == Playback::Paused)
+                            candidates.push_back({session, status == Playback::Playing});
                     } catch (...) {
+                        // The source can close its session while Windows is enumerating it.
                     }
-                    std::lock_guard<std::mutex> lock(mutex);
-                    available = true;
-                    active = true;
-                    playing = running;
-                    title = t;
-                    artist = a;
-                    app = src;
-                    track = id;
-                    if (!cover.empty()) thumb = cover;
-                    position = pos < 0 ? 0 : pos;
-                    duration = dur < 0 ? 0 : dur;
-                    stamp = std::chrono::steady_clock::now();
+                };
+                add(current);
+                for (const auto& session : manager.GetSessions()) {
+                    if (session != current) add(session);
                 }
+                std::stable_sort(candidates.begin(), candidates.end(), [](const auto& a, const auto& b) {
+                    return a.playing > b.playing;
+                });
+
+                std::vector<MediaState> next;
+                std::unordered_set<std::string> sources;
+                std::unordered_map<std::string, Artwork> next_art;
+                for (const auto& candidate : candidates) {
+                    if (!run.load() || next.size() >= 24) break;
+                    try {
+                        const auto& session = candidate.session;
+                        MediaState state;
+                        state.app = winrt::to_string(session.SourceAppUserModelId());
+                        if (state.app.empty() || sources.contains(state.app)) continue;
+                        const auto props = session.TryGetMediaPropertiesAsync().get();
+                        if (!props) continue;
+                        state.title = winrt::to_string(props.Title());
+                        state.artist = winrt::to_string(props.Artist());
+                        if (state.title.empty() && state.artist.empty()) continue;
+                        state.playing = candidate.playing;
+                        state.track = std::to_string(std::hash<std::string>{}(state.app + "\n" + state.title + "\n" + state.artist));
+                        read_position(session, state);
+                        Artwork artwork;
+                        if (const auto it = last_art.find(state.track); it != last_art.end()) artwork = it->second;
+                        read_cover(props, artwork);
+                        state.cover = artwork.cover;
+                        next_art.emplace(state.track, std::move(artwork));
+                        sources.insert(state.app);
+                        next.push_back(std::move(state));
+                    } catch (...) {
+                        // A failed media query does not hide the other playing apps.
+                    }
+                }
+                last_art = std::move(next_art);
+                std::lock_guard<std::mutex> lock(mutex);
+                available = true;
+                if (!next.empty()) {
+                    last_primary = next.front();
+                    last_primary.playing = false;
+                }
+                states = std::move(next);
             } catch (...) {
                 manager = nullptr;
+                last_art.clear();
                 std::lock_guard<std::mutex> lock(mutex);
                 available = false;
-                active = false;
-                playing = false;
+                states.clear();
             }
             for (int i = 0; i < 10 && run.load(); ++i) std::this_thread::sleep_for(std::chrono::milliseconds(100));
         }
@@ -172,17 +205,27 @@ void NowPlaying::stop() {
     if (impl_->thread.joinable()) impl_->thread.join();
 }
 
-nlohmann::json NowPlaying::json(bool with_thumb) {
+nlohmann::json NowPlaying::json(bool with_thumb, std::string_view track, bool include_sessions) {
     std::lock_guard<std::mutex> lock(impl_->mutex);
-    double pos = impl_->position;
-    if (impl_->playing) {
-        pos += std::chrono::duration<double>(std::chrono::steady_clock::now() - impl_->stamp).count();
-        if (impl_->duration > 0 && pos > impl_->duration) pos = impl_->duration;
+    if (!track.empty()) {
+        const auto it = std::find_if(impl_->states.begin(), impl_->states.end(), [&](const MediaState& state) {
+            return state.track == track;
+        });
+        nlohmann::json r = {{"ok", true}, {"track", std::string(track)}};
+        if (with_thumb && it != impl_->states.end() && it->cover) r["thumb"] = *it->cover;
+        return r;
     }
-    nlohmann::json r = {{"ok", true}, {"available", impl_->available}, {"active", impl_->active}, {"playing", impl_->playing}, {"title", impl_->title},
-                        {"artist", impl_->artist}, {"app", impl_->app}, {"track", impl_->track}, {"position", pos},
-                        {"duration", impl_->duration}, {"has_thumb", !impl_->thumb.empty()}};
-    if (with_thumb && !impl_->thumb.empty()) r["thumb"] = impl_->thumb;
+    const auto now = Clock::now();
+    const bool active = !impl_->states.empty();
+    auto r = (active ? impl_->states.front() : impl_->last_primary).json(now, with_thumb);
+    r["ok"] = true;
+    r["available"] = impl_->available;
+    r["active"] = active;
+    if (include_sessions) {
+        auto sessions = nlohmann::json::array();
+        for (const auto& state : impl_->states) sessions.push_back(state.json(now, false));
+        r["sessions"] = std::move(sessions);
+    }
     return r;
 }
 

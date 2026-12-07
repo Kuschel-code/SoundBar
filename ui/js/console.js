@@ -5,7 +5,7 @@ import { paramRows } from './forms.js';
 import { h, Scope } from './dom.js';
 import { t, tp, enumLabel, paramLabel } from './i18n.js';
 import { levelBar, toggle, hfader, hmeter, fmtDb } from './controls.js';
-import { onMedia, mediaMatchesDevice, mediaPosition } from './nowplaying.js';
+import { onMedia, mediaForDevice, mediaPosition } from './nowplaying.js';
 import { deviceLabel } from './devicelabels.js';
 import { hasApp } from './features.js';
 import { reveal } from './motion.js';
@@ -263,7 +263,7 @@ function mediaBlock(ctx, kind, item) {
   const progress = h('div', { class: 'sb-media-bar', role: 'progressbar', 'aria-labelledby': line1.id, 'aria-valuemin': 0 }, fill);
   const timeline = h('div', { class: 'sb-media-timeline' }, progress, time);
   const el = h('div', { class: 'sb-media' }, art, h('div', { class: 'sb-media-text' }, line1, line2, timeline));
-  let media = null, matched = null, artwork = '';
+  let media = [], matched = null, artwork = '';
   const deviceKey = kind === 'strip' ? `strip[${item.index}].in.device` : `bus[${item.index}].out.device`;
   const tick = () => {
     if (!matched || !(matched.duration > 0)) return;
@@ -279,7 +279,7 @@ function mediaBlock(ctx, kind, item) {
     const d = String(store.get(deviceKey, '') || '');
     const info = ctx.devices.find((x) => x.id === d);
     const label = d ? (info?.name || d.replace(/^app:/, '')) : '';
-    matched = media && mediaMatchesDevice(d, media.app) ? media : null;
+    matched = mediaForDevice(d, media);
     appIcon.update(d, info, matched?.app);
     const fallback = d.startsWith('app:') && label ? initialOf(label) : '';
     const cover = matched?.cover;

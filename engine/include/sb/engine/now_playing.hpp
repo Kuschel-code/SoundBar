@@ -4,6 +4,7 @@
 // Without Windows the state is always "not available".
 
 #include <memory>
+#include <string_view>
 
 #include <nlohmann/json.hpp>
 
@@ -18,9 +19,9 @@ public:
 
     void start();
     void stop();
-    // {ok, available, playing, title, artist, app, track, position, duration[, thumb]}; "thumb" (data URI) only when
-    // asked for. title/artist/thumb of the last track stay after it stopped, so the display can fade out with content.
-    nlohmann::json json(bool with_thumb);
+    // The primary session keeps its top-level fields. The sessions array lists each active source without artwork.
+    // A track ID selects just that track's thumbnail (data URI).
+    nlohmann::json json(bool with_thumb, std::string_view track = {}, bool include_sessions = false);
 
 private:
     struct Impl;

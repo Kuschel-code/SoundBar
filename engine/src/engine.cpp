@@ -830,7 +830,7 @@ bool Engine::extra_op(const nlohmann::json& req, nlohmann::json& reply, ControlC
     else if (op == "soundboard") r = soundboard(req);
     else if (op == "now_playing") {
         now_playing_.start();  // the thread only runs once an interface asks what is playing
-        r = now_playing_.json(req.value("thumb", false));
+        r = now_playing_.json(req.value("thumb", false), req.value("track", std::string()), req.value("sessions", false));
     }
     else if (op == "update") {
         if (!updater_) {
@@ -1042,8 +1042,9 @@ void Engine::load_pad(int pad) {
     st.fade_in_ms = as_int(store_->get(base + "fade_in"), 0);
     st.choke = as_int(store_->get(base + "choke"), 0);
     std::shared_ptr<const PadSound> sound;
+    auto& loaded = pad_loaded_[static_cast<std::size_t>(pad)];
     if (!file.empty()) {
-        if (pad_loaded_[static_cast<std::size_t>(pad)] == file) {
+        if (loaded == file) {
             soundboard_.set_pad(pad, nullptr, st, false);  // keep the decoded sound: only the settings change
             return;
         }
@@ -1051,8 +1052,8 @@ void Engine::load_pad(int pad) {
         double target = -3;
         if (const auto t = store_->get("soundboard.target_peak"); t && t->is_number()) target = t->get<double>();
         sound = soundboard_.load(path_from_utf8(file), norm != "off", target);
-        pad_loaded_[static_cast<std::size_t>(pad)] = file;
     }
+    loaded = sound && sound->error.empty() ? file : std::string{};
     soundboard_.set_pad(pad, sound, st, true);
 }
 
