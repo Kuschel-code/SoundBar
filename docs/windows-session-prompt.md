@@ -28,8 +28,8 @@ Important rules: never touch or print the private release key; no downloads with
 2. **Programs list:** Settings → Devices lists installed programs (Start menu, App Paths, uninstall entries) under "Programs", running ones first. Choosing a program that is not running must start capturing as soon as it starts.
 3. **Ports:** devices show kind and connector (Speakers · Built-in, Headset · USB, …). On first start A1 = real speakers/headset (never Voicemeeter/VB-CABLE), input 1 = real microphone. `ui.welcome_done` = false shows the welcome screen again.
 4. **Packages:** nothing is installed at the first start. Install the Language Pack in the App Manager: it downloads; removing it deletes `%LOCALAPPDATA%\SoundBar\apps\sb.language-pack` completely; installing again downloads again.
-5. **Recordings:** default folder is `<install dir>\Recordings` and writable without admin rights; Settings → Recorder → Browse opens the Windows folder dialog. Record audio from an output bus. The cassette reels turn during recording and playback. Stop, play the saved take directly in the cassette, pause, then record again with the same filename pattern. Both audio files should remain in the folder.
-6. **Now playing:** bottom left shows cover, title, artist and a progress line for Spotify and for YouTube in a browser; it fades in/out slowly and is invisible when nothing plays (`engine/src/now_playing.cpp`, needs Windows 10 1809+).
+5. **Recordings:** default folder is `<install dir>\Recordings` and writable without admin rights; Settings → Recorder → Browse opens the Windows folder dialog.
+6. **Now playing:** check that the cover, title, artist and progress follow the playing media session (`engine/src/now_playing.cpp`, needs Windows 10 1809+). The current console placement is covered in item 21.
 
 ## Checklist for 1.0.0-alpha.9 (apps)
 
@@ -71,7 +71,7 @@ Important rules: never touch or print the private release key; no downloads with
 
 ## Checklist for 1.0.0-alpha.16
 
-21. **What plays sits next to the track:** a track fed from a program shows the cover, title, artist and progress on its left while media plays. Check that the program icon is beside the meter on the right, and that physical inputs have no app icon. If Windows identifies only the browser for a YouTube tab, the browser icon appears.
+21. **What plays sits next to the track:** a track fed from a program shows the cover, title, artist and progress on its left while media plays.
 22. **Equalizer:** large curve with a numbered handle per band (drag = frequency/gain, wheel = Q, double-click = band on/off), a strip with the six bands, and big sliders for frequency, gain and Q of the selected band.
 23. **Search list:** the device search list shows every entry in full (no dots, nothing on top of each other), programs grouped below the devices.
 
@@ -81,3 +81,8 @@ Important rules: never touch or print the private release key; no downloads with
 - With the network disconnected and a fresh profile, choose a bundled language. Confirm that SoundBar uses it. Pick real devices for A1, A2 and the first input, then confirm that the mixer uses those selections after a restart. Choose A2 as the new A1 and confirm the duplicate is cleared.
 - Start Spotify, pause it and resume. Check that the selected input keeps the cover and paused time, then advances again on resume. Change songs and check that the new artwork belongs to the new title. Try a second program to see how Windows chooses the active media session.
 - In the App Manager, check the 15 package entries and the separate Built in filter. For downloadable packages, check the in-progress state, then install, turn off, turn on and remove. Confirm that the Analyzer and Soundboard tabs follow their enabled state. Repeat offline with the bundled Language Pack. Voicemeeter Import is a feature pack and needs a real settings XML for its mapping check.
+
+## Checks for current main
+
+- Record audible audio from an output bus. The cassette reels turn during recording and playback. Stop, play the saved take in the cassette, pause, then record again with the same filename pattern. Both audio files should remain in the folder.
+- Check that the program icon is beside the meter on the right. Physical inputs have no app icon. If Windows identifies only the browser for a YouTube tab, the browser icon appears.

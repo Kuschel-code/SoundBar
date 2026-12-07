@@ -185,6 +185,7 @@ TEST_CASE("Engine with null devices: control server end to end") {
         REQUIRE(c.request({{"op", "set"}, {"path", "recorder.folder"}, {"value", sb::path_to_utf8(state)}})["ok"] == true);
         REQUIRE(c.request({{"op", "set"}, {"path", "recorder.pattern"}, {"value", "fixed-take"}})["ok"] == true);
         REQUIRE(c.request({{"op", "set"}, {"path", "recorder.format"}, {"value", "flac"}})["ok"] == true);
+        REQUIRE(c.request({{"op", "set"}, {"path", "strip[0].mute"}, {"value", false}})["ok"] == true);
         REQUIRE(c.request({{"op", "recorder"}, {"action", "start"}})["recording"] == true);
         std::this_thread::sleep_for(std::chrono::milliseconds(200));
         const auto saved = c.request({{"op", "recorder"}, {"action", "stop"}});
@@ -206,6 +207,14 @@ TEST_CASE("Engine with null devices: control server end to end") {
             CHECK(response.starts_with("HTTP/1.1 206"));
             CHECK(response.find("Content-Type: audio/wav") != std::string::npos);
             CHECK(playback.read_until("RIFF") == "RIFF");
+        }
+        {
+            Client playback(server.port());
+            playback.send("GET " + url + "&token=test-token HTTP/1.1\r\nHost: localhost\r\nRange: bytes=44-4147\r\n\r\n");
+            CHECK(playback.read_until("\r\n\r\n").starts_with("HTTP/1.1 206"));
+            auto pcm = playback.read_until(std::string(4097, '\0'));  // read to EOF
+            CHECK(pcm.size() == 4096);
+            CHECK(pcm.find_first_not_of('\0') != std::string::npos);  // the test tone on A1
         }
         const auto next = c.request({{"op", "recorder"}, {"action", "start"}});
         REQUIRE(next["recording"] == true);
