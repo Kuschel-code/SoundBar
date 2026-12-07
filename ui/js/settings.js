@@ -479,7 +479,7 @@ export function renderSettings(scope, ctx) {
     try { sessionStorage.setItem('sb-settings-tab', key); } catch { /* storage unavailable */ }
     if (tabScope) tabScope.dispose();
     tabScope = new Scope();
-    content.replaceChildren(...sections[key](tabScope));
+    content.replaceChildren(...sections[key](tabScope).filter(Boolean));
     content.scrollTop = 0;
     for (const b of nav.children) b.setAttribute('aria-current', b.dataset.key === key ? 'true' : 'false');
     if (animate) reveal(content);
