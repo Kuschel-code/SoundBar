@@ -209,11 +209,14 @@ TEST_CASE("Engine with null devices: control server end to end") {
             CHECK(playback.read_until("RIFF") == "RIFF");
         }
         {
+            constexpr int pcm_offset = 44;
+            constexpr int pcm_bytes = 4096;
             Client playback(server.port());
-            playback.send("GET " + url + "&token=test-token HTTP/1.1\r\nHost: localhost\r\nRange: bytes=44-4147\r\n\r\n");
+            playback.send("GET " + url + "&token=test-token HTTP/1.1\r\nHost: localhost\r\nRange: bytes=" +
+                          std::to_string(pcm_offset) + "-" + std::to_string(pcm_offset + pcm_bytes - 1) + "\r\n\r\n");
             CHECK(playback.read_until("\r\n\r\n").starts_with("HTTP/1.1 206"));
-            auto pcm = playback.read_until(std::string(4097, '\0'));  // read to EOF
-            CHECK(pcm.size() == 4096);
+            const auto pcm = playback.read_until(std::string(pcm_bytes + 1, '\0'));  // read to EOF
+            CHECK(pcm.size() == pcm_bytes);
             CHECK(pcm.find_first_not_of('\0') != std::string::npos);  // the test tone on A1
         }
         const auto next = c.request({{"op", "recorder"}, {"action", "start"}});
@@ -226,6 +229,7 @@ TEST_CASE("Engine with null devices: control server end to end") {
             playback.send("GET " + url + "&token=test-token HTTP/1.1\r\nHost: localhost\r\n\r\n");
             CHECK(playback.read_until("\r\n").starts_with("HTTP/1.1 404"));
         }
+        REQUIRE(c.request({{"op", "set"}, {"path", "strip[0].mute"}, {"value", true}})["ok"] == true);
 
         // Subscriptions deliver change events from other clients.
         c.request({{"op", "subscribe"}, {"paths", {"bus[*]"}}});
