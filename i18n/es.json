@@ -693,6 +693,7 @@
   "param.bus[].eq.ch[].trim": "Ajuste",
   "param.bus[].eq.on": "EQ activo",
   "param.bus[].gain": "Fader",
+  "param.bus[].hrtf.on": "Activado",
   "param.bus[].hrtf.room": "Cantidad de sala",
   "param.bus[].hrtf.sofa": "Archivo SOFA (vacío = integrado)",
   "param.bus[].label": "Nombre",
@@ -930,6 +931,7 @@
   "param.soundboard.voice_steal": "Cuando todos están en uso",
   "param.soundboard.voices": "Sonidos simultáneos",
   "param.strip[].ai_denoise.amount": "Intensidad",
+  "param.strip[].ai_denoise.on": "Activado",
   "param.strip[].apps_visible": "Apps visibles en el mezclador de apps",
   "param.strip[].asio_insert": "Patch insert (ASIO virtual)",
   "param.strip[].asio_insert_tap": "Toma del patch insert",
@@ -1300,6 +1302,7 @@
   "ui.nav.matrix": "Matriz",
   "ui.nav.patch": "Conexiones",
   "ui.nav.recording": "Grabación",
+  "ui.nav.reference": "Referencia",
   "ui.nav.settings": "Ajustes",
   "ui.profiles.delete_confirm": "¿Eliminar el perfil «{name}»?",
   "ui.profiles.empty": "Aún no hay perfiles.",
@@ -1319,6 +1322,9 @@
   "ui.recorder.recording": "Grabando",
   "ui.recorder.stop": "Detener",
   "ui.recorder.title": "Grabadora",
+  "ui.reference.empty": "No hay entradas que coincidan con la búsqueda.",
+  "ui.reference.error": "No se pudo cargar la referencia.",
+  "ui.reference.parameters": "Parámetros",
   "ui.scenes.crossfade": "Fundido cruzado",
   "ui.scenes.title": "Escenas",
   "ui.settings.accent_color": "Color de acento",
@@ -1443,8 +1449,6 @@
   "ui.welcome.scan_title": "Esto es lo que SoundBar encontró en tu PC",
   "ui.welcome.strips_desc": "Una consola clásica: canales en paralelo y buses a la derecha.",
   "ui.welcome.tagline": "Todo el sonido de tu PC en un mezclador: enrútalo, modélalo y envíalo a donde quieras.",
-  "ui.welcome.title": "Te damos la bienvenida a SoundBar",
-  "param.strip[].ai_denoise.on": "Activado",
-  "param.bus[].hrtf.on": "Activado"
+  "ui.welcome.title": "Te damos la bienvenida a SoundBar"
  }
 }

@@ -188,8 +188,13 @@ export function renderApps(scope, ctx, updateNav) {
     if (r.ok) {
       setInstalledApps(ctx, r.apps);
       updateNav();
+      const pack = r.apps.find((a) => a.id === 'sb.language-pack');
+      const localeVersion = pack?.enabled ? pack.installed : '';
+      const localeChanged = appView.localeVersion !== undefined && appView.localeVersion !== localeVersion;
+      appView.localeVersion = localeVersion;
       const builtin = BUILTIN.map(([id, category]) => ({ id, category, state: 'builtin', publisher: 'SoundBar' }));
       data = { ...r, apps: [...r.apps.filter((a) => !builtin.some((b) => b.id === a.id)), ...builtin] };
+      if (localeChanged) ctx.reloadLanguage();
     } else {
       data.error = r.error || t('ui.status.disconnected');
     }

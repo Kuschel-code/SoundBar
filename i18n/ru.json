@@ -693,6 +693,7 @@
   "param.bus[].eq.ch[].trim": "Подстройка",
   "param.bus[].eq.on": "EQ вкл.",
   "param.bus[].gain": "Фейдер",
+  "param.bus[].hrtf.on": "Вкл.",
   "param.bus[].hrtf.room": "Доля помещения",
   "param.bus[].hrtf.sofa": "Файл SOFA (пусто = встроенный)",
   "param.bus[].label": "Имя",
@@ -930,6 +931,7 @@
   "param.soundboard.voice_steal": "Когда все заняты",
   "param.soundboard.voices": "Одновременных звуков",
   "param.strip[].ai_denoise.amount": "Сила",
+  "param.strip[].ai_denoise.on": "Вкл.",
   "param.strip[].apps_visible": "Видимые приложения в микшере приложений",
   "param.strip[].asio_insert": "Patch insert (виртуальный ASIO)",
   "param.strip[].asio_insert_tap": "Точка снятия patch insert",
@@ -1304,6 +1306,7 @@
   "ui.nav.matrix": "Матрица",
   "ui.nav.patch": "Коммутация",
   "ui.nav.recording": "Запись",
+  "ui.nav.reference": "Справка",
   "ui.nav.settings": "Настройки",
   "ui.profiles.delete_confirm": "Удалить профиль «{name}»?",
   "ui.profiles.empty": "Профилей пока нет.",
@@ -1323,6 +1326,9 @@
   "ui.recorder.recording": "Идёт запись",
   "ui.recorder.stop": "Стоп",
   "ui.recorder.title": "Рекордер",
+  "ui.reference.empty": "По запросу ничего не найдено.",
+  "ui.reference.error": "Не удалось загрузить справку.",
+  "ui.reference.parameters": "Параметры",
   "ui.scenes.crossfade": "Плавный переход",
   "ui.scenes.title": "Сцены",
   "ui.settings.accent_color": "Цвет акцента",
@@ -1447,8 +1453,6 @@
   "ui.welcome.scan_title": "Вот что SoundBar нашёл на вашем ПК",
   "ui.welcome.strips_desc": "Классический пульт: каналы рядом, шины справа.",
   "ui.welcome.tagline": "Все звуки вашего ПК в одном микшере: направляйте, обрабатывайте и отправляйте куда угодно.",
-  "ui.welcome.title": "Добро пожаловать в SoundBar",
-  "param.strip[].ai_denoise.on": "Вкл.",
-  "param.bus[].hrtf.on": "Вкл."
+  "ui.welcome.title": "Добро пожаловать в SoundBar"
  }
 }

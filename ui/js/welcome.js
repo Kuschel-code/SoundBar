@@ -8,11 +8,28 @@ import { deviceLabel } from './devicelabels.js';
 import { layoutInfo, stripName, busName } from './console.js';
 import { motionEnabled, reveal } from './motion.js';
 
-const LANGUAGES = [['en', 'English'], ['zh-Hans', '简体中文'], ['zh-Hant', '繁體中文'], ['hi', 'हिन्दी'], ['es', 'Español'], ['ar', 'العربية'], ['fr', 'Français'], ['bn', 'বাংলা'], ['pt-BR', 'Português (Brasil)'], ['ru', 'Русский'], ['id', 'Bahasa Indonesia'], ['ur', 'اردو'], ['de', 'Deutsch'], ['ja', '日本語'], ['mr', 'मराठी'], ['vi', 'Tiếng Việt'], ['te', 'తెలుగు'], ['ha', 'Hausa'], ['tr', 'Türkçe'], ['pa', 'ਪੰਜਾਬੀ'], ['sw', 'Kiswahili'], ['fil', 'Filipino'], ['ta', 'தமிழ்'], ['fa', 'فارسی'], ['ko', '한국어'], ['th', 'ไทย'], ['it', 'Italiano'], ['gu', 'ગુજરાતી'], ['pl', 'Polski'], ['uk', 'Українська'], ['nl', 'Nederlands']];
 
 let shown = false;
 
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+
+export function preferredLanguage(languages, preferences) {
+  for (const tag of preferences.filter(Boolean)) {
+    try {
+      const locale = new Intl.Locale(tag);
+      const exact = languages.find(({ code }) => code.toLowerCase() === tag.toLowerCase());
+      if (exact) return exact.code;
+      if (locale.language === 'zh') {
+        const script = languages.find(({ code }) => code === `zh-${locale.maximize().script}`);
+        if (script) return script.code;
+      }
+      const primary = locale.language === 'tl' ? 'fil' : locale.language;
+      const compatible = languages.find(({ code }) => code.split('-')[0] === primary);
+      if (compatible) return compatible.code;
+    } catch { /* Invalid locale reported by the host. */ }
+  }
+  return 'en';
+}
 
 // ─── Language ────────────────────────────────────────────────────────────────
 
@@ -55,16 +72,16 @@ async function installLanguage(ctx, code, say) {
   return '';
 }
 
-function languageStep(ctx, choice, next) {
+function languageStep(ctx, choice, languages, next) {
   const note = h('p', { class: 'sb-welcome-sub', role: 'status' });
-  const languages = h('select', { class: 'sb-sel sb-welcome-select', 'aria-label': t('ui.welcome.language_title') },
-    LANGUAGES.map(([code, native]) => h('option', { value: code, lang: code, dir: 'auto' }, native)));
-  languages.value = choice.language;
+  const select = h('select', { class: 'sb-sel sb-welcome-select', 'aria-label': t('ui.welcome.language_title') },
+    languages.map(({ code, native }) => h('option', { value: code, lang: code, dir: 'auto' }, native)));
+  select.value = choice.language;
   const go = h('button', { type: 'button', class: 'sb-welcome-btn', onclick: async () => {
-    go.disabled = languages.disabled = true;
+    go.disabled = select.disabled = true;
     note.textContent = '';
     try {
-      choice.language = languages.value;
+      choice.language = select.value;
       if (choice.language !== 'en') {
         const error = await installLanguage(ctx, choice.language, (m) => { note.textContent = m; });
         if (error) { note.textContent = error; return; }
@@ -76,10 +93,10 @@ function languageStep(ctx, choice, next) {
       }
       await next();
     } finally {
-      go.disabled = languages.disabled = false;
+      go.disabled = select.disabled = false;
     }
   } }, t('ui.welcome.next'));
-  return h('div', { class: 'sb-welcome-step' }, h('h2', null, t('ui.welcome.language_title')), languages, note, go);
+  return h('div', { class: 'sb-welcome-step' }, h('h2', null, t('ui.welcome.language_title')), select, note, go);
 }
 
 const p = (text) => h('p', { class: 'sb-welcome-sub' }, text);
@@ -145,13 +162,11 @@ function scanStep(ctx, choice, finish) {
 
 // ─── Entry ───────────────────────────────────────────────────────────────────
 
-export function showWelcome(ctx, done) {
+export function showWelcome(ctx, languages, done) {
   if (shown) return;
   shown = true;
   const { store } = ctx;
-  const system = (navigator.language || 'en').toLowerCase();
-  const guess = LANGUAGES.find(([c]) => c.toLowerCase() === system) || LANGUAGES.find(([c]) => c.toLowerCase() === system.split('-')[0]) || LANGUAGES[0];
-  const choice = { language: guess[0], plan: [] };
+  const choice = { language: preferredLanguage(languages, navigator.languages || [navigator.language]), plan: [] };
   const body = h('div', { class: 'sb-welcome-body' });
   const top = h('div', { class: 'sb-welcome-top' });
   enableDrag(top);
@@ -195,7 +210,7 @@ export function showWelcome(ctx, done) {
     step.querySelector('select, .sb-welcome-btn')?.focus({ preventScroll: true });
     if (switching) reveal(step);
   };
-  show(languageStep(ctx, choice, async () => {
+  show(languageStep(ctx, choice, languages, async () => {
     // Audio devices may have changed while the user was selecting a language.
     const r = await ctx.conn.request('devices');
     if (r.ok && Array.isArray(r.devices)) ctx.devices.splice(0, ctx.devices.length, ...r.devices);

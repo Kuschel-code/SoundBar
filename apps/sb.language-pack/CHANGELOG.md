@@ -2,6 +2,10 @@
 
 Format: one section `## <version>` per release; the app workflow uses it as the release text.
 
+## 1.6.0
+
+- Added the Reference page labels in all 30 languages. The interface refreshes its language as soon as the pack is installed, enabled, disabled or removed.
+
 ## 1.5.0
 
 - Corrected the App Manager descriptions for eight add-ons in all 30 languages. The descriptions now match the controls and formats available in SoundBar.

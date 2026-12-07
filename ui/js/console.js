@@ -217,9 +217,12 @@ export function deviceSelect(scope, ctx, key, dir, { allowDefault = false } = {}
     pop = h('div', { class: 'sb-combo-pop' }, search, list);
     const r = button.getBoundingClientRect();
     const below = window.innerHeight - r.bottom;
-    pop.style.left = `${Math.max(8, Math.min(r.left, window.innerWidth - 340))}px`;
-    pop.style.width = `${Math.max(r.width, 320)}px`;
-    if (below > 260 || below > r.top) pop.style.top = `${r.bottom + 4}px`;
+    const width = Math.min(Math.max(r.width, 320), window.innerWidth - 16);
+    const opensBelow = below > 260 || below > r.top;
+    pop.style.left = `${Math.max(8, Math.min(r.left, window.innerWidth - width - 8))}px`;
+    pop.style.width = `${width}px`;
+    pop.style.maxHeight = `min(420px, ${Math.max(0, (opensBelow ? below : r.top) - 12)}px)`;
+    if (opensBelow) pop.style.top = `${r.bottom + 4}px`;
     else pop.style.bottom = `${window.innerHeight - r.top + 4}px`;
     document.body.append(pop);
     button.setAttribute('aria-expanded', 'true');

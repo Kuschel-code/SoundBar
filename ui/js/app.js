@@ -18,6 +18,7 @@ import { enableDrag, windowButtons, host } from './winchrome.js';
 import { showWelcome } from './welcome.js';
 import { startMedia } from './nowplaying.js';
 import { reveal } from './motion.js';
+import { referenceData, renderReference } from './reference.js';
 
 const params = new URLSearchParams(location.search);
 let token = params.get('token');
@@ -32,13 +33,13 @@ const store = new ParamStore(conn);
 const hub = new MeterHub();
 const deviceListeners = new Set();
 const ctx = { conn, store, hub, counts: { strips: 0, buses: 0 }, devices: [], status: {}, stripChannels: () => 2,
-  console: {}, appView: {}, onDevices: (listener) => {
+  console: {}, appView: {}, referenceView: {}, eqView: {}, reloadLanguage, onDevices: (listener) => {
     deviceListeners.add(listener);
     return () => deviceListeners.delete(listener);
   } };
 
 const root = document.getElementById('app');
-const pages = ['console', 'eq', 'analyzer', 'soundboard', 'macros', 'apps', 'settings'];
+const pages = ['console', 'eq', 'analyzer', 'soundboard', 'macros', 'apps', 'reference', 'settings'];
 const pageApp = { analyzer: 'sb.analyzer', soundboard: 'sb.soundboard' };
 const visiblePages = () => pages.filter((p) => !pageApp[p] || hasApp(ctx, pageApp[p]));
 let page = pages.includes(location.hash.slice(1)) ? location.hash.slice(1) : 'console';
@@ -120,6 +121,7 @@ function render() {
   let body;
   if (page === 'settings') body = renderSettings(scope, ctx);
   else if (page === 'apps') body = renderApps(scope, ctx, updateNavigation);
+  else if (page === 'reference') body = renderReference(scope, ctx);
   else if (page === 'macros') body = renderMacros(scope, ctx);
   else if (page === 'eq') body = renderEq(scope, ctx);
   else if (page === 'analyzer' && hasApp(ctx, 'sb.analyzer')) body = renderAnalyzer(scope, ctx);
@@ -157,9 +159,10 @@ async function loadAll() {
   ctx.strips = info.strips;
   ctx.buses = info.buses;
   applyTheme(store);
+  const setup = !store.get('ui.welcome_done', false) && (host() || params.has('welcome'));
+  const languages = setup ? await referenceData().then((data) => data.languages).catch(() => [{ code: 'en', native: 'English' }]) : null;
   render();
-  // First start in the SoundBar window, or with ?welcome in a browser for UI development.
-  if (!store.get('ui.welcome_done', false) && (host() || params.has('welcome'))) showWelcome(ctx, () => render());
+  if (languages) showWelcome(ctx, languages, () => render());
 }
 
 // A small badge in the top bar when a newer SoundBar exists (looked up by the engine every few hours).
@@ -179,16 +182,21 @@ async function pollUpdate() {
 }
 setTimeout(pollUpdate, 5000);
 
+let languageRequest = 0;
+async function reloadLanguage() {
+  const request = ++languageRequest;
+  const cat = await conn.request('i18n', {});
+  if (!cat.ok || request !== languageRequest) return;
+  setCatalog(cat);
+  render();
+}
+
 // Re-render when the layout or language changes; theme changes apply without re-rendering.
-store.watchAll(async (v, key) => {
+store.watchAll((v, key) => {
   if (!renderedPage) return;
   if (['ui.theme', 'ui.accent', 'ui.scale', 'ui.density', 'ui.console_design', 'ui.animations'].includes(key)) applyTheme(store);
   if (key === 'ui.console_design' && page === 'console') render();
-  if (key === 'app.language') {
-    const cat = await conn.request('i18n', {});
-    if (cat.ok) setCatalog(cat);
-    render();
-  }
+  if (key === 'app.language') reloadLanguage();
   if (/^(strip|bus)\[\d+\]\.(type|label)$/.test(key)) {
     const info = layoutInfo(store, ctx.counts);
     ctx.strips = info.strips;

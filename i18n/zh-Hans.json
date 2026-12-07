@@ -693,6 +693,7 @@
   "param.bus[].eq.ch[].trim": "增益微调",
   "param.bus[].eq.on": "EQ 开启",
   "param.bus[].gain": "推子",
+  "param.bus[].hrtf.on": "开",
   "param.bus[].hrtf.room": "房间量",
   "param.bus[].hrtf.sofa": "SOFA 文件（空 = 内置）",
   "param.bus[].label": "名称",
@@ -930,6 +931,7 @@
   "param.soundboard.voice_steal": "全部占用时",
   "param.soundboard.voices": "同时发声数",
   "param.strip[].ai_denoise.amount": "强度",
+  "param.strip[].ai_denoise.on": "开",
   "param.strip[].apps_visible": "应用混音器中可见的应用",
   "param.strip[].asio_insert": "跳线插入（虚拟 ASIO）",
   "param.strip[].asio_insert_tap": "跳线插入取点",
@@ -1298,6 +1300,7 @@
   "ui.nav.matrix": "矩阵",
   "ui.nav.patch": "跳线",
   "ui.nav.recording": "录音",
+  "ui.nav.reference": "参考",
   "ui.nav.settings": "设置",
   "ui.profiles.delete_confirm": "删除配置文件“{name}”？",
   "ui.profiles.empty": "还没有配置文件。",
@@ -1317,6 +1320,9 @@
   "ui.recorder.recording": "正在录音",
   "ui.recorder.stop": "停止",
   "ui.recorder.title": "录音机",
+  "ui.reference.empty": "没有匹配的参考条目。",
+  "ui.reference.error": "无法加载参考资料。",
+  "ui.reference.parameters": "参数",
   "ui.scenes.crossfade": "交叉淡化",
   "ui.scenes.title": "场景",
   "ui.settings.accent_color": "强调色",
@@ -1441,8 +1447,6 @@
   "ui.welcome.scan_title": "SoundBar 在你的电脑上找到了这些",
   "ui.welcome.strips_desc": "经典调音台：通道并排，总线在右侧。",
   "ui.welcome.tagline": "电脑上的所有声音汇聚到一个调音台：路由、塑形，送到你想要的任何地方。",
-  "ui.welcome.title": "欢迎使用 SoundBar",
-  "param.strip[].ai_denoise.on": "开",
-  "param.bus[].hrtf.on": "开"
+  "ui.welcome.title": "欢迎使用 SoundBar"
  }
 }

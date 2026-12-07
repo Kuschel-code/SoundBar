@@ -1,7 +1,7 @@
 // Settings page: language, console design, appearance, devices and engine – split into categories (side list).
 
 import { h, Scope } from './dom.js';
-import { t, paramLabel, enumLabel, availableLanguages } from './i18n.js';
+import { t, paramLabel, enumLabel, availableLanguages, currentLanguage } from './i18n.js';
 import { reveal } from './motion.js';
 import { deviceSelect, layoutInfo, stripName, busName } from './console.js';
 import { paramRows, paramTable, boolChips, schemaFor } from './forms.js';
@@ -401,7 +401,9 @@ export function renderSettings(scope, ctx) {
     h('option', { value: 'system' }, t('ui.settings.language_system')),
     availableLanguages().map((l) => h('option', { value: l.code }, l.native === l.name ? l.native : `${l.native} – ${l.name}`)));
   lang.addEventListener('change', () => store.set('app.language', lang.value));
-  scope.add(store.watch('app.language', (v) => { lang.value = v; }));
+  scope.add(store.watch('app.language', (v) => {
+    lang.value = [...lang.options].some((option) => option.value === v) ? v : currentLanguage();
+  }));
 
   const accent = h('input', { type: 'color', class: 'sb-color', 'aria-label': t('ui.settings.accent_color') });
   accent.addEventListener('change', () => store.set('ui.accent', accent.value));

@@ -2,7 +2,8 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { matchesAppFilter } from '../js/apps.js';
 import { mediaMatchesDevice, mediaPosition } from '../js/nowplaying.js';
-import { planDevices } from '../js/welcome.js';
+import { planDevices, preferredLanguage } from '../js/welcome.js';
+import { referenceMatches } from '../js/reference.js';
 
 test('media sessions match the intended application and keep their position while paused', () => {
   assert.ok(mediaMatchesDevice('app:spotify.exe', 'SpotifyAB.SpotifyMusic_zpdnekdrzrea0!Spotify'));
@@ -38,4 +39,18 @@ test('App Manager filters keep built-ins separate and show installed apps with u
   assert.ok(!matchesAppFilter({ state: 'builtin' }, 'installed'));
   assert.ok(matchesAppFilter({ state: 'builtin' }, 'builtin'));
   assert.ok(matchesAppFilter({ state: 'available', busy: true }, 'available'));
+});
+
+test('setup resolves regional locales against the packaged language index', () => {
+  const options = ['en', 'de', 'pt-BR', 'zh-Hans', 'zh-Hant', 'fil'].map((code) => ({ code }));
+  assert.equal(preferredLanguage(options, ['de-AT']), 'de');
+  assert.equal(preferredLanguage(options, ['zh-TW']), 'zh-Hant');
+  assert.equal(preferredLanguage(options, ['pt-PT']), 'pt-BR');
+  assert.equal(preferredLanguage(options, ['tl-PH']), 'fil');
+  assert.equal(preferredLanguage(options, ['invalid_tag', 'xy', 'de-DE']), 'de');
+});
+
+test('reference search combines tokens and folds Latin accents', () => {
+  assert.ok(referenceMatches('equaliseur param.strip freq', 'fréq Équal'));
+  assert.ok(!referenceMatches('equaliseur param.strip freq', 'freq gain'));
 });

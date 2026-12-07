@@ -59,6 +59,20 @@ TEST_CASE("Placeholders") {
     CHECK(sb::format_text("{unknown} and {", {}) == "{unknown} and {");
 }
 
+TEST_CASE("A bad language entry leaves valid translations available") {
+    auto t = sb::Translations::from_base_json(base_json);
+    const auto dir = fs::temp_directory_path() / "sb-language-mixed-index";
+    fs::create_directories(dir);
+    write(dir / "languages.json", R"({"format":1,"languages":[7,{"code":"it","plural":"one"},{"code":"de","plural":"one"}]})");
+    write(dir / "it.json", R"({"format":1,"language":"en","strings":{"ui.hello":"Wrong"}})");
+    write(dir / "de.json", R"({"format":1,"language":"de","strings":{"ui.hello":"Hallo"}})");
+    CHECK(t.load_language_dir(dir).size() == 2);
+    CHECK(t.select("de-DE") == "de");
+    CHECK(t.text("ui.hello") == "Hallo");
+    CHECK(t.select("it") == "en");
+    fs::remove_all(dir);
+}
+
 TEST_CASE("Translations: fallback chain and plurals") {
     auto t = sb::Translations::from_base_json(base_json);
     t.add_language({"de", "German", "Deutsch", false, PluralRule::one});

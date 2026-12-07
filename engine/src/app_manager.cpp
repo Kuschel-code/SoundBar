@@ -50,6 +50,7 @@ std::vector<std::string> AppManager::start() {
     // Nothing is installed behind the user's back: packages in bundled-apps/ are only an offline fallback for
     // an install the user asked for.
     for (const auto& e : host_->start_all(now_s())) problems.push_back(e.app_id + ": " + e.message);
+    for (const auto& event : problems) if (!event.ends_with(": started")) last_errors_.push_back(event);
     return problems;
 }
 
@@ -136,7 +137,7 @@ nlohmann::json AppManager::list() {
         if (inst != host_->installed().end()) {
             const InstalledApp& ia = inst->second;
             a["installed"] = ia.version.str();
-            a["enabled"] = ia.enabled;
+            a["enabled"] = ia.enabled && host_->is_running(id);
             a["running"] = host_->is_running(id);
             if (!a.contains("name")) {
                 a["name"] = ia.manifest.name;
@@ -198,7 +199,7 @@ std::string AppManager::install(const std::string& id) {
             try {
                 host_->install(file, "");
                 for (const auto& e : host_->start_app(id, now_s()))
-                    if (e.message != "started") last_errors_.push_back(e.app_id + ": " + e.message);
+                    if (e.message != "started") return e.message;
             } catch (const std::exception& e) {
                 return e.what();
             }
@@ -231,10 +232,15 @@ void AppManager::worker(std::string id) {
             const CatalogApp* app = catalog.find(step.id);
             const fs::path file = client.download(*app, *step.version, opt_.root / "downloads");
             std::lock_guard<std::mutex> lk(mutex_);
-            host_->install(file, step.version->manifest_sha256);
-            for (const auto& e : host_->start_app(step.id, now_s()))
-                if (e.message != "started") last_errors_.push_back(e.app_id + ": " + e.message);
             std::error_code ec;
+            try {
+                host_->install(file, step.version->manifest_sha256);
+                for (const auto& e : host_->start_app(step.id, now_s()))
+                    if (e.message != "started") throw Error(e.app_id + ": " + e.message);
+            } catch (...) {
+                fs::remove(file, ec);
+                throw;
+            }
             fs::remove(file, ec);
         }
     } catch (const std::exception& e) {
@@ -274,7 +280,7 @@ nlohmann::json AppManager::installed_ids() {
     std::lock_guard<std::mutex> lk(mutex_);
     nlohmann::json ids = nlohmann::json::array();
     for (const auto& [id, app] : host_->installed())
-        if (app.enabled) ids.push_back(id);
+        if (app.enabled && host_->is_running(id)) ids.push_back(id);
     return ids;
 }
 

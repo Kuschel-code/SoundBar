@@ -1065,6 +1065,31 @@ def render_docs(r: dict) -> dict[Path, str]:
         DOCS / "app-catalog.md": doc_apps(r["adoc"], r["apps"], r["feats_by_id"], r["params"]),
         I18N / "en.json": json_catalog(r["base"]),
     }
+    readme = ROOT / "README.md"
+    version = json.loads((ROOT / "version.json").read_text(encoding="utf-8"))["app"]
+    repo = r["adoc"]["catalog"]
+    download = f"https://github.com/{repo['owner']}/{repo['repo']}/releases/download/v{version}/SoundBar-Setup-{version}.exe"
+    docs[readme] = re.sub(
+        r"(?<=<!-- installer-download -->\n).*?(?=\n<!-- /installer-download -->)",
+        f"[![Download Windows installer](https://img.shields.io/badge/Download-Windows_installer-2876c8)]({download})",
+        readme.read_text(encoding="utf-8"), flags=re.S,
+    )
+    entries = [{"kind": "parameter", "id": p.path, "name": p.spec.get("name", ""),
+                "description": p.spec.get("note", ""), "group": f"group.{p.group}",
+                "unit": p.spec.get("unit"), "range": p.spec.get("range"),
+                "values": p.spec.get("values"), "aliases": [a["alias"] for a in p.aliases]}
+               for p in r["params"]]
+    entries += [{"kind": "feature", "id": f["id"], "name": f["name"], "description": f["desc"], "group": f"feature_group.{f['group']}"}
+                for f in r["feats"]]
+    entries += [{"kind": "app", "id": a["id"], "name": a["name"], "description": a["summary"],
+                 "group": f"category.{a['category']}"} for a in r["apps"]]
+    languages = [{k: l[k] for k in ("code", "native")} for l in r["languages"]]
+    entries = [{k: v for k, v in entry.items() if v is not None and v != [] and v != ""} for entry in entries]
+    data = {"languages": languages, "entries": entries}
+    docs[ROOT / "ui" / "reference.json"] = "{\n" + ",\n".join(
+        f" {json.dumps(key)}: [\n" + ",\n".join("  " + json.dumps(item, ensure_ascii=False) for item in rows) + "\n ]"
+        for key, rows in data.items()
+    ) + "\n}\n"
     if r["languages"]:
         docs[DOCS / "translations.md"] = doc_translations(r["languages"], r["base"])
         docs[I18N / "languages.json"] = json_languages(r["languages"])
@@ -1085,7 +1110,7 @@ def render_json(r: dict) -> dict[str, object]:
 
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description="Validate the SoundBar model and generate docs, strings and JSON")
-    ap.add_argument("--check", action="store_true", help="only compare docs and i18n/en.json, write nothing")
+    ap.add_argument("--check", action="store_true", help="check generated documentation and UI data without writing")
     ap.add_argument("--out", type=Path, default=ROOT / "build" / "generated", help="target folder for JSON")
     ap.add_argument("--no-docs", action="store_true", help="do not write docs or i18n/en.json")
     ap.add_argument("--quiet", action="store_true")

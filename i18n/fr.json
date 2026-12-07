@@ -693,6 +693,7 @@
   "param.bus[].eq.ch[].trim": "Trim",
   "param.bus[].eq.on": "EQ actif",
   "param.bus[].gain": "Fader",
+  "param.bus[].hrtf.on": "Activé",
   "param.bus[].hrtf.room": "Quantité de pièce",
   "param.bus[].hrtf.sofa": "Fichier SOFA (vide = intégré)",
   "param.bus[].label": "Nom",
@@ -930,6 +931,7 @@
   "param.soundboard.voice_steal": "Quand tous sont utilisés",
   "param.soundboard.voices": "Sons simultanés",
   "param.strip[].ai_denoise.amount": "Intensité",
+  "param.strip[].ai_denoise.on": "Activé",
   "param.strip[].apps_visible": "Apps visibles dans le mixeur d’apps",
   "param.strip[].asio_insert": "Patch insert (ASIO virtuel)",
   "param.strip[].asio_insert_tap": "Prise du patch insert",
@@ -1300,6 +1302,7 @@
   "ui.nav.matrix": "Matrice",
   "ui.nav.patch": "Connexions",
   "ui.nav.recording": "Enregistrement",
+  "ui.nav.reference": "Référence",
   "ui.nav.settings": "Paramètres",
   "ui.profiles.delete_confirm": "Supprimer le profil « {name} » ?",
   "ui.profiles.empty": "Aucun profil pour l’instant.",
@@ -1319,6 +1322,9 @@
   "ui.recorder.recording": "Enregistrement en cours",
   "ui.recorder.stop": "Arrêter",
   "ui.recorder.title": "Enregistreur",
+  "ui.reference.empty": "Aucune entrée ne correspond à la recherche.",
+  "ui.reference.error": "Impossible de charger la référence.",
+  "ui.reference.parameters": "Paramètres",
   "ui.scenes.crossfade": "Fondu enchaîné",
   "ui.scenes.title": "Scènes",
   "ui.settings.accent_color": "Couleur d’accentuation",
@@ -1443,8 +1449,6 @@
   "ui.welcome.scan_title": "Voici ce que SoundBar a trouvé sur votre PC",
   "ui.welcome.strips_desc": "Une console classique : voies côte à côte, bus à droite.",
   "ui.welcome.tagline": "Tous les sons de votre PC dans une seule table de mixage : routez-les, façonnez-les et envoyez-les où vous voulez.",
-  "ui.welcome.title": "Bienvenue dans SoundBar",
-  "param.strip[].ai_denoise.on": "Activé",
-  "param.bus[].hrtf.on": "Activé"
+  "ui.welcome.title": "Bienvenue dans SoundBar"
  }
 }

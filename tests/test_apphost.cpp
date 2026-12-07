@@ -316,7 +316,33 @@ TEST_CASE("App Manager offers the latest bundled language pack without a catalog
     CHECK(manager.list().at("apps")[0].at("installed") == "1.5.0");
     CHECK(manager.language_dirs().size() == 1);
     CHECK(manager.remove("sb.language-pack", false).empty());
+    CHECK_FALSE(fs::exists(root / "apps" / "sb.language-pack"));
+    CHECK(manager.language_dirs().empty());
     CHECK(manager.list().at("apps")[0].at("state") == "available");
+    fs::remove_all(root);
+}
+
+TEST_CASE("AppHost preserves the previous package if repairing its version cannot save state") {
+    const fs::path root = fresh_dir("sb-apphost-repair-rollback");
+    const fs::path installed = root / "apps";
+    auto loader = sb::make_native_module_loader();
+    FakeLauncher launcher;
+    sb::AppHost host(options(installed), *loader, launcher);
+    const Files old_files{{"ui/index.js", "old package"}}, new_files{{"ui/index.js", "new package"}};
+    const auto old_manifest = make_manifest("sb.example", "1.0.0", old_files, "", "");
+    const auto new_manifest = make_manifest("sb.example", "1.0.0", new_files, "", "");
+    const auto previous = write_package(root / "old.sbapp", old_manifest, old_files);
+    const auto update = write_package(root / "new.sbapp", new_manifest, new_files);
+    const auto dir = host.install(previous, sb::sha256_hex(old_manifest)).dir;
+    fs::create_directory(installed / "apps-state.json.tmp");
+    CHECK_THROWS(host.install(update, sb::sha256_hex(new_manifest)));
+    CHECK(read(dir / "ui" / "index.js") == "old package");
+    fs::remove(installed / "apps-state.json.tmp");
+    CHECK(host.load_state().empty());
+    CHECK(host.installed().count("sb.example") == 1);
+    fs::remove(dir / "ui" / "index.js");
+    CHECK_FALSE(host.load_state().empty());
+    CHECK(host.installed().empty());
     fs::remove_all(root);
 }
 

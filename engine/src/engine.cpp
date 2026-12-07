@@ -865,9 +865,24 @@ bool Engine::extra_op(const nlohmann::json& req, nlohmann::json& reply, ControlC
             if (!err.empty()) r["error"] = err;
         } else if (op == "app_install" || op == "app_remove" || op == "app_enable") {
             const std::string id = req.value("app", std::string());
+            const bool keep_settings = op == "app_remove" && req.value("keep_settings", false);
             const std::string err = op == "app_install" ? apps_->install(id)
-                                    : op == "app_remove" ? apps_->remove(id, req.value("keep_settings", false))
+                                    : op == "app_remove" ? apps_->remove(id, keep_settings)
                                                          : apps_->enable(id, req.value("enabled", true));
+            if (err.empty() && op == "app_remove") {
+                if (id == "sb.replay") replay_on_.store(false);
+                if (id == "sb.soundboard") soundboard_.stop_all();
+                if (id == "sb.scenes") scene_cancel_.store(true);
+                if (!keep_settings) {
+                    std::vector<std::pair<std::string, nlohmann::json>> defaults;
+                    for (const auto& [key, value] : store_->values()) {
+                        const auto resolved = registry_->resolve(key);
+                        if (resolved && resolved->param->app == id)
+                            defaults.emplace_back(key, store_->default_value(*resolved->param, resolved->index));
+                    }
+                    for (const auto& [key, value] : defaults) control_->set(key, value, "app-remove");
+                }
+            }
             r = {{"ok", err.empty()}};
             if (!err.empty()) r["error"] = err;
         } else {

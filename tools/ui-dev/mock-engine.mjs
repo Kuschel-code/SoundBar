@@ -111,11 +111,12 @@ function i18n(requested) {
   let lang = requested || get('app.language');
   if (!lang || lang === 'system') lang = (process.env.LANG || 'en').split(/[._]/)[0];
   const base = load('en.json').strings;
-  const info = langIndex.find((l) => l.code.toLowerCase() === lang.toLowerCase()) || langIndex.find((l) => l.code.split('-')[0] === lang.split('-')[0]);
+  const available = appState.get('sb.language-pack')?.enabled ? langIndex : [];
+  const info = available.find((l) => l.code.toLowerCase() === lang.toLowerCase()) || available.find((l) => l.code.split('-')[0] === lang.split('-')[0]);
   const strings = { ...base };
   if (info) Object.assign(strings, load(info.code + '.json').strings);
   return { ok: true, language: info ? info.code : 'en', rtl: info?.direction === 'rtl', plural: info ? info.plural : 'one', strings,
-    languages: [{ code: 'en', name: 'English', native: 'English' }, ...langIndex.map((l) => ({ code: l.code, name: l.name, native: l.native, rtl: l.direction === 'rtl' }))] };
+    languages: [{ code: 'en', name: 'English', native: 'English' }, ...available.map((l) => ({ code: l.code, name: l.name, native: l.native, rtl: l.direction === 'rtl' }))] };
 }
 
 // ─── Apps (from the English catalog) ─────────────────────────────────────────
