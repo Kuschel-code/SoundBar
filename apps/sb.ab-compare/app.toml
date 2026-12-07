@@ -5,7 +5,7 @@
 
 id          = "sb.ab-compare"
 name        = "A/B Compare"
-summary     = "Store two settings of an EQ or effect and compare them with one click."
+summary     = "Save and compare two equalizer settings."
 category    = "workflow"
 publisher   = "SoundBar"
 license     = "see repository"

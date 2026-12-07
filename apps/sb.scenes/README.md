@@ -1,6 +1,6 @@
 # Scenes
 
-Save complete mixer states, recall them with a crossfade and switch automatically when a program starts.
+Save mixer settings and recall them with a crossfade.
 
 Save the complete mixer state as a scene and recall it with a crossfade (bar above the console).
 

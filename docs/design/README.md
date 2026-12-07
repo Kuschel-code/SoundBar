@@ -8,6 +8,10 @@ Drafts for approval before the interface is built (brief 0c). All drafts are on 
 
 **Decision (2026-12-06, supersedes the one below): there is ONE console design.** Every track is a row from left to right (picture of what plays on it, name, horizontal level bar with the fader on it, M/S); a click on a track opens its settings on the right. The three designs A/B/C and the design choice on the welcome screen were removed. The text below is kept as history.
 
+The track rows use flat surfaces and a single selection marker. An app input displays artwork and metadata from the matching Windows media session. The cover, title, artist and timeline stay with the track while it is paused, when Windows reports that session. The inspector still opens on the right. On narrow screens the media directly precedes the fader in the same track row.
+
+First-run setup opens in SoundBar after the Windows installer launches it. Pressing the round button releases a drop from the tap and sends ripples from the point of impact. With reduced motion enabled, the button advances straight to language selection. The last step suggests real audio devices from Windows and lets the user confirm or replace them. The App Manager uses a searchable list with a separate detail pane for actions, permissions and changes.
+
 **Decision (2026-12-05, history):** all three console designs are built. The user picks one on the welcome screen at the first start (setting `ui.console_design`, default A) and can switch at any time in the settings. The App Manager look applies to all of them.
 
 | Draft | Content | Status |

@@ -5,7 +5,7 @@
 
 import { createServer } from 'node:http';
 import { createHash } from 'node:crypto';
-import { readFileSync, existsSync } from 'node:fs';
+import { readFileSync, readdirSync, existsSync } from 'node:fs';
 import { join, extname, normalize } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -45,7 +45,7 @@ const allKeys = () => {
     for (let b = 0; b < BUSES; b++) keys.push(`strip[${s}].route[${b}]`, `strip[${s}].layer[${b}]`);
   }
   for (let b = 0; b < BUSES; b++) for (const f of ['type', 'label', 'gain', 'mute', 'mono', 'out.device']) keys.push(`bus[${b}].${f}`);
-  keys.push('recorder.bus', 'ui.console_design', 'ui.theme', 'ui.accent', 'ui.scale', 'ui.density', 'app.language', 'engine.sr', 'engine.sr_source');
+  keys.push('recorder.bus', 'ui.console_design', 'ui.theme', 'ui.accent', 'ui.scale', 'ui.density', 'ui.welcome_done', 'app.language', 'engine.sr', 'engine.sr_source');
   return keys;
 };
 // Parameter model (build/generated/params.json from model/generate.py) for defaults and the schema op.
@@ -119,12 +119,16 @@ function i18n(requested) {
 }
 
 // ─── Apps (from the English catalog) ─────────────────────────────────────────
-const appState = new Map([['sb.macro-buttons', { state: 'installed', enabled: true, installed: '1.2.0' }], ['sb.device-checker', { state: 'installed', enabled: true, installed: '1.0.3' }]]);
+const appState = new Map();
+const packages = readdirSync(join(ROOT, 'apps'), { withFileTypes: true }).filter((entry) => entry.isDirectory() && entry.name.startsWith('sb.'))
+  .map(({ name: id }) => {
+    const manifest = readFileSync(join(ROOT, 'apps', id, 'app.toml'), 'utf8');
+    return { id, category: /^category\s*= "([^"]+)"/m.exec(manifest)?.[1] || 'tools' };
+  });
 function apps() {
   const base = load('en.json').strings;
-  const ids = Object.keys(base).filter((k) => /^app\.sb\.[a-z0-9-]+$/.test(k)).map((k) => k.slice(4));
-  return { ok: true, signed: true, apps: ids.map((id) => ({ id, name: base['app.' + id], summary: base['app.' + id + '.summary'], category: 'tools',
-    latest: '1.0.0', size: 1.5e6, permissions: ['control.read'], ...(appState.get(id) || { state: 'available' }) })) };
+  return { ok: true, signed: true, apps: packages.map(({ id, category }) => ({ id, name: base['app.' + id], summary: base['app.' + id + '.summary'], category,
+    latest: '1.0.0', size: 1800, ...(appState.get(id) || { state: 'available' }) })) };
 }
 
 // ─── WebSocket ───────────────────────────────────────────────────────────────
@@ -174,7 +178,9 @@ function handle(req, client) {
       }
       return { ...r, applied };
     }
-    case 'status': return { ...r, running: true, api: 'mock', sample_rate: 48000, strips: STRIPS, buses: BUSES, master: { device: 'Mock speakers', buffer: 480 }, recordings_dir: 'C:\\Program Files\\SoundBar\\Recordings' };
+    case 'status': return { ...r, running: true, api: 'mock', sample_rate: 48000, strips: STRIPS, buses: BUSES, analyzer_buses: 16,
+      apps: [...appState].filter(([, a]) => a.state === 'installed' && a.enabled).map(([id]) => id),
+      master: { device: 'Mock speakers', buffer: 480 }, recordings_dir: 'C:\\Program Files\\SoundBar\\Recordings' };
     case 'devices': return { ...r, devices: [
       { id: 'mock:out:v', name: 'Voicemeeter VAIO3 Input', dir: 'out', default: true, api: 'wasapi', virtual: true, kind: 'line', bus: 'virtual' },
       { id: 'mock:out:0', name: 'Speakers (Realtek Audio)', dir: 'out', api: 'wasapi', kind: 'speakers', bus: 'onboard' },
@@ -187,7 +193,7 @@ function handle(req, client) {
     case 'now_playing': {
       const t = (Date.now() / 1000) % 120;
       const on = (Date.now() / 1000) % 40 < 28;
-      return { ...r, available: true, playing: on, title: 'Hidden in Shadow', artist: 'Mos Elian', app: 'Spotify.exe', track: 'mock', position: t, duration: 120, has_thumb: true,
+      return { ...r, available: true, active: true, playing: on, title: 'Hidden in Shadow', artist: 'Mos Elian', app: 'Spotify.exe', track: 'mock', position: t, duration: 120, has_thumb: true,
                ...(req.thumb ? { thumb: 'data:image/svg+xml;utf8,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64"><rect width="64" height="64" fill="#2a3a4a"/><circle cx="32" cy="26" r="12" fill="#9ab"/><rect x="14" y="42" width="36" height="22" rx="10" fill="#789"/></svg>') } : {}) };
     }
     case 'meters': {
@@ -232,7 +238,13 @@ function handle(req, client) {
     }
     case 'apps': return { ...r, ...apps() };
     case 'apps_refresh': return r;
-    case 'app_install': appState.set(req.app, { state: 'installed', enabled: true, installed: '1.0.0' }); return r;
+    case 'app_install': {
+      if (!packages.some((a) => a.id === req.app)) return { ...r, ok: false, error: 'app not in the catalog' };
+      const state = appState.get(req.app);
+      appState.set(req.app, { ...state, state: state?.state || 'available', busy: true });
+      setTimeout(() => appState.set(req.app, { state: 'installed', busy: false, enabled: state?.enabled ?? true, installed: '1.0.0' }), 1100);
+      return r;
+    }
     case 'app_remove': appState.delete(req.app); return r;
     case 'app_enable': appState.set(req.app, { ...appState.get(req.app), enabled: !!req.enabled }); return r;
     default: return { ...r, ok: false, error: 'unknown op: ' + req.op };

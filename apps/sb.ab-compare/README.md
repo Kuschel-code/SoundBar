@@ -1,6 +1,6 @@
 # A/B Compare
 
-Store two settings of an EQ or effect and compare them with one click.
+Save and compare two equalizer settings.
 
 Two memories (A and B) for the equalizer: switch between them with one click and compare (Equalizer page).
 

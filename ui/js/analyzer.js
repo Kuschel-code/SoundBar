@@ -22,7 +22,8 @@ export function renderAnalyzer(scope, ctx) {
   let size = 4096;
   let busy = false;
   const peaks = new Array(BANDS).fill(LOW);
-  const select = h('select', { class: 'sb-sel', 'aria-label': t('app.sb.analyzer') }, buses.map((b) => h('option', { value: String(b.index) }, busName(store, b))));
+  const supported = buses.filter((b) => b.index < (ctx.status.analyzer_buses ?? 16));
+  const select = h('select', { class: 'sb-sel', 'aria-label': t('app.sb.analyzer') }, supported.map((b) => h('option', { value: String(b.index) }, busName(store, b))));
   const sizeSel = h('select', { class: 'sb-sel', 'aria-label': 'FFT' }, SIZES.map((s) => h('option', { value: String(s) }, `FFT ${s}`)));
   sizeSel.value = String(size);
   select.addEventListener('change', () => { bus = Number(select.value); peaks.fill(LOW); });

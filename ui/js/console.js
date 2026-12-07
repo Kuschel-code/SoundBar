@@ -5,7 +5,7 @@ import { paramRows } from './forms.js';
 import { h, Scope } from './dom.js';
 import { t, tp, enumLabel, paramLabel } from './i18n.js';
 import { levelBar, toggle, hfader, hmeter, fmtDb } from './controls.js';
-import { onMedia, mediaPosition } from './nowplaying.js';
+import { onMedia, mediaMatchesDevice, mediaPosition } from './nowplaying.js';
 import { deviceLabel } from './devicelabels.js';
 import { hasApp } from './features.js';
 
@@ -225,38 +225,64 @@ export function deviceSelect(scope, store, key, devices, dir, { allowDefault = f
 
 // ─── The console: tracks from left to right, click one to set it up ─────────
 
-const initialOf = (text) => (String(text || '?').replace(/\(.*$/, '').trim()[0] || '?').toUpperCase();
+const initialOf = (text) => text.replace(/\(.*$/, '').trim().slice(0, 1).toUpperCase();
+const trackTime = (seconds) => {
+  const n = Math.floor(seconds);
+  return `${Math.floor(n / 60)}:${String(n % 60).padStart(2, '0')}`;
+};
+
+function sourceIcon(kind) {
+  const d = kind === 'strip' ? 'M9 10V6a3 3 0 0 1 6 0v4a3 3 0 0 1-6 0zm-3-1v1a6 6 0 0 0 12 0V9m-6 7v5m-3 0h6' : 'M4 9h4l5-4v14l-5-4H4zm12-1a6 6 0 0 1 0 8m2-10a9 9 0 0 1 0 12';
+  return h('svg', { viewBox: '0 0 24 24', width: 23, height: 23, 'aria-hidden': 'true' },
+    h('path', { d, fill: 'none', stroke: 'currentColor', 'stroke-width': 1.5, 'stroke-linecap': 'round', 'stroke-linejoin': 'round' }));
+}
 
 // What a track shows on its left: when the program that feeds it is playing something, its cover, title and artist
 // (with a progress line); otherwise the program or device it is fed from.
 function mediaBlock(ctx, kind, item) {
   const { store } = ctx;
-  const art = h('div', { class: 'sb-track-art' });
-  const line1 = h('div', { class: 'sb-media-title sb-ellipsis' });
+  const art = h('div', { class: 'sb-track-art', 'aria-hidden': 'true' });
+  const line1 = h('div', { class: 'sb-media-title sb-ellipsis', id: `media-${kind}-${item.index}` });
   const line2 = h('div', { class: 'sb-media-sub sb-ellipsis' });
   const fill = h('i');
-  const el = h('div', { class: 'sb-media' }, art, h('div', { class: 'sb-media-text' }, line1, line2, h('div', { class: 'sb-media-bar' }, fill)));
-  let media = { playing: false };
+  const time = h('span', { class: 'sb-media-time sb-mono', 'aria-hidden': 'true' });
+  const progress = h('div', { class: 'sb-media-bar', role: 'progressbar', 'aria-labelledby': line1.id, 'aria-valuemin': 0 }, fill);
+  const timeline = h('div', { class: 'sb-media-timeline' }, progress, time);
+  const el = h('div', { class: 'sb-media' }, art, h('div', { class: 'sb-media-text' }, line1, line2, timeline));
+  let media = null, matched = null, artwork = '';
   const deviceKey = kind === 'strip' ? `strip[${item.index}].in.device` : `bus[${item.index}].out.device`;
+  const tick = () => {
+    if (!matched || !(matched.duration > 0)) return;
+    const position = mediaPosition(matched);
+    const elapsed = trackTime(position);
+    const total = trackTime(matched.duration);
+    fill.style.setProperty('--p', String(position / matched.duration));
+    progress.setAttribute('aria-valuenow', String(Math.floor(position)));
+    progress.setAttribute('aria-valuemax', String(Math.floor(matched.duration)));
+    time.textContent = `${elapsed} / ${total}`;
+  };
   const redraw = () => {
     const d = String(store.get(deviceKey, '') || '');
     const label = d ? (ctx.devices.find((x) => x.id === d)?.name || d.replace(/^app:/, '')) : '';
-    const stem = d.startsWith('app:') ? d.slice(4).replace(/\.exe$/i, '').toLowerCase() : '';
-    const on = !!(media.playing && stem && String(media.app || '').toLowerCase().includes(stem));
-    art.replaceChildren();
-    art.classList.toggle('has-cover', on && !!media.cover);
-    if (on && media.cover) art.append(h('img', { src: media.cover, alt: '', draggable: 'false' }));
-    else art.append(h('span', null, kind === 'strip' ? (label ? initialOf(label) : '·') : item.short));
-    el.classList.toggle('playing', on);
-    line1.textContent = on ? media.title : (label || (kind === 'strip' ? t('ui.console.no_device') : ''));
-    line2.textContent = on ? media.artist : (kind === 'strip' && label && d.startsWith('app:') ? t('ui.console.group_programs') : '');
-    el._on = on;
+    matched = media && mediaMatchesDevice(d, media.app) ? media : null;
+    const fallback = d.startsWith('app:') && label ? initialOf(label) : '';
+    const cover = matched?.cover;
+    const identity = cover || `source:${fallback}`;
+    if (artwork !== identity) {
+      artwork = identity;
+      const source = () => fallback ? h('span', null, fallback) : sourceIcon(kind);
+      const image = cover ? h('img', { src: cover, alt: '', draggable: 'false', onerror: () => art.replaceChildren(source()) }) : source();
+      art.replaceChildren(image);
+    }
+    el.classList.toggle('has-media', !!matched);
+    el.classList.toggle('playing', !!matched?.playing);
+    line1.title = line1.textContent = matched?.title || label || t('ui.console.no_device');
+    line2.title = line2.textContent = matched ? (matched.artist || label) : '';
+    line2.hidden = !line2.textContent;
+    timeline.hidden = !(matched?.duration > 0);
+    tick();
   };
   redraw();
-  const tick = () => {
-    if (el._on && media.duration > 0) fill.style.setProperty('--p', String(mediaPosition(media) / media.duration));
-    else fill.style.setProperty('--p', '0');
-  };
   return { el, redraw, deviceKey, tick, setMedia: (m) => { media = m; redraw(); } };
 }
 

@@ -5,7 +5,7 @@
 
 id          = "sb.vm-import"
 name        = "Voicemeeter Import"
-summary     = "Takes over settings from a Voicemeeter settings file (XML) and shows what could not be mapped."
+summary     = "Import supported settings from a Voicemeeter XML file and review unmapped values."
 category    = "tools"
 publisher   = "SoundBar"
 license     = "see repository"

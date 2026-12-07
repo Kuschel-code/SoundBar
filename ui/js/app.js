@@ -39,11 +39,23 @@ let page = pages.includes(location.hash.slice(1)) ? location.hash.slice(1) : 'co
 let scope = new Scope();
 let rendered = false;
 
+function updateNavigation(nav = root.querySelector('.sb-navs')) {
+  nav?.replaceChildren(...visiblePages().map((p) => h('a', { class: 'sb-nav', href: '#' + p, 'aria-current': p === page ? 'page' : null }, pageApp[p] ? t('app.' + pageApp[p]) : t('ui.nav.' + p))));
+}
+
+function showUpdateBadge(badge, version) {
+  if (!badge) return;
+  badge.hidden = !version;
+  badge.textContent = version ? `↑ ${version}` : '';
+  badge.title = version ? t('ui.update.available', { version }) : '';
+}
+
 function header() {
-  const nav = h('nav', { class: 'sb-navs', 'aria-label': 'SoundBar' },
-    visiblePages().map((p) => h('a', { class: 'sb-nav', href: '#' + p, 'aria-current': p === page ? 'page' : null }, pageApp[p] ? t('app.' + pageApp[p]) : t('ui.nav.' + p))));
+  const nav = h('nav', { class: 'sb-navs', 'aria-label': 'SoundBar' });
+  updateNavigation(nav);
   const state = h('span', { class: 'sb-conn sb-mono', role: 'status' });
-  const badge = updateLatest ? h('a', { class: 'sb-update-badge', href: '#settings', title: t('ui.update.available', { version: updateLatest }), onclick: () => { try { sessionStorage.setItem('sb-settings-tab', 'updates'); } catch { /* storage unavailable */ } } }, '↑ ' + updateLatest) : null;
+  const badge = h('a', { class: 'sb-update-badge', href: '#settings', onclick: () => { try { sessionStorage.setItem('sb-settings-tab', 'updates'); } catch { /* storage unavailable */ } } });
+  showUpdateBadge(badge, updateLatest);
   scope.add(conn.onState((s) => {
     state.textContent = s === 'open' ? `${ctx.status.sample_rate ?? ''} Hz · ${t('ui.status.engine_running')}` : t(s === 'connecting' ? 'ui.status.connecting' : 'ui.status.disconnected');
     state.dataset.state = s;
@@ -69,7 +81,7 @@ function render() {
   clear(root);
   let body;
   if (page === 'settings') body = renderSettings(scope, ctx);
-  else if (page === 'apps') body = renderApps(scope, ctx);
+  else if (page === 'apps') body = renderApps(scope, ctx, updateNavigation);
   else if (page === 'macros') body = renderMacros(scope, ctx);
   else if (page === 'eq') body = renderEq(scope, ctx);
   else if (page === 'analyzer' && hasApp(ctx, 'sb.analyzer')) body = renderAnalyzer(scope, ctx);
@@ -97,7 +109,7 @@ async function loadAll() {
   ctx.buses = info.buses;
   applyTheme(store);
   render();
-  // First start: welcome screen with the console design choice (only in the SoundBar window, or with ?welcome in a browser).
+  // First start in the SoundBar window, or with ?welcome in a browser for UI development.
   if (!store.get('ui.welcome_done', false) && (host() || params.has('welcome'))) showWelcome(ctx, () => render());
 }
 
@@ -108,7 +120,10 @@ async function pollUpdate() {
     if (conn.state === 'open') {
       const s = await conn.request('update', { action: 'status' });
       const latest = s.ok && s.available ? s.latest : '';
-      if (latest !== updateLatest) { updateLatest = latest; if (rendered) render(); }
+      if (latest !== updateLatest) {
+        updateLatest = latest;
+        showUpdateBadge(root.querySelector('.sb-update-badge'), latest);
+      }
     }
   } catch { /* offline */ }
   setTimeout(pollUpdate, 60000);

@@ -2,6 +2,10 @@
 
 Format: one section `## <version>` per release; the app workflow uses it as the release text.
 
+## 1.5.0
+
+- Corrected the App Manager descriptions for eight add-ons in all 30 languages. The descriptions now match the controls and formats available in SoundBar.
+
 ## 1.4.0
 
 - Texts of the new welcome screen (language, devices), device kinds, Equalizer, updates, categories and the Details switch in every language.

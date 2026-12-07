@@ -16,6 +16,7 @@
 
 #include "sb/app_package.hpp"
 #include "sb/apphost.hpp"
+#include "sb/engine/app_manager.hpp"
 #include "sb/error.hpp"
 #include "sb/sha256.hpp"
 #include "miniz.h"
@@ -287,6 +288,35 @@ TEST_CASE("AppHost: dependencies and compatibility") {
     const Files mod{{"engine/m.dll", "x"}};
     const std::string abi2 = make_manifest("sb.abi", "1.0.0", mod, "engine/m.dll", "", ">=2.0.0", {}, 2);
     CHECK(host.incompatibility(sb::AppManifest::parse(abi2)).has_value());
+    fs::remove_all(root);
+}
+
+TEST_CASE("App Manager offers the latest bundled language pack without a catalog") {
+    const fs::path root = fresh_dir("sb-apphost-bundled-language");
+    const fs::path bundled = root / "bundled-apps";
+    fs::create_directories(bundled);
+    const Files files{{"lang/de.json", "{}"}};
+    for (const std::string version : {"1.4.0", "1.5.0"}) {
+        auto manifest = nlohmann::json::parse(make_manifest("sb.language-pack", version, files, "", ""));
+        manifest["components"]["lang"] = {{"dir", "lang"}};
+        write_package(bundled / ("sb.language-pack-" + version + ".sbapp"), manifest.dump(), files);
+    }
+    sb::engine::AppManagerOptions opt;
+    opt.root = root / "apps";
+    opt.bundled_dir = bundled;
+    opt.host_version = "2.0.0";
+    sb::engine::AppManager manager(opt);
+    CHECK(manager.start().empty());
+    CHECK(manager.installed_ids().empty());
+    const auto offers = manager.list().at("apps");
+    REQUIRE(offers.size() == 1);
+    CHECK(offers[0].at("state") == "available");
+    CHECK(offers[0].at("latest") == "1.5.0");
+    REQUIRE(manager.install("sb.language-pack").empty());
+    CHECK(manager.list().at("apps")[0].at("installed") == "1.5.0");
+    CHECK(manager.language_dirs().size() == 1);
+    CHECK(manager.remove("sb.language-pack", false).empty());
+    CHECK(manager.list().at("apps")[0].at("state") == "available");
     fs::remove_all(root);
 }
 

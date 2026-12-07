@@ -1,5 +1,6 @@
 #include "sb/engine/app_manager.hpp"
 
+#include <algorithm>
 #include <chrono>
 
 #include "sb/catalog_client.hpp"
@@ -12,6 +13,14 @@ namespace fs = std::filesystem;
 namespace {
 double now_s() {
     return std::chrono::duration<double>(std::chrono::steady_clock::now().time_since_epoch()).count();
+}
+// The installer currently ships only the Language Pack. Its filename carries the bundled version.
+constexpr const char* kBundledLanguage = "sb.language-pack";
+std::optional<SemVer> bundled_version(const fs::path& path, const std::string& id) {
+    if (path.extension() != ".sbapp") return std::nullopt;
+    const std::string stem = path_to_utf8(path.stem());
+    const std::string prefix = id + "-";
+    return stem.starts_with(prefix) ? SemVer::parse(stem.substr(prefix.size())) : std::nullopt;
 }
 }  // namespace
 
@@ -60,37 +69,42 @@ void AppManager::supervise() {
 }
 
 std::string AppManager::refresh() {
-    if (!http_) return catalog_error_ = "downloading apps is not available on this platform";
-    const auto key = MinisignPublicKey::parse(opt_.release_pubkey);
-    if (!key) return catalog_error_ = "no release key built in – the catalog cannot be verified";
+    std::lock_guard<std::mutex> refresh_lock(refresh_mutex_);
     std::uint64_t seq;
     {
         std::lock_guard<std::mutex> lk(mutex_);
         seq = host_->catalog_sequence();
     }
     try {
+        if (!http_) throw Error("downloading apps is not available on this platform");
+        const auto key = MinisignPublicKey::parse(opt_.release_pubkey);
+        if (!key) throw Error("no release key built in – the catalog cannot be verified");
         CatalogClient client(*http_, *key, catalog_url_for(opt_.repo));
         Catalog c = client.fetch(seq);
         std::lock_guard<std::mutex> lk(mutex_);
         host_->set_catalog_sequence(c.sequence);
         catalog_ = std::move(c);
         catalog_error_.clear();
+        return {};
     } catch (const std::exception& e) {
         std::lock_guard<std::mutex> lk(mutex_);
         catalog_error_ = e.what();
+        return catalog_error_;
     }
-    return catalog_error_;
 }
 
 nlohmann::json AppManager::list() {
     std::lock_guard<std::mutex> lk(mutex_);
     const HostInfo hi = host_info();
+    const fs::path local_language = bundled_package(kBundledLanguage);
+    const auto local_version = bundled_version(local_language, kBundledLanguage);
     nlohmann::json apps = nlohmann::json::array();
     std::set<std::string> seen;
     auto add = [&](const std::string& id, const CatalogApp* ca) {
         nlohmann::json a = {{"id", id}};
         const auto inst = host_->installed().find(id);
         const CatalogVersion* best = ca != nullptr ? best_version(*ca, hi) : nullptr;
+        const bool local = id == kBundledLanguage && local_version && (!best || *local_version >= best->version);
         if (ca != nullptr) {
             a["name"] = ca->name;
             a["summary"] = ca->summary;
@@ -103,7 +117,17 @@ nlohmann::json AppManager::list() {
                 a["latest"] = newest->version.str();
             }
         }
-        if (best != nullptr) {
+        if (local) {
+            a["name"] = "Language Pack";
+            a["category"] = "tools";
+            a["publisher"] = "SoundBar";
+            a["latest"] = local_version->str();
+            a["bundled"] = true;
+            a.erase("needs");
+            std::error_code ec;
+            const auto size = fs::file_size(local_language, ec);
+            if (!ec) a["size"] = size;
+        } else if (best != nullptr) {
             a["latest"] = best->version.str();
             a["size"] = best->size;
             a["permissions"] = best->permissions;
@@ -121,9 +145,10 @@ nlohmann::json AppManager::list() {
                 a["publisher"] = ia.manifest.publisher;
                 a["permissions"] = ia.manifest.permissions;
             }
-            a["state"] = best != nullptr && compare(best->version, ia.version) > 0 ? "update" : "installed";
+            const auto* latest = local ? &*local_version : best ? &best->version : nullptr;
+            a["state"] = latest && *latest > ia.version ? "update" : "installed";
         } else {
-            a["state"] = best != nullptr ? "available" : "incompatible";
+            a["state"] = (local || best) ? "available" : "incompatible";
         }
         a["busy"] = busy_.count(id) != 0;
         apps.push_back(a);
@@ -131,6 +156,7 @@ nlohmann::json AppManager::list() {
     };
     if (catalog_)
         for (const auto& ca : catalog_->apps) add(ca.id, &ca);
+    if (local_version && seen.count(kBundledLanguage) == 0) add(kBundledLanguage, nullptr);
     for (const auto& [id, app] : host_->installed())
         if (seen.count(id) == 0) add(id, nullptr);
     nlohmann::json r = {{"ok", true}, {"apps", apps}, {"signed", catalog_.has_value()}, {"errors", last_errors_}};
@@ -146,18 +172,29 @@ nlohmann::json AppManager::list() {
 fs::path AppManager::bundled_package(const std::string& id) const {
     std::error_code ec;
     if (opt_.bundled_dir.empty() || !fs::is_directory(opt_.bundled_dir, ec)) return {};
-    for (const auto& f : fs::directory_iterator(opt_.bundled_dir, ec))
-        if (f.path().extension() == ".sbapp" && path_to_utf8(f.path().stem()).rfind(id + "-", 0) == 0) return f.path();
-    return {};
+    fs::path selected;
+    std::optional<SemVer> latest;
+    for (auto i = fs::directory_iterator(opt_.bundled_dir, ec); !ec && i != fs::directory_iterator{}; i.increment(ec)) {
+        const auto version = bundled_version(i->path(), id);
+        if (version && (!latest || *version > *latest) && i->is_regular_file(ec)) {
+            latest = version;
+            selected = i->path();
+        }
+    }
+    return selected;
 }
 
 std::string AppManager::install(const std::string& id) {
     {
         std::lock_guard<std::mutex> lk(mutex_);
-        if (!catalog_) {
-            // No catalog (offline): use the package that came with the installer, if there is one.
-            const fs::path file = bundled_package(id);
-            if (file.empty()) return catalog_error_.empty() ? "the catalog has not been loaded" : catalog_error_;
+        if (busy_.count(id) != 0) return {};
+        const std::string prefix = id + ": ";
+        std::erase_if(last_errors_, [&](const auto& e) { return e.starts_with(prefix); });
+        const auto* ca = catalog_ ? catalog_->find(id) : nullptr;
+        const auto* best = ca ? best_version(*ca, host_info()) : nullptr;
+        const fs::path file = (!catalog_ || id == kBundledLanguage) ? bundled_package(id) : fs::path{};
+        const auto local = bundled_version(file, id);
+        if (local && (!best || *local >= best->version)) {
             try {
                 host_->install(file, "");
                 for (const auto& e : host_->start_app(id, now_s()))
@@ -167,8 +204,8 @@ std::string AppManager::install(const std::string& id) {
             }
             return {};
         }
-        if (busy_.count(id) != 0) return {};
-        if (catalog_->find(id) == nullptr) return "app not in the catalog: " + id;
+        if (!catalog_) return catalog_error_.empty() ? "the catalog has not been loaded" : catalog_error_;
+        if (!ca) return "app not in the catalog: " + id;
         busy_.insert(id);
     }
     workers_.emplace_back([this, id] { worker(id); });
@@ -210,6 +247,7 @@ void AppManager::worker(std::string id) {
 
 std::string AppManager::remove(const std::string& id, bool keep_settings) {
     std::lock_guard<std::mutex> lk(mutex_);
+    if (busy_.count(id)) return "app installation in progress: " + id;
     try {
         host_->remove(id, keep_settings);
     } catch (const std::exception& e) {
@@ -220,6 +258,7 @@ std::string AppManager::remove(const std::string& id, bool keep_settings) {
 
 std::string AppManager::enable(const std::string& id, bool enabled) {
     std::lock_guard<std::mutex> lk(mutex_);
+    if (busy_.count(id)) return "app installation in progress: " + id;
     try {
         host_->set_enabled(id, enabled);
         if (enabled)
