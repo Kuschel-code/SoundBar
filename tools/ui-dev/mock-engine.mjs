@@ -219,8 +219,17 @@ function handle(req, client) {
     case 'now_playing': {
       const t = (Date.now() / 1000) % 120;
       const on = (Date.now() / 1000) % 40 < 28;
-      return { ...r, available: true, active: true, playing: on, title: 'Hidden in Shadow', artist: 'Mos Elian', app: 'Spotify.exe', track: 'mock', position: t, duration: 120, has_thumb: true,
-               ...(req.thumb ? { thumb: 'data:image/svg+xml;utf8,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64"><rect width="64" height="64" fill="#2a3a4a"/><circle cx="32" cy="26" r="12" fill="#9ab"/><rect x="14" y="42" width="36" height="22" rx="10" fill="#789"/></svg>') } : {}) };
+      const sessions = [
+        { active: true, playing: on, title: 'Hidden in Shadow', artist: 'Mos Elian', app: 'Spotify.exe', track: 'demo-spotify', position: t, duration: 120, has_thumb: true },
+        { active: true, playing: true, title: 'City Walk', artist: 'Demo Channel', app: 'OperaGX', track: 'demo-opera', position: t / 2, duration: 60, has_thumb: true },
+      ];
+      const cover = (track) => {
+        const color = track === 'demo-spotify' ? '#2a3a4a' : '#672f58';
+        return 'data:image/svg+xml;utf8,' + encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64"><rect width="64" height="64" fill="${color}"/><circle cx="32" cy="26" r="12" fill="#9ab"/><rect x="14" y="42" width="36" height="22" rx="10" fill="#789"/></svg>`);
+      };
+      if (req.track) return { ...r, track: req.track, ...(req.thumb && sessions.some((s) => s.track === req.track) ? { thumb: cover(req.track) } : {}) };
+      return { ...r, available: true, ...sessions[0], ...(req.sessions ? { sessions } : {}),
+        ...(req.thumb ? { thumb: cover(sessions[0].track) } : {}) };
     }
     case 'app_icon': return { ...r, icon: '' };
     case 'meters': {

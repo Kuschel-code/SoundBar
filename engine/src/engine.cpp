@@ -830,7 +830,7 @@ bool Engine::extra_op(const nlohmann::json& req, nlohmann::json& reply, ControlC
     else if (op == "soundboard") r = soundboard(req);
     else if (op == "now_playing") {
         now_playing_.start();  // the thread only runs once an interface asks what is playing
-        r = now_playing_.json(req.value("thumb", false));
+        r = now_playing_.json(req.value("thumb", false), req.value("track", std::string()), req.value("sessions", false));
     }
     else if (op == "update") {
         if (!updater_) {
