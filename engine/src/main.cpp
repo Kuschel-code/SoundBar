@@ -211,7 +211,7 @@ int main(int argc, char** argv) {
         if (!base.empty()) eo.lang_base = base / "en.json";
 #ifdef SB_I18N_DIR
         // Development build: the repository's i18n/ folder acts as an installed language pack.
-        if (fs::exists(fs::path(SB_I18N_DIR) / "languages.json")) eo.lang_dirs.push_back(SB_I18N_DIR);
+        if (base == fs::path(SB_I18N_DIR) && fs::exists(base / "languages.json")) eo.lang_dirs.push_back(base);
 #endif
     }
 
