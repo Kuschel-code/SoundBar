@@ -443,6 +443,9 @@ h3 { margin: 12px 0 4px; }
 .sb-tracks { display: flex; flex-direction: column; gap: 4px; }
 .sb-track-add { align-self: flex-start; }
 .sb-track-dialog { color: var(--text); background: var(--raised); border: 1px solid var(--line2); border-radius: 12px; width: min(440px, calc(100vw - 32px)); padding: 18px; }
+.sb-track-dialog:not([open]) { display: none; }
+.sb-track-dialog-fallback[open] { display: block; position: fixed; inset: 50% auto auto 50%; transform: translate(-50%, -50%); margin: 0; z-index: 81; }
+.sb-track-backdrop:not([hidden]) { position: fixed; inset: 0; background: rgb(0 0 0 / 55%); z-index: 80; }
 .sb-track-dialog::backdrop { background: rgb(0 0 0 / 55%); }
 .sb-track-dialog form { display: grid; gap: 12px; }
 .sb-track-dialog h2 { margin: 0; font-size: 16px; }

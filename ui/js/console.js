@@ -414,8 +414,18 @@ export function moveTrack(order, from, to, after) {
 function trackPicker(scope, ctx) {
   const { conn } = ctx;
   const title = t('ui.console.add_track');
-  const dialog = h('dialog', { class: 'sb-track-dialog', 'aria-label': title });
+  const dialog = h('dialog', { class: 'sb-track-dialog', role: 'dialog', 'aria-modal': 'true', 'aria-label': title });
   const button = h('button', { type: 'button', class: 'sb-btn sb-track-add', 'aria-label': title, 'data-focus': 'add-track' }, '＋ ', title);
+  const nativeModal = typeof dialog.showModal === 'function';
+  const backdrop = nativeModal ? null : h('div', { class: 'sb-track-backdrop', hidden: true, 'aria-hidden': 'true' });
+  const close = () => {
+    if (nativeModal) dialog.close();
+    else {
+      dialog.removeAttribute('open');
+      backdrop.hidden = true;
+      button.focus();
+    }
+  };
   const kinds = [
     ['input', 'ui.console.hardware_inputs'], ['app', 'ui.console.group_programs'],
     ['virtual_input', 'ui.console.virtual_inputs'], ['output', 'ui.console.outputs_a'], ['virtual_output', 'ui.console.virtual_outputs_b'],
@@ -425,7 +435,7 @@ function trackPicker(scope, ctx) {
   const endpoints = h('select', { class: 'sb-sel', size: 6, 'aria-label': t('ui.console.device') });
   const state = h('span', { class: 'sb-hint', role: 'status' });
   const add = h('button', { type: 'submit', class: 'sb-btn sb-primary' }, title);
-  const cancel = h('button', { type: 'button', class: 'sb-btn', onclick: () => dialog.close() }, t('ui.action.cancel'));
+  const cancel = h('button', { type: 'button', class: 'sb-btn', onclick: close }, t('ui.action.cancel'));
   const form = h('form', null, h('h2', null, title), kind, search, endpoints, state, h('div', { class: 'sb-track-dialog-actions' }, cancel, add));
   dialog.append(form);
   const filter = () => {
@@ -446,7 +456,23 @@ function trackPicker(scope, ctx) {
   scope.add(ctx.onDevices(filter));
   kind.addEventListener('change', filter);
   search.addEventListener('input', filter);
-  button.addEventListener('click', () => { filter(); dialog.showModal(); search.focus(); });
+  if (!nativeModal) {
+    dialog.classList.add('sb-track-dialog-fallback');
+    backdrop.addEventListener('click', close);
+    dialog.addEventListener('keydown', (event) => {
+      if (event.key === 'Escape') { event.preventDefault(); close(); }
+      if (event.key !== 'Tab') return;
+      const last = add.disabled ? cancel : add;
+      if (event.shiftKey && document.activeElement === kind) { event.preventDefault(); last.focus(); }
+      if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); kind.focus(); }
+    });
+  }
+  button.addEventListener('click', () => {
+    filter();
+    if (nativeModal) dialog.showModal();
+    else { backdrop.hidden = false; dialog.setAttribute('open', ''); }
+    search.focus();
+  });
   form.addEventListener('submit', async (event) => {
     event.preventDefault();
     add.disabled = true;
@@ -456,11 +482,11 @@ function trackPicker(scope, ctx) {
       if (!dialog.isConnected) return;
       if (!reply.ok) { state.textContent = reply.error; filter(); return; }
       ctx.console.selected = { kind: reply.kind, index: reply.index };
-      dialog.close();
+      close();
       await ctx.refreshLayout();
     } finally { ctx.console.adding = false; }
   });
-  return { button, dialog };
+  return { button, backdrop, dialog };
 }
 
 function designTracks(scope, ctx) {
@@ -555,7 +581,7 @@ function designTracks(scope, ctx) {
 
   drawInspector();
   return h('div', { class: 'sb-console sb-design-tracks' },
-    h('div', { class: 'sb-tracklist sb-scroll' }, picker.button, tracks, picker.dialog), inspector);
+    h('div', { class: 'sb-tracklist sb-scroll' }, picker.button, tracks, picker.backdrop, picker.dialog), inspector);
 }
 
 function recorderBar(scope, ctx) {
