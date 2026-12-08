@@ -923,17 +923,31 @@ nlohmann::json Engine::add_track(const nlohmann::json& request, const std::strin
     const auto token = [&](int index) { return std::string(output ? "bus:" : "strip:") + std::to_string(index) + ","; };
     std::string pinned = as_str(store_->get("ui.pinned_tracks"));
     const char* type = is_virtual ? "virtual" : kind == "app" ? "app" : "hardware";
-    int index = count;
+    int available = count, assigned = count;
+    const auto& values = store_->values();
     for (int i = 0; i < count; ++i) {
         const auto key = base(i);
         const auto current_device = as_str(store_->get(key + endpoint));
         const auto current_type = as_str(store_->get(key + ".type"));
         if (!id.empty() && id == current_device && type == current_type)
             return {{"ok", true}, {"kind", output ? "bus" : "strip"}, {"index", i}};
-        if (!(output && i == 0) && index == count && current_device.empty() && as_str(store_->get(key + ".label")).empty() &&
-            ("," + pinned).find("," + token(i)) == std::string::npos &&
-            (current_type == type || (!output && kind == "app" && current_type == "hardware"))) index = i;
+        if ((output && i == 0) || !current_device.empty()) continue;
+        if (output && is_virtual && current_type == "virtual") {
+            const auto open_bus = std::find_if(outputs_.begin(), outputs_.end(), [i](const auto& dev) { return dev.bus == i; });
+            if (open_bus != outputs_.end()) {
+                if (open_bus->dev->info().id == id) assigned = i;
+                continue;
+            }
+        }
+        if (available < count || ("," + pinned).find("," + token(i)) != std::string::npos ||
+            (current_type != type && (output || kind != "app" || current_type != "hardware"))) continue;
+        const auto parameter_prefix = key + ".";
+        auto param = values.lower_bound(parameter_prefix);
+        while (param != values.end() && param->first.starts_with(parameter_prefix) &&
+               (param->first == key + ".type" || param->first == key + endpoint)) ++param;
+        if (param == values.end() || !param->first.starts_with(parameter_prefix)) available = i;
     }
+    const int index = assigned < count ? assigned : available;
     if (index == count) {
         const char* layout_key = output ? (is_virtual ? "layout.b_buses" : "layout.a_buses") :
                                          (is_virtual ? "layout.virtual_inputs" : "layout.hw_inputs");
