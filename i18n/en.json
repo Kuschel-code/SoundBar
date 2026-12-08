@@ -1070,6 +1070,7 @@
   "param.ui.meter.rms_ms": "RMS window",
   "param.ui.meter.unit": "Display in",
   "param.ui.now_playing": "Show what is playing",
+  "param.ui.pinned_tracks": "Pinned tracks",
   "param.ui.scale": "Scaling",
   "param.ui.theme": "Theme",
   "param.ui.theme_file": "Custom theme (JSON)",

@@ -24,6 +24,7 @@
 #include "sb/engine/hotkeys.hpp"
 #include "sb/engine/midi_io.hpp"
 #include "sb/engine/now_playing.hpp"
+#include "sb/engine/recording_capture.hpp"
 #include "sb/engine/recording_preview.hpp"
 #include "sb/engine/updater.hpp"
 #include "sb/engine/mqtt_client.hpp"
@@ -148,7 +149,9 @@ private:
     std::unique_ptr<AudioApi> api_;
     std::vector<DeviceInfo> device_snapshot_;
     std::unique_ptr<AppManager> apps_;
-    Recorder recorder_;
+    RecordingCapture recorder_;
+    bool recorder_config_dirty_ = true;
+    void configure_recording();
     std::shared_ptr<RecordingPreview> recording_preview_;
     VbanIo vban_;
     void open_vban();
@@ -215,7 +218,6 @@ private:
         return vban_serial_;
     }
     std::filesystem::path midi_file() const { return opt_.state_file.empty() ? std::filesystem::path() : opt_.state_file.parent_path() / "midi.json"; }
-    std::atomic<int> rec_bus_{0};
     bool catalog_fetched_ = false;
 
     std::recursive_mutex lock_;  // serializes control access (store, control, device changes)

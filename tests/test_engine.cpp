@@ -370,3 +370,92 @@ TEST_CASE("Engine with null devices: control server end to end") {
     again.stop();
     fs::remove_all(state);
 }
+
+TEST_CASE("A take includes synchronized preroll and separate armed inputs") {
+    struct Contents {
+        std::vector<float> samples;
+        int channels = 0;
+    };
+    class MemoryWriter final : public sb::AudioFileWriter {
+    public:
+        explicit MemoryWriter(Contents& result) : result_(result) {}
+        bool open(const fs::path&, int, int channels, sb::SampleFormat, std::string&) override {
+            result_.channels = channels;
+            return true;
+        }
+        void write(const float* data, std::size_t frames) override {
+            result_.samples.insert(result_.samples.end(), data, data + frames * result_.channels);
+        }
+        void close() override {}
+        bool is_open() const override { return true; }
+        std::uint64_t frames() const override { return result_.samples.size() / static_cast<std::size_t>(result_.channels); }
+        const char* extension() const override { return ".wav"; }
+    private:
+        Contents& result_;
+    };
+
+    sb::MixerLayout layout;
+    layout.sample_rate = 32;
+    layout.max_block = 16;
+    layout.strip_channels = {1, 1};
+    layout.bus_channels = {2};
+    sb::Mixer mixer;
+    mixer.configure(layout);
+    sb::engine::RecordingCapture capture;
+    sb::engine::RecordingConfig config;
+    config.armed = {0, 1};
+    config.multitrack = true;
+    config.preroll_seconds = 1;
+    capture.configure(config, layout);
+    Contents primary, stems[2];
+    int stem = 0;
+
+    float first[]{0.1f, 0.2f}, second[]{0.3f, 0.4f}, mix[]{0.5f, 0.6f, 0.7f, 0.8f};
+    const float* strips[]{first, second};
+    float* buses[]{mix};
+    capture.capture(mixer, strips, buses, 2);
+    std::string error;
+    REQUIRE_MESSAGE(capture.start(fs::temp_directory_path() / "soundbar-memory-take-test.wav",
+        std::make_unique<MemoryWriter>(primary), [&]() { return std::make_unique<MemoryWriter>(stems[stem++]); },
+        sb::SampleFormat::float32, error), error);
+    first[0] = 0.11f;
+    second[0] = 0.31f;
+    mix[0] = 0.51f;
+    capture.capture(mixer, strips, buses, 1);
+    capture.stop();
+    REQUIRE(capture.files().size() == 3);
+    CHECK(capture.files()[1].stem().string().ends_with("_Track1"));
+    CHECK(capture.files()[2].stem().string().ends_with("_Track2"));
+    CHECK((primary.samples == std::vector<float>{0.5f, 0.6f, 0.7f, 0.8f, 0.51f, 0.6f}));
+    CHECK((stems[0].samples == std::vector<float>{0.1f, 0.2f, 0.11f}));
+    CHECK((stems[1].samples == std::vector<float>{0.3f, 0.4f, 0.31f}));
+}
+
+TEST_CASE("Composite patch selects individual inputs before or after their faders") {
+    sb::MixerLayout layout;
+    layout.smooth_ms = 0;
+    layout.strip_channels = {1, 2};
+    layout.bus_channels = {2};
+    sb::Mixer mixer;
+    mixer.configure(layout);
+    auto* bus = mixer.bus_dsp(0);
+    REQUIRE(bus);
+    bus->mode.store(static_cast<int>(sb::dsp::BusMode::composite));
+    mixer.set_composite_source(0, 3);
+    mixer.set_composite_source(1, 1);
+    mixer.set_strip_mute(0, true);
+    const float mono[] = {0.25f, 0.35f};
+    const float stereo[] = {0.11f, 0.12f, 0.21f, 0.22f};
+    const float* input[] = {mono, stereo};
+    float out[4]{};
+    float* outputs[] = {out};
+    mixer.process(input, outputs, 2);
+    CHECK(out[0] == doctest::Approx(0.12));
+    CHECK(out[1] == doctest::Approx(0.25));
+    CHECK(out[2] == doctest::Approx(0.22));
+    CHECK(out[3] == doctest::Approx(0.35));
+    mixer.set_composite_post(true);
+    mixer.process(input, outputs, 2);
+    CHECK(out[0] == doctest::Approx(0.12));
+    CHECK(out[1] == doctest::Approx(0.0));
+}

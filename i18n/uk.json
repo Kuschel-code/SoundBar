@@ -187,6 +187,8 @@
   "ui.console.group_devices": "Пристрої",
   "ui.console.group_programs": "Програми",
   "ui.console.add_track": "Додати доріжку",
+  "param.ui.track_order": "Перемістити доріжку",
+  "param.ui.pinned_tracks": "Закріплені доріжки",
   "ui.console.reorder_track": "Перемістити доріжку (Alt + ↑/↓)",
   "ui.console.hardware_inputs": "Апаратні входи",
   "ui.console.hint_default": "Подвійне клацання: типове значення",

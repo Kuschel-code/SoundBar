@@ -359,6 +359,7 @@ function stripInspector(scope, ctx, s) {
     h('h2', { class: 'sb-insp-title' }, stripName(store, s)),
     h('label', { class: 'sb-field' }, h('span', { class: 'sb-label' }, t('ui.console.device')), deviceSelect(scope, ctx, k('in.device'), 'in')),
     store.get(k('in.device'), '').startsWith('asio:') ? paramRows(scope, ctx, [k('in.asio_ch')], { arrays: true }) : null,
+    bind(scope, toggle(store, `recorder.arm[${s.index}]`, t('ui.settings.recorder_arm'))),
     h('div', { class: 'sb-label' }, t('ui.console.bus_assignment')),
     routeButtons(scope, store, s, buses),
     bind(scope, levelBar(store, k('gain'), { label: t('ui.console.fader') })),
@@ -553,10 +554,24 @@ function designTracks(scope, ctx) {
 
 function recorderBar(scope, ctx) {
   const { conn, store, hub, buses } = ctx;
-  const source = h('select', { class: 'sb-sel sb-rec-src', 'aria-label': paramLabel('recorder.bus') },
-    buses.map((b) => h('option', { value: b.index }, busName(store, b))));
-  source.addEventListener('change', () => store.set('recorder.bus', Number(source.value)));
-  scope.add(store.watch('recorder.bus', (v) => { source.value = String(v); }));
+  const source = h('select', { class: 'sb-sel sb-rec-src', 'aria-label': paramLabel('recorder.source') },
+    buses.map((b) => h('option', { value: `bus:${b.index}` }, busName(store, b))),
+    h('option', { value: 'strips' }, enumLabel('recorder.source', 'strips')),
+    h('option', { value: 'composite' }, enumLabel('recorder.source', 'composite')));
+  const showSource = () => {
+    const mode = store.get('recorder.source', 'bus');
+    source.value = mode === 'bus' ? `bus:${store.get('recorder.bus', 0)}` : mode;
+  };
+  source.addEventListener('change', async () => {
+    const mode = source.value;
+    if (mode.startsWith('bus:')) {
+      await store.set('recorder.bus', Number(mode.slice(4)));
+      await store.set('recorder.source', 'bus');
+    } else await store.set('recorder.source', mode);
+  });
+  scope.add(store.watch('recorder.bus', showSource));
+  scope.add(store.watch('recorder.source', showSource));
+  showSource();
   const tape = cassette(scope, { conn, hub }, source);
   const details = h('label', { class: 'sb-details-toggle' }, h('input', { type: 'checkbox', checked: ctx.details }), t('ui.console.details'));
   details.querySelector('input').addEventListener('change', (e) => {
@@ -581,13 +596,14 @@ function recorderBar(scope, ctx) {
 export function simplify(ctx) {
   const { store } = ctx;
   const live = (ctx.status.driver?.endpoints ?? 0) > 0 || (ctx.status.driver?.vb_cable ?? 0) > 0;
+  const pinned = new Set(String(store.get('ui.pinned_tracks', '')).split(','));
   const used = ctx.strips.filter((s) => !s.virtual && store.get(`strip[${s.index}].in.device`, ''));
   const strips = ctx.strips.filter((s) => (s.virtual ? live || store.get(`strip[${s.index}].in.device`, '') :
-    used.length === 0 || used.includes(s)) || ctx.console.selected?.kind === 'strip' && ctx.console.selected.index === s.index);
+    used.length === 0 || used.includes(s)) || pinned.has(`strip:${s.index}`));
   const hardware = ctx.buses.filter((b) => b.type !== 'virtual');
   const virtual = ctx.buses.filter((b) => b.type === 'virtual');
-  const buses = [...hardware.filter((b, i) => i === 0 || store.get(`bus[${b.index}].out.device`, '')),
-    ...virtual.filter((b, i) => i === 0 || live || store.get(`bus[${b.index}].out.device`, '') || ctx.console.selected?.kind === 'bus' && ctx.console.selected.index === b.index)];
+  const buses = [...hardware.filter((b, i) => i === 0 || store.get(`bus[${b.index}].out.device`, '') || pinned.has(`bus:${b.index}`)),
+    ...virtual.filter((b, i) => i === 0 || live || store.get(`bus[${b.index}].out.device`, '') || pinned.has(`bus:${b.index}`))];
   return { strips, buses };
 }
 
@@ -623,6 +639,10 @@ function scenesBar(scope, ctx) {
 export function renderConsole(scope, ctx) {
   let details = false;
   try { details = localStorage.getItem('sb-details') === '1'; } catch { /* storage unavailable */ }
+  ctx = { ...ctx,
+    strips: ctx.strips.filter((s) => ctx.store.get(`strip[${s.index}].visible`, true)),
+    buses: ctx.buses.filter((b) => ctx.store.get(`bus[${b.index}].visible`, true)),
+  };
   const allTracks = [
     ...ctx.strips.filter((s) => !s.virtual).map((s) => `strip:${s.index}`),
     ...ctx.strips.filter((s) => s.virtual).map((s) => `strip:${s.index}`),

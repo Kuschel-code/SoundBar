@@ -45,6 +45,7 @@
   {"kind": "parameter", "id": "app.remote_gain_cap", "name": "Limit remote gain to", "description": "Original: option \"limit to 0 dB\"; free value here", "group": "group.app", "unit": "dB", "range": [-60, 12]},
   {"kind": "parameter", "id": "app.tooltips", "name": "Context help (tooltips)", "group": "group.app"},
   {"kind": "parameter", "id": "ui.view", "name": "View", "group": "group.ui", "values": {"console": "Console", "simple": "Simple", "expert": "Expert", "compact": "Compact", "matrix": "Matrix", "cables": "Patch view"}},
+  {"kind": "parameter", "id": "ui.pinned_tracks", "name": "Pinned tracks", "group": "group.ui"},
   {"kind": "parameter", "id": "ui.track_order", "name": "Track order", "group": "group.ui"},
   {"kind": "parameter", "id": "ui.console_design", "name": "Console design", "description": "Chosen on the welcome screen at the first start; can be changed any time in the settings", "group": "group.ui", "values": {"strips": "A – channel strips", "matrix": "B – matrix", "focus": "C – focus"}},
   {"kind": "parameter", "id": "ui.welcome_done", "name": "Welcome screen seen", "description": "Set after the first-start welcome screen; turn off to see it again", "group": "group.ui"},

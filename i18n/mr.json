@@ -183,6 +183,8 @@
   "ui.console.group_devices": "डिव्हाइसेस",
   "ui.console.group_programs": "प्रोग्राम्स",
   "ui.console.add_track": "ट्रॅक जोडा",
+  "param.ui.track_order": "ट्रॅकचा क्रम बदला",
+  "param.ui.pinned_tracks": "पिन केलेले ट्रॅक",
   "ui.console.reorder_track": "ट्रॅकचा क्रम बदला (Alt + ↑/↓)",
   "ui.console.hardware_inputs": "हार्डवेअर इनपुट",
   "ui.console.hint_default": "डबल-क्लिक: डीफॉल्ट",

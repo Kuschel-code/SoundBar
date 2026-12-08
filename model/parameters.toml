@@ -64,6 +64,7 @@ tooltips           = { type = "bool", def = true, feat = "ui.tooltips", name = "
 [ui]
 _name = "Interface"
 view          = { type = "enum", values = { console = "Console", simple = "Simple", expert = "Expert", compact = "Compact", matrix = "Matrix", cables = "Patch view" }, def = "console", name = "View" }
+pinned_tracks = { type = "string", def = "", name = "Pinned tracks" }
 track_order = { type = "string", def = "", name = "Track order" }
 console_design = { type = "enum", values = { strips = "A – channel strips", matrix = "B – matrix", focus = "C – focus" }, def = "strips", name = "Console design", note = "Chosen on the welcome screen at the first start; can be changed any time in the settings" }
 welcome_done  = { type = "bool", def = false, name = "Welcome screen seen", note = "Set after the first-start welcome screen; turn off to see it again" }
@@ -483,7 +484,7 @@ sr_max         = { type = "int", unit = "Hz", def = 192000, range = [8000, 19200
 max_latency    = { type = "int", unit = "samples", def = 7168, range = [512, 32768], hard = [64, 65536], step = 1, presets = [1024, 2048, 3072, 4096, 7168, 8192, 16384, 32768], restart = "device", name = "Max latency" }
 loopback       = { type = "bool", def = true, name = "Loopback", assume = true }
 volume_control = { type = "bool", def = false, restart = "device", name = "Windows volume control" }
-asio_clients   = { type = "int", def = 4, range = [1, 4], hard = [1, 32], step = 1, feat = "drv.virtual_asio", name = "Concurrent ASIO clients" }
+asio_clients   = { type = "int", def = 4, range = [1, 4], step = 1, restart = "device", feat = "drv.virtual_asio", name = "Concurrent ASIO clients" }
 
 # ═════════════════════════════════════════════════════════════════════════════
 [cable]

@@ -1248,6 +1248,8 @@
   "ui.console.group_devices": "デバイス",
   "ui.console.group_programs": "プログラム",
   "ui.console.add_track": "トラックを追加",
+  "param.ui.track_order": "トラックを並べ替え",
+  "param.ui.pinned_tracks": "固定したトラック",
   "ui.console.reorder_track": "トラックを並べ替え (Alt + ↑/↓)",
   "ui.console.hardware_inputs": "ハードウェア入力",
   "ui.console.hint_default": "ダブルクリック: 既定値",

@@ -1250,6 +1250,8 @@
   "ui.console.group_devices": "Dispositivos",
   "ui.console.group_programs": "Programas",
   "ui.console.add_track": "Adicionar faixa",
+  "param.ui.track_order": "Mover faixa",
+  "param.ui.pinned_tracks": "Faixas fixadas",
   "ui.console.reorder_track": "Mover faixa (Alt + ↑/↓)",
   "ui.console.hardware_inputs": "Entradas de hardware",
   "ui.console.hint_default": "Clique duplo: padrão",

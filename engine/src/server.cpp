@@ -496,7 +496,7 @@ void Server::serve(std::shared_ptr<Connection> c) {
                     if (wop.rfind("pair_", 0) == 0) {
                         reply = c->master ? pairing(wreq) : nlohmann::json{{"ok", false}, {"error", "only the SoundBar window can pair devices"}};
                         if (wreq.contains("id")) reply["id"] = wreq["id"];
-                    } else if (!c->master && (wop.rfind("app", 0) == 0 || wop == "command")) {
+                    } else if (!c->master && (wop.rfind("app", 0) == 0 || wop == "command" || wop == "track_add")) {
                         // Paired devices may not install apps or run engine commands (docs/apps.md 6).
                         reply = {{"ok", false}, {"error", "not allowed from a remote device"}};
                         if (wreq.contains("id")) reply["id"] = wreq["id"];

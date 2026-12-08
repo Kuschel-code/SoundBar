@@ -50,7 +50,10 @@ public:
     ~Driver() {
         stop();
         disposeBuffers();
-        if (shm_ != nullptr) UnmapViewOfFile(shm_);
+        if (shm_ != nullptr) {
+            InterlockedExchange(reinterpret_cast<volatile LONG*>(&shm_->owner_pid), 0);
+            UnmapViewOfFile(shm_);
+        }
         if (map_ != nullptr) CloseHandle(map_);
         if (tick_ != nullptr) CloseHandle(tick_);
         --g_objects;
@@ -76,17 +79,42 @@ public:
 
     // IASIO
     ASIOBool init(void*) override {
-        map_ = OpenFileMappingW(FILE_MAP_ALL_ACCESS, FALSE, SB_ASIO_SHM_NAME);
-        if (map_ != nullptr) shm_ = static_cast<SbAsioShm*>(MapViewOfFile(map_, FILE_MAP_ALL_ACCESS, 0, 0, sizeof(SbAsioShm)));
-        if (shm_ == nullptr || shm_->magic != SB_ASIO_MAGIC || shm_->version != SB_ASIO_VERSION) {
-            std::strcpy(error_, "SoundBar is not running (start SoundBar first).");
-            return ASIOFalse;
+        if (shm_) return ASIOTrue;
+        const auto pid = static_cast<LONG>(GetCurrentProcessId());
+        bool engine_present = false;
+        for (int slot = 0; slot < SB_ASIO_CLIENTS; ++slot) {
+            const auto suffix = std::to_wstring(slot);
+            const auto name = SB_ASIO_SHM_PREFIX + suffix;
+            HANDLE map = OpenFileMappingW(FILE_MAP_ALL_ACCESS, FALSE, name.c_str());
+            if (!map) continue;
+            auto* shm = static_cast<SbAsioShm*>(MapViewOfFile(map, FILE_MAP_ALL_ACCESS, 0, 0, sizeof(SbAsioShm)));
+            if (shm && shm->magic == SB_ASIO_MAGIC && shm->version == SB_ASIO_VERSION) {
+                engine_present = true;
+                auto* owner = reinterpret_cast<volatile LONG*>(&shm->owner_pid);
+                LONG former = InterlockedCompareExchange(owner, pid, 0);
+                if (former != 0 && former != pid) {
+                    HANDLE process = OpenProcess(SYNCHRONIZE, FALSE, static_cast<DWORD>(former));
+                    const bool exited = process ? WaitForSingleObject(process, 0) == WAIT_OBJECT_0 : GetLastError() == ERROR_INVALID_PARAMETER;
+                    if (process) CloseHandle(process);
+                    if (exited && InterlockedCompareExchange(owner, pid, former) == former) former = 0;
+                }
+                if (former == 0) {
+                    shm->daw_active = 0;
+                    map_ = map;
+                    shm_ = shm;
+                    const auto tick = SB_ASIO_TICK_PREFIX + suffix;
+                    tick_ = OpenEventW(SYNCHRONIZE, FALSE, tick.c_str());
+                    return ASIOTrue;
+                }
+            }
+            if (shm) UnmapViewOfFile(shm);
+            CloseHandle(map);
         }
-        tick_ = OpenEventW(SYNCHRONIZE, FALSE, SB_ASIO_TICK_NAME);
-        return ASIOTrue;
+        std::strcpy(error_, engine_present ? "All SoundBar Virtual ASIO client slots are in use." : "Start SoundBar before connecting Virtual ASIO.");
+        return ASIOFalse;
     }
     void getDriverName(char* name) override { std::strcpy(name, "SoundBar Virtual ASIO"); }
-    long getDriverVersion() override { return 1; }
+    long getDriverVersion() override { return 2; }
     void getErrorMessage(char* s) override { std::strcpy(s, error_); }
     ASIOError start() override {
         if (callbacks_ == nullptr || shm_ == nullptr) return ASE_NotPresent;

@@ -205,6 +205,7 @@ public:
 
     void remove(int id) {
         IASIO* release = nullptr;
+        bool stop = false;
         {
             std::lock_guard<std::mutex> lk(mutex_);
             auto drop = [&](auto& v) { v.erase(std::remove_if(v.begin(), v.end(), [&](const auto& p) { return p.first == id; }), v.end()); };
@@ -213,10 +214,11 @@ public:
             if (!in_cbs_.empty() || !out_cbs_.empty() || drv_ == nullptr) return;
             release = drv_;
             drv_ = nullptr;
+            stop = running_;
+            running_ = false;
         }
         // Stop outside the lock: the driver waits for a running bufferSwitch, which takes the lock.
-        if (running_) release->stop();
-        running_ = false;
+        if (stop) release->stop();
         release->disposeBuffers();
         release->Release();
         std::lock_guard<std::mutex> lk(mutex_);
@@ -352,7 +354,13 @@ std::vector<DeviceInfo> asio_list() {
 
 std::unique_ptr<AudioDevice> asio_open(Direction dir, const DeviceConfig& cfg, std::string& error) {
     const std::string name = cfg.id.substr(5);
-    if (!AsioHost::get().load(name, cfg.sample_rate, cfg.buffer_frames, cfg.asio_limit, error)) return nullptr;
+    auto& host = AsioHost::get();
+    if (!host.load(name, cfg.sample_rate, cfg.buffer_frames, cfg.asio_limit, error)) return nullptr;
+    if ((dir == Direction::output && cfg.asio_first >= host.outs()) || (dir == Direction::input && host.ins() == 0)) {
+        error = "the ASIO device does not offer the selected channels";
+        host.remove(0);
+        return nullptr;
+    }
     DeviceInfo info;
     info.id = cfg.id;
     info.name = name + " (ASIO)";
