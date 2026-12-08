@@ -11,6 +11,8 @@
 
 #define SB_ASIO_SHM_PREFIX L"Local\\SoundBarAsio3Client"
 #define SB_ASIO_TICK_PREFIX L"Local\\SoundBarAsio3Tick"
+#define SB_ASIO_INSERT_SHM_PREFIX L"Local\\SoundBarAsio3Insert"
+#define SB_ASIO_INSERT_TICK_PREFIX L"Local\\SoundBarAsio3InsertTick"
 #define SB_ASIO_CLIENTS 4
 #define SB_ASIO_MAGIC 0x53414253u /* "SBAS" */
 #define SB_ASIO_VERSION 2u

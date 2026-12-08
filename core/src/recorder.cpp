@@ -31,6 +31,7 @@ bool Recorder::start(std::unique_ptr<AudioFileWriter> writer, const std::filesys
     map_.assign(ring_.capacity() * static_cast<std::size_t>(channels_), 0.0f);
     drain_.assign(map_.size(), 0.0f);
     overruns_.store(0);
+    elapsed_.store(0.0);
     file_ = file;
     active_.store(true);
     writer_ = std::thread([this] { writer_loop(); });
@@ -47,13 +48,11 @@ void Recorder::stop() {
     if (out_) {
         out_->write(drain_.data(), n);
         out_->close();
+        elapsed_.store(static_cast<double>(out_->frames()) / sample_rate_);
     }
 }
 
-double Recorder::seconds() const {
-    std::lock_guard<std::mutex> lk(mutex_);
-    return sample_rate_ > 0 && out_ ? static_cast<double>(out_->frames()) / sample_rate_ : 0.0;
-}
+double Recorder::seconds() const { return elapsed_.load(); }
 
 std::filesystem::path Recorder::file() const {
     std::lock_guard<std::mutex> lk(mutex_);
@@ -80,7 +79,10 @@ void Recorder::writer_loop() {
         std::this_thread::sleep_for(std::chrono::milliseconds(50));
         std::lock_guard<std::mutex> lk(mutex_);
         const std::size_t n = ring_.read(drain_.data(), ring_.fill());
-        if (out_) out_->write(drain_.data(), n);
+        if (out_) {
+            out_->write(drain_.data(), n);
+            elapsed_.store(static_cast<double>(out_->frames()) / sample_rate_);
+        }
     }
 }
 

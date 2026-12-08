@@ -4,6 +4,10 @@
 > captured directly (Windows process loopback, channel device "<program> (App)"), anything that plays on an
 > output can be captured ("<device> (Loopback)"), and for a virtual microphone SoundBar plays bus B1 into the
 > free, already signed **VB-CABLE** (vb-audio.com) automatically – apps record it from "CABLE Output".
+> Additional installed VB-CABLE A–D endpoints can carry separate mixes. Use **Add track** in the Console,
+> choose **Virtual outputs B**, and select an installed playback endpoint. Select the corresponding recording
+> endpoint in Discord, OBS, or your DAW. When left on automatic, B1 maps to VB-CABLE, B2 to Cable A,
+> B3 to Cable B, and so on. An explicit assignment reserves its endpoint and takes precedence.
 > The own driver below is kept for Windows test mode and for a publisher who signs it (needs a company/EV
 > certificate, see "Signing").
 

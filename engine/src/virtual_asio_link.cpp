@@ -11,12 +11,12 @@
 
 namespace sb::engine {
 
-bool VirtualAsioLink::open(int sample_rate, int clients) {
+bool VirtualAsioLink::open(int sample_rate, int clients, bool insert) {
     close();
     static_assert(SB_ASIO_CLIENTS == std::tuple_size_v<decltype(slots_)>);
     for (int i = 0; i < std::min(clients, SB_ASIO_CLIENTS); ++i) {
         const auto suffix = std::to_wstring(i);
-        const auto name = SB_ASIO_SHM_PREFIX + suffix;
+        const auto name = (insert ? SB_ASIO_INSERT_SHM_PREFIX : SB_ASIO_SHM_PREFIX) + suffix;
         HANDLE map = CreateFileMappingW(INVALID_HANDLE_VALUE, nullptr, PAGE_READWRITE, 0,
             static_cast<DWORD>(sizeof(SbAsioShm)), name.c_str());
         if (!map) break;
@@ -30,7 +30,7 @@ bool VirtualAsioLink::open(int sample_rate, int clients) {
         MemoryBarrier();
         shm->magic = SB_ASIO_MAGIC;
 
-        const auto tick = SB_ASIO_TICK_PREFIX + suffix;
+        const auto tick = (insert ? SB_ASIO_INSERT_TICK_PREFIX : SB_ASIO_TICK_PREFIX) + suffix;
         slots_[static_cast<std::size_t>(i)] = {map, CreateEventW(nullptr, FALSE, FALSE, tick.c_str()), shm};
     }
     return is_open();
@@ -71,7 +71,8 @@ void VirtualAsioLink::write(const float* x, int frames, int channels) {
     }
 }
 
-void VirtualAsioLink::read_add(float* x, int frames, int channels) {
+int VirtualAsioLink::read_add(float* x, int frames, int channels, bool full_block) {
+    int read = 0;
     for (auto& slot : slots_) {
         auto* shm = slot.shm;
         if (!shm || shm->daw_active == 0) {
@@ -85,22 +86,25 @@ void VirtualAsioLink::read_add(float* x, int frames, int channels) {
         }
         MemoryBarrier();
         const int n = static_cast<int>(std::min<long long>(frames, end - slot.read_pos));
+        if (full_block && n < frames) continue;
         for (int i = 0; i < n; ++i) {
             const auto at = static_cast<std::size_t>((slot.read_pos + i) % SB_ASIO_RING);
             for (int c = 0; c < channels && c < SB_ASIO_CH; ++c) x[i * channels + c] += shm->from_daw[c][at];
         }
         slot.read_pos += n;
+        read = std::max(read, n);
     }
+    return read;
 }
 
 }  // namespace sb::engine
 #else
 namespace sb::engine {
-bool VirtualAsioLink::open(int, int) { return false; }
+bool VirtualAsioLink::open(int, int, bool) { return false; }
 int VirtualAsioLink::active_clients() const { return 0; }
 void VirtualAsioLink::close() {}
 bool VirtualAsioLink::daw_active() const { return false; }
 void VirtualAsioLink::write(const float*, int, int) {}
-void VirtualAsioLink::read_add(float*, int, int) {}
+int VirtualAsioLink::read_add(float*, int, int, bool) { return 0; }
 }  // namespace sb::engine
 #endif

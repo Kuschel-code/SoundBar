@@ -190,8 +190,8 @@
 | `strip[].limit` | Limiter threshold<br><sub>+12 dB = practically off</sub> | 12 | −40 … 12 | −60 … 24 | 0.1 | dB |  | `strip.limiter` |  |
 | `strip[].limit_type` | Limiter type **A** | `yellow` | `yellow` · `green` | = |  |  |  | `strip.limiter` |  |
 | `strip[].limit_lookahead` | Lookahead (green) | 5 | 1 … 20 | 0.1 … 50 | 0.1 | ms |  | `strip.limiter` |  |
-| `strip[].asio_insert` | Patch insert (virtual ASIO)<br><sub>Original: patch.insert[] per input channel</sub> | off | on/off | = |  |  |  | `drv.virtual_asio` |  |
-| `strip[].asio_insert_tap` | Patch insert tap | `pre` | `pre` · `post` | = |  |  |  | `drv.virtual_asio` |  |
+| `strip[].asio_insert` | Patch insert (virtual ASIO)<br><sub>Original: patch.insert[] per input channel</sub> | off | on/off | = |  |  | device | `drv.virtual_asio` |  |
+| `strip[].asio_insert_tap` | Patch insert tap | `pre` | `pre` · `post` | = |  |  | device | `drv.virtual_asio` |  |
 | `strip[].apps_visible` | Visible apps in the app mixer | 4 | 4 … 32 | 1 … 256 | 1 |  |  | `strip.app_mixer` |  |
 
 ### Input (`strip.in`)

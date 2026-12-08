@@ -340,7 +340,8 @@ private:
 
 std::vector<DeviceInfo> asio_list() {
     std::vector<DeviceInfo> out;
-    for (const auto& d : drivers())
+    for (const auto& d : drivers()) {
+        if (d.name == "SoundBar Virtual ASIO" || d.name == "SoundBar Insert ASIO") continue;
         for (Direction dir : {Direction::output, Direction::input}) {
             DeviceInfo i;
             i.id = "asio:" + d.name;
@@ -349,11 +350,16 @@ std::vector<DeviceInfo> asio_list() {
             i.dir = dir;
             out.push_back(i);
         }
+    }
     return out;
 }
 
 std::unique_ptr<AudioDevice> asio_open(Direction dir, const DeviceConfig& cfg, std::string& error) {
     const std::string name = cfg.id.substr(5);
+    if (name == "SoundBar Virtual ASIO" || name == "SoundBar Insert ASIO") {
+        error = "select the SoundBar ASIO device in the external audio application";
+        return nullptr;
+    }
     auto& host = AsioHost::get();
     if (!host.load(name, cfg.sample_rate, cfg.buffer_frames, cfg.asio_limit, error)) return nullptr;
     if ((dir == Direction::output && cfg.asio_first >= host.outs()) || (dir == Direction::input && host.ins() == 0)) {

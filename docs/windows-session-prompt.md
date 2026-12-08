@@ -87,3 +87,22 @@ Important rules: never touch or print the private release key; no downloads with
 - Record audible audio from an output bus. The cassette reels turn during recording and playback. Stop, play the saved take in the cassette, pause, then record again with the same filename pattern. Both audio files should remain in the folder.
 - Check that the program icon is beside the meter on the right. Physical inputs have no app icon. If Windows identifies only the browser for a YouTube tab, the browser icon appears.
 - Play two programs with Windows media controls on different input tracks. Both tracks should keep their own titles and covers while they play. Pause one program and check that its progress stops while the other program continues.
+
+
+## Track, ASIO and recording checks
+
+- Add a microphone, an application, a hardware output and a virtual output with **Add track**. With the pointer
+  handle or Alt+Up/Down, move an output above an input. Restart SoundBar and check that the order and existing
+  device and bus assignments are restored. An added track keeps its ID when it moves.
+- Assign two different installed virtual audio cables to separate B buses. Send audio to one bus at a time and
+  verify that Discord and OBS receive only their assigned mixes. Disconnect and reconnect a cable and check the
+  other bus keeps its assignment. Use the already-installed signed cables for this check.
+- On a physical ASIO interface, patch a strip to a different hardware input, and send A1 and A2 to different
+  output channel pairs. Check that the selected channels are audible and the unselected channels are silent.
+  In **Settings → Engine**, edit the Composite patch and check each mapped channel on a bus set to Composite.
+- Open SoundBar Virtual ASIO from multiple DAWs. Verify that each receives B1 and the first virtual input carries
+  each DAW's output. Enable **Patch insert** on a strip, choose SoundBar Insert ASIO in a DAW, and route the
+  corresponding input/output channel pair through an effect. Check the pre- and post-FX taps and bypass on close.
+- In **Settings → Recorder**, arm two inputs, enable **Multitrack** and **Pre-recording**, then wait for the buffer
+  to fill. Record and stop. Check that the cassette plays the selected mix, and that both Track files begin at
+  the same time and contain only their respective inputs. Repeat with the same filename pattern.

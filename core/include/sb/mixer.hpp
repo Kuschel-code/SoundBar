@@ -24,6 +24,11 @@ struct MixerLayout {
 
 enum class BusMono : int { off = 0, mono = 1, swap = 2 };
 
+struct StripInsert {
+    void* context;
+    void (*process)(void*, std::size_t strip, bool after_effects, float*, int frames, int channels);
+};
+
 class Mixer {
 public:
     Mixer();
@@ -39,7 +44,7 @@ public:
 
     // Mix thread. strip_in[s]: interleaved input of strip s (frames × channels) or nullptr = silence;
     // bus_out[b]: interleaved output of bus b or nullptr = not needed. Frames may exceed max_block.
-    void process(const float* const* strip_in, float* const* bus_out, int frames);
+    void process(const float* const* strip_in, float* const* bus_out, int frames, const StripInsert* insert = nullptr);
 
     // External effects FX1/FX2 (mix thread, around process()): the return (stereo, interleaved) is mixed
     // into the buses by bus[].ret.fx1/fx2; the send is the sum of the strips' send.fx1/fx2 of the last call.

@@ -459,3 +459,37 @@ TEST_CASE("Composite patch selects individual inputs before or after their fader
     CHECK(out[0] == doctest::Approx(0.12));
     CHECK(out[1] == doctest::Approx(0.0));
 }
+
+TEST_CASE("Adding a track preserves existing mixer addresses after restart") {
+    const auto state = fs::temp_directory_path() / ("sb-layout-" + sb::engine::make_token());
+    sb::engine::EngineOptions options;
+    options.state_file = state / "state.json";
+    options.model_dir = model_dir;
+    options.api = "null";
+    sb::ControlClient client;
+    std::string err;
+    auto engine = std::make_unique<sb::engine::Engine>(options);
+    REQUIRE_MESSAGE(engine->start(err), err);
+    for (int i = 0; i < 5; ++i) {
+        const auto key = "strip[" + std::to_string(i) + "].label";
+        REQUIRE(engine->handle({{"op", "set"}, {"path", key}, {"value", "Reserved " + std::to_string(i)}}, client)["ok"] == true);
+    }
+    REQUIRE(engine->handle({{"op", "set"}, {"path", "strip[0].route[1]"}, {"value", true}}, client)["ok"] == true);
+    CHECK(engine->handle({{"op", "track_add"}, {"kind", "input"}, {"device", "null:out:0"}}, client)["ok"] == false);
+    const auto added = engine->handle({{"op", "track_add"}, {"kind", "input"}, {"device", "null:in:0"}}, client);
+    REQUIRE(added["ok"] == true);
+    CHECK(added["index"] == 8);
+    CHECK(engine->handle({{"op", "status"}}, client)["strips"] == 9);
+    const auto duplicate = engine->handle({{"op", "track_add"}, {"kind", "input"}, {"device", "null:in:0"}}, client);
+    CHECK(duplicate["index"] == 8);
+    engine->stop();
+    engine = std::make_unique<sb::engine::Engine>(options);
+    REQUIRE_MESSAGE(engine->start(err), err);
+    CHECK(engine->handle({{"op", "status"}}, client)["strips"] == 9);
+    const auto config = engine->handle({{"op", "get"}, {"paths", {"strip[0].route[1]", "strip[5].type", "strip[8].in.device"}}}, client)["values"];
+    CHECK(config["strip[0].route[1]"] == true);
+    CHECK(config["strip[5].type"] == "virtual");
+    CHECK(config["strip[8].in.device"] == "null:in:0");
+    engine->stop();
+    fs::remove_all(state);
+}

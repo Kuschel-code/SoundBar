@@ -18,6 +18,7 @@
 #include "sb/mixer_binding.hpp"
 #include "sb/engine/autoeq.hpp"
 #include "sb/utf8.hpp"
+#include "soundbar/sb_asio_shm.h"
 
 namespace sb::engine {
 namespace {
@@ -450,6 +451,22 @@ bool Engine::open_devices(std::string& error) {
         if (as_str(store_->get("bus[" + std::to_string(b) + "].type")) == "virtual") vasio_bus_ = b;
     if (vasio_strip_ >= 0 && vasio_bus_ >= 0 && vasio_.open(engine_rate_, as_int(store_->get("vaio[0].asio_clients"), 4)))
         strip_ptr_[static_cast<std::size_t>(vasio_strip_)] = strip_buf_[static_cast<std::size_t>(vasio_strip_)].data();
+
+    inserts_.assign(static_cast<std::size_t>(ns), {});
+    int patch_channels = 0;
+    for (int s = 0; s < ns && patch_channels < SB_ASIO_CH; ++s) {
+        const auto key = "strip[" + std::to_string(s) + "].";
+        if (!as_bool(store_->get(key + "asio_insert"), false)) continue;
+        const auto index = static_cast<std::size_t>(s);
+        const int channels = std::min(layout.strip_channels[index], SB_ASIO_CH - patch_channels);
+        inserts_[index] = {patch_channels, channels, as_str(store_->get(key + "asio_insert_tap")) == "post"};
+        patch_channels += channels;
+    }
+    if (patch_channels > 0 && insert_asio_.open(engine_rate_, 1, true)) {
+        const auto samples = static_cast<std::size_t>(max_block_) * SB_ASIO_CH;
+        insert_send_.resize(samples);
+        insert_return_.resize(samples);
+    }
     // Soundboard app: its sound is added to the last virtual strip.
     soundboard_.set_rate(engine_rate_);
     soundboard_strip_ = -1;
@@ -703,6 +720,7 @@ void Engine::close_devices() {
     for (auto& out : outputs_)
         if (out.dev) out.dev->stop();
     vasio_.close();
+    insert_asio_.close();
     if (bridge_.in_dev) bridge_.in_dev->stop();
     if (bridge_.out_dev) bridge_.out_dev->stop();
     bridge_ = Bridge{};
@@ -716,6 +734,18 @@ void Engine::close_devices() {
     outputs_.clear();
     std::fill(strip_port_.begin(), strip_port_.end(), nullptr);
     std::fill(bus_port_.begin(), bus_port_.end(), nullptr);
+}
+
+void Engine::patch_insert(std::size_t strip, bool after_effects, float* samples, int frames, int channels) {
+    const auto& route = inserts_[strip];
+    if (route.channels == 0 || route.after_effects != after_effects) return;
+    for (int i = 0; i < frames; ++i)
+        for (int c = 0; c < route.channels; ++c) {
+            const auto mapped = static_cast<std::size_t>(i * SB_ASIO_CH + route.first + c);
+            float& sample = samples[i * channels + c];
+            insert_send_[mapped] = sample;
+            if (insert_return_ready_) sample = insert_return_[mapped];
+        }
 }
 
 void Engine::mix_cycle(float* master_out, int frames, int channels) {
@@ -754,7 +784,16 @@ void Engine::mix_cycle(float* master_out, int frames, int channels) {
             if (!carried) std::fill(strip_buf_[ss].begin(), strip_buf_[ss].begin() + n * layout.strip_channels[ss], 0.0f);
             if (soundboard_.active()) soundboard_.mix_add(strip_buf_[ss].data(), n, layout.strip_channels[ss]);
         }
-        mixer_.process(strip_ptr_.data(), bus_ptr_.data(), n);
+        if (insert_asio_.daw_active()) {
+            std::fill_n(insert_send_.data(), n * SB_ASIO_CH, 0.0f);
+            std::fill_n(insert_return_.data(), n * SB_ASIO_CH, 0.0f);
+            insert_return_ready_ = insert_asio_.read_add(insert_return_.data(), n, SB_ASIO_CH, true) == n;
+            const StripInsert hook{this, [](void* context, std::size_t strip, bool post, float* samples, int frames, int ch) {
+                static_cast<Engine*>(context)->patch_insert(strip, post, samples, frames, ch);
+            }};
+            mixer_.process(strip_ptr_.data(), bus_ptr_.data(), n, &hook);
+            insert_asio_.write(insert_send_.data(), n, SB_ASIO_CH);
+        } else mixer_.process(strip_ptr_.data(), bus_ptr_.data(), n);
         for (int x = 0; x < 2; ++x) {
             ExtSlot& e = ext_[static_cast<std::size_t>(x)];
             const float* s = mixer_.ext_send(x);
@@ -1317,6 +1356,10 @@ nlohmann::json Engine::status() {
     for (const auto& out : outputs_)
         outs.push_back({{"bus", out.bus}, {"device", out.dev->info().name}, {"sample_rate", out.dev->sample_rate()},
                         {"underruns", out.port->underruns()}});
+    nlohmann::json insert_routes = nlohmann::json::array();
+    if (insert_asio_.is_open())
+        for (std::size_t s = 0; s < inserts_.size(); ++s)
+            if (inserts_[s].channels > 0) insert_routes.push_back({{"strip", s}, {"first", inserts_[s].first + 1}, {"channels", inserts_[s].channels}});
     if (recordings_dir_.empty()) recordings_dir_ = path_to_utf8(default_recordings_dir(opt_.install_dir));
     return {{"ok", true}, {"running", running_.load()}, {"api", api_ ? api_->name() : ""}, {"sample_rate", engine_rate_},
             {"recordings_dir", recordings_dir_}, {"apps", apps_ ? apps_->installed_ids() : nlohmann::json::array()},
@@ -1325,7 +1368,8 @@ nlohmann::json Engine::status() {
             {"inputs", ins}, {"outputs", outs},
             {"vban", {{"running", vban_.running()}, {"packets_in", vban_.packets_in()}, {"packets_out", vban_.packets_out()}}},
             {"driver", {{"endpoints", driver_endpoints_.load()}, {"vb_cable", cable_endpoints_.load()}}},
-            {"asio", {{"available", asio_available()}, {"virtual_link", vasio_.is_open()}, {"daw_active", vasio_.daw_active()}, {"clients", vasio_.active_clients()}}},
+            {"asio", {{"available", asio_available()}, {"virtual_link", vasio_.is_open()}, {"daw_active", vasio_.daw_active()}, {"clients", vasio_.active_clients()},
+                      {"insert_active", insert_asio_.daw_active()}, {"insert_routes", std::move(insert_routes)}}},
             {"mqtt", {{"on", mqtt_ != nullptr}, {"connected", mqtt_ && mqtt_->connected()}, {"error", mqtt_ ? mqtt_->last_error() : std::string()}}}};
 }
 

@@ -355,10 +355,13 @@ function trackRow(scope, ctx, kind, item, select) {
 function stripInspector(scope, ctx, s) {
   const { store, buses } = ctx;
   const k = (p) => `strip[${s.index}].${p}`;
+  const insert = ctx.status.asio?.insert_routes?.find((route) => route.strip === s.index);
   return [
     h('h2', { class: 'sb-insp-title' }, stripName(store, s)),
     h('label', { class: 'sb-field' }, h('span', { class: 'sb-label' }, t('ui.console.device')), deviceSelect(scope, ctx, k('in.device'), 'in')),
     store.get(k('in.device'), '').startsWith('asio:') ? paramRows(scope, ctx, [k('in.asio_ch')], { arrays: true }) : null,
+    ctx.status.asio?.available ? paramRows(scope, ctx, [k('asio_insert'), k('asio_insert_tap')]) : null,
+    insert ? h('output', { class: 'sb-hint' }, `SoundBar Insert ASIO · ${insert.first}–${insert.first + insert.channels - 1}`) : null,
     bind(scope, toggle(store, `recorder.arm[${s.index}]`, t('ui.settings.recorder_arm'))),
     h('div', { class: 'sb-label' }, t('ui.console.bus_assignment')),
     routeButtons(scope, store, s, buses),
@@ -447,12 +450,15 @@ function trackPicker(scope, ctx) {
   form.addEventListener('submit', async (event) => {
     event.preventDefault();
     add.disabled = true;
-    const reply = await conn.request('track_add', { kind: kind.value, device: endpoints.value });
-    if (!dialog.isConnected) return;
-    if (!reply.ok) { state.textContent = reply.error; filter(); return; }
-    ctx.console.selected = { kind: reply.kind, index: reply.index };
-    dialog.close();
-    await ctx.refreshLayout();
+    ctx.console.adding = true;
+    try {
+      const reply = await conn.request('track_add', { kind: kind.value, device: endpoints.value });
+      if (!dialog.isConnected) return;
+      if (!reply.ok) { state.textContent = reply.error; filter(); return; }
+      ctx.console.selected = { kind: reply.kind, index: reply.index };
+      dialog.close();
+      await ctx.refreshLayout();
+    } finally { ctx.console.adding = false; }
   });
   return { button, dialog };
 }

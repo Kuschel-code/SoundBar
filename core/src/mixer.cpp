@@ -174,7 +174,7 @@ void Mixer::set_composite_post(bool post) {
     if (auto* p = current()) p->composite_post.store(post, std::memory_order_relaxed);
 }
 
-void Mixer::process(const float* const* strip_in, float* const* bus_out, int frames) {
+void Mixer::process(const float* const* strip_in, float* const* bus_out, int frames, const StripInsert* insert) {
     rt_active_.store(kLoading, std::memory_order_seq_cst);
     Program* p = current_.load(std::memory_order_seq_cst);
     if (p == nullptr) {
@@ -242,7 +242,9 @@ void Mixer::process(const float* const* strip_in, float* const* bus_out, int fra
                 if (src >= 0 && src < static_cast<int>(p->strips.size()) && src != static_cast<int>(si))
                     duck_trigger = p->strips[static_cast<std::size_t>(src)]->chain.level_db();
             }
+            if (insert) insert->process(insert->context, si, false, pre, n, ch);
             s.chain.pre_fader(s.dsp, pre, n, ch, duck_trigger);
+            if (insert) insert->process(insert->context, si, true, pre, n, ch);
             for (int i = 0; i < n; ++i) {
                 const float g = s.fader.next();
                 for (int c = 0; c < ch; ++c) post[i * ch + c] = pre[i * ch + c] * g;

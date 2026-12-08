@@ -46,6 +46,7 @@ private:
     mutable std::mutex mutex_;
     std::filesystem::path file_;
     int sample_rate_ = 48000, channels_ = 2;
+    std::atomic<double> elapsed_{0.0};
 };
 
 // "SoundBar_{date}_{time}" → "SoundBar_2026-12-05_20-14-03" (local time).

@@ -37,7 +37,7 @@ Parameters with `assume = true` in `model/parameters.toml` belong to section B.
 | MQTT | – | QoS 0, no TLS (local broker) | a local broker in the same network; TLS needs a TLS library in the engine (E8) |
 | Macro buttons, hotkeys, Device Checker | apps | built into the engine and UI (page "Macros", settings "Device check"); the app catalog entries stay for later extras | they need the engine's control path and device access directly |
 | Kernel streaming (KS) | own API | not separately; WASAPI exclusive covers low-latency direct access | KS streaming duplicates what WASAPI exclusive already does on Windows 10/11 |
-| ASIO, virtual ASIO, ASIO Bridge | built in | built with the Steinberg ASIO SDK (licence accepted by the publisher 2026-12-06; the CI downloads the SDK, it is not in the repository). One ASIO driver at a time; one bus on an ASIO output. Virtual ASIO: 8 in (bus B1) / 8 out (first virtual input), one DAW at a time, engine clock | ASIO allows one driver per process; patch insert per channel is not built yet |
+| ASIO, virtual ASIO, ASIO Bridge | built in | built with the Steinberg ASIO SDK (licence accepted by the publisher 2026-12-06; the CI downloads the SDK, it is not in the repository). One hardware ASIO driver at a time, with channel maps for input strips and output buses. Up to four virtual ASIO clients share B1 and mix into the first virtual input. The separate Insert ASIO device maps up to eight channels from enabled strips. | The engine clock drives both virtual devices |
 | VBAN video | supported | FRAME sub-protocol (VBAN revision 13): the screen as JPG/PNG (GDI capture, WIC encoder, scaled to ≤ 1280 px wide); received frames are shown in the settings | – |
 | Recorder MP3 | – | through the Windows Media Foundation encoder (32/44.1/48 kHz, 128–320 kbps) | no own MP3 encoder (patents expired, but an encoder is large); FLAC is our own encoder |
 
@@ -65,7 +65,7 @@ Parameters with `assume = true` in `model/parameters.toml` belong to section B.
 | Intellipan modulation | x = chorus rate (0.2–2 Hz), y = chorus depth | listening comparison with the original |
 | Voice modeler formant | spectral tilt of the shifted voice (+12 st ≈ +9 dB above 1.5 kHz); pitch by two crossfaded 50 ms grains | listening comparison with the original |
 | Karaoke modes | K-m: mono L−R; K-1: L−R / R−L; K-2: like K-1 plus the centre below the lower limit; Kv: centre removed between the limits | listening comparison with the original |
-| Bus modes | Mix Down A = ITU-R BS.775 (−3 dB centre/surround), Mix Down B = surround −6 dB plus LFE; upmixes derive LFE with a 120 Hz low-pass; Left/Right Only copy one side to both; Composite currently passes through | measuring the original |
+| Bus modes | Mix Down A = ITU-R BS.775 (−3 dB centre/surround), Mix Down B = surround −6 dB plus LFE; upmixes derive LFE with a 120 Hz low-pass; Left/Right Only copy one side to both; Composite maps individual input channels before or after their faders | measuring the original |
 | Multiband compressor | 4 Linkwitz-Riley crossovers (24 dB/oct), per band compressor + limiter + soft distortion; link "adjacent" uses the largest reduction of the neighbours | original |
 
 ## C. Open questions for the client

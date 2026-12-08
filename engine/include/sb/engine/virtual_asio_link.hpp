@@ -9,14 +9,14 @@ namespace sb::engine {
 class VirtualAsioLink {
 public:
     ~VirtualAsioLink() { close(); }
-    bool open(int sample_rate, int clients);
+    bool open(int sample_rate, int clients, bool insert = false);
     void close();
     bool is_open() const { return slots_[0].shm != nullptr; }
     int active_clients() const;
     bool daw_active() const;
     // Mix thread, once per block: the bus for the DAW's inputs, and the DAW's outputs added into `strip`.
     void write(const float* interleaved, int frames, int channels);
-    void read_add(float* interleaved, int frames, int channels);
+    int read_add(float* interleaved, int frames, int channels, bool full_block = false);
 
 private:
     struct Slot {

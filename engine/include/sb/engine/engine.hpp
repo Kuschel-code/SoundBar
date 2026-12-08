@@ -192,6 +192,15 @@ private:
     void on_midi(const MidiMessage& m, bool from_vban = false);
     SerialBridge serial_;
     VirtualAsioLink vasio_;           // virtual ASIO driver: DAW ↔ first virtual strip / bus
+    VirtualAsioLink insert_asio_;
+    struct InsertRoute {
+        int first = 0, channels = 0;
+        bool after_effects = false;
+    };
+    std::vector<InsertRoute> inserts_;
+    std::vector<float> insert_send_, insert_return_;
+    bool insert_return_ready_ = false;
+    void patch_insert(std::size_t strip, bool after_effects, float* samples, int frames, int channels);
     int vasio_strip_ = -1, vasio_bus_ = -1;
     Soundboard soundboard_;
     int soundboard_strip_ = -1;                   // the last virtual strip carries the soundboard
