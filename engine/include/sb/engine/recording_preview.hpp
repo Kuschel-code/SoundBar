@@ -4,6 +4,7 @@
 #include <filesystem>
 #include <memory>
 #include <string>
+#include <vector>
 
 #include "sb/audio_file.hpp"
 
@@ -13,6 +14,7 @@ namespace sb::engine {
 struct RecordingPreview {
     std::filesystem::path file;
     std::string id;
+    std::vector<int> waveform;  // published with ready, normalized peak per time bucket
     std::atomic<bool> ready{false};
     ~RecordingPreview();
 };

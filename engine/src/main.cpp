@@ -86,6 +86,17 @@ pid_t open_desktop(int port, const std::string& token) {
     return child;
 }
 
+pid_t open_native_window(const fs::path& resources, const fs::path& state) {
+    auto binary = resources / "bin" / "soundbar-window";
+#ifdef __APPLE__
+    if (resources.parent_path().filename() == "Contents") binary = resources.parent_path() / "MacOS" / "soundbar-window";
+#endif
+    std::string program = binary.string(), directory = state.string();
+    char* args[] = {program.data(), directory.data(), nullptr};
+    pid_t child = 0;
+    return posix_spawn(&child, program.c_str(), nullptr, nullptr, args, environ) == 0 ? child : 0;
+}
+
 bool write_control(const fs::path& info, const std::string& json) {
     std::string staged = (info.parent_path() / "control.XXXXXX").string();
     const int fd = mkstemp(staged.data());
@@ -110,7 +121,7 @@ int usage() {
     std::cout << "soundbar-engine [--api auto|wasapi|native|null] [--port N] [--lan] [--model DIR] [--ui DIR] [--state-dir DIR]\n"
                  "                [--strips N] [--buses N] [--tone HZ] [--list-devices] [--version]\n";
 #ifndef _WIN32
-    std::cout << "                [--desktop] launches the browser interface\n";
+    std::cout << "                [--desktop|--browser] opens a mixer window or the browser\n";
 #endif
     return 2;
 }
@@ -128,7 +139,7 @@ int main(int argc, char** argv) {
     bool list_devices = false;
     bool no_catalog = false;
 #ifndef _WIN32
-    bool desktop = false, explicit_port = false;
+    bool desktop = false, browser_only = false, explicit_port = false;
 #endif
     const auto& bi = sb::build_info();
     eo.version = bi.version;
@@ -151,6 +162,7 @@ int main(int argc, char** argv) {
         }
 #ifndef _WIN32
         else if (a == "--desktop") desktop = true;
+        else if (a == "--browser") { desktop = true; browser_only = true; }
 #endif
         else if (a == "--lan") so.lan = true;
         else if (a == "--model") model_dir = sb::path_from_utf8(next());
@@ -253,6 +265,7 @@ int main(int argc, char** argv) {
                 try {
                     std::ifstream in(info);
                     const auto connection = nlohmann::json::parse(in);
+                    if (!browser_only && open_native_window(resources, state_dir)) return 0;
                     if (open_desktop(connection.at("port").get<int>(), connection.at("token").get<std::string>()) != 0) return 0;
                     break;
                 } catch (const nlohmann::json::exception&) {
@@ -313,8 +326,10 @@ int main(int argc, char** argv) {
     }
 #else
     if (!write_control(info, json)) { std::cerr << "ERROR: cannot write the SoundBar control file\n"; return 1; }
-    pid_t browser = desktop ? open_desktop(server.port(), so.token) : 0;
-    if (desktop && browser == 0) { fs::remove(info, ec); return 1; }
+    pid_t companion = desktop && !browser_only ? open_native_window(resources, state_dir) : 0;
+    bool native_window = companion > 0;
+    if (desktop && !companion) companion = open_desktop(server.port(), so.token);
+    if (desktop && companion == 0) { fs::remove(info, ec); return 1; }
 #endif
     const auto st = engine.status();
     std::cout << "SoundBar engine " << bi.version << " running: " << st["api"].get<std::string>() << ", " << st["sample_rate"].get<int>()
@@ -329,13 +344,28 @@ int main(int argc, char** argv) {
 #endif
     while (!g_stop.load() && !engine.shutdown_requested()) {
 #ifndef _WIN32
-        if (browser > 0 && waitpid(browser, nullptr, WNOHANG) == browser) browser = 0;
+        int exit_status = 0;
+        if (companion > 0 && waitpid(companion, &exit_status, WNOHANG) == companion) {
+            companion = 0;
+            if (native_window) {
+                native_window = false;
+                if (WIFEXITED(exit_status) && WEXITSTATUS(exit_status) == 0) break;
+                companion = open_desktop(server.port(), so.token);
+                if (companion == 0) break;
+            }
+        }
 #endif
         std::this_thread::sleep_for(std::chrono::milliseconds(100));
     }
 
     server.stop();
     engine.stop();
+#ifndef _WIN32
+    if (native_window && companion > 0) {
+        kill(companion, SIGTERM);
+        waitpid(companion, nullptr, 0);
+    }
+#endif
     fs::remove(info, ec);
     std::cout << "SoundBar engine stopped\n";
     return 0;

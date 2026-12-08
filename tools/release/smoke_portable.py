@@ -22,6 +22,10 @@ def main() -> None:
     macos = contents.is_dir()
     executable = contents / 'MacOS/soundbar-engine' if macos else root / 'bin/soundbar-engine'
     resources = contents / 'Resources' if macos else root
+    if macos:
+        subprocess.run([contents / 'MacOS/soundbar-window', '--check'], check=True)
+    else:
+        assert os.access(root / 'bin/soundbar-window', os.X_OK), 'native Linux window launcher missing'
     assert (resources / 'model/params.json').is_file(), 'installed model missing'
     assert (resources / 'ui/js/cassette.js').is_file(), 'cassette interface missing'
     assert list((resources / 'bundled-apps').glob('sb.language-pack-*.sbapp')), 'language package missing'

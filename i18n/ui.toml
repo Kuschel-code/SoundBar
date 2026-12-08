@@ -89,6 +89,7 @@ updates_count = { one = "{n} update", other = "{n} updates" }
 missing_for_profile = { one = "{n} app is missing for “{profile}”", other = "{n} apps are missing for “{profile}”" }
 
 [ui.console]
+device_unavailable = "Device unavailable"
 group_devices = "Devices"
 details = "Details"
 group_programs = "Programs"
@@ -133,6 +134,8 @@ hint_default = "Double-click: default"
 hint_value = "Right-click: enter a value"
 
 [ui.recorder]
+position = "Playback position"
+saving = "Saving recording …"
 title = "Recorder"
 record = "Record"
 play = "Play"

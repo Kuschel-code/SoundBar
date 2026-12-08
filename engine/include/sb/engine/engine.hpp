@@ -133,6 +133,7 @@ private:
     void load_state();
     void save_state();
     void saver_loop();
+    void update_devices(std::vector<DeviceInfo> devices);
     std::string command(const std::string& name, const nlohmann::json& args);
     bool extra_op(const nlohmann::json& req, nlohmann::json& reply, ControlClient& client);
     void on_param_change(const std::string& key, const nlohmann::json& value);
@@ -143,6 +144,7 @@ private:
     std::unique_ptr<Control> control_;
     Mixer mixer_;
     std::unique_ptr<AudioApi> api_;
+    std::vector<DeviceInfo> device_snapshot_;
     std::unique_ptr<AppManager> apps_;
     Recorder recorder_;
     std::shared_ptr<RecordingPreview> recording_preview_;

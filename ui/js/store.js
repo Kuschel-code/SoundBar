@@ -7,14 +7,22 @@ export class ParamStore {
     this.values = new Map();
     this.watchers = new Map();  // key → Set(fn)
     this.any = new Set();
+    this.live = new Map();
     conn.onEvent((ev) => {
-      if (ev.ev === 'changed') this.apply(ev.path, ev.value);
+      if (ev.ev !== 'changed') return;
+      const edit = this.live.get(ev.path);
+      if (edit) edit.committed = ev.value;
+      else this.apply(ev.path, ev.value);
     });
   }
 
   async load(patterns) {
     const r = await this.conn.request('get', { paths: patterns });
-    if (r.values) for (const [k, v] of Object.entries(r.values)) this.apply(k, v);
+    if (r.values) for (const [k, v] of Object.entries(r.values)) {
+      const edit = this.live.get(k);
+      if (edit) edit.committed = v;
+      else this.apply(k, v);
+    }
     return r;
   }
 
@@ -38,10 +46,38 @@ export class ParamStore {
 
   // Optimistic: the control shows the new value at once; the engine's reply carries the validated value.
   async set(key, value) {
+    if (this.live.has(key)) return this.setLive(key, value);
     this.apply(key, value);
     const r = await this.conn.request('set', { path: key, value });
     if (r.ok) this.apply(r.path, r.value);
     return r;
+  }
+
+  // Keep the thumb under the pointer and send only the newest continuous value per frame.
+  setLive(key, value) {
+    let edit = this.live.get(key);
+    if (edit) {
+      edit.value = value;
+      this.apply(key, value);
+      return edit.finished;
+    }
+    let resolve;
+    const finished = new Promise((done) => { resolve = done; });
+    edit = { value, committed: this.get(key), finished };
+    this.live.set(key, edit);
+    this.apply(key, value);
+    const schedule = (fn) => globalThis.requestAnimationFrame ? globalThis.requestAnimationFrame(fn) : setTimeout(fn, 16);
+    const send = async () => {
+      const sent = edit.value;
+      const reply = await this.conn.request('set', { path: key, value: sent });
+      if (reply.ok) edit.committed = reply.value;
+      if (sent !== edit.value) { schedule(send); return; }
+      this.live.delete(key);
+      this.apply(key, edit.committed);
+      resolve(reply);
+    };
+    schedule(send);
+    return finished;
   }
 
   watch(key, fn) {

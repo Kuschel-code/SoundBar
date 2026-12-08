@@ -11,10 +11,12 @@ Linux x86-64 (glibc 2.35 or later)
   Extract the archive and run ./SoundBar from the extracted folder.
   It uses the system ALSA library (libasound.so.2). The default device follows
   the machine's ALSA configuration, including a PipeWire or PulseAudio bridge
-  when installed. A desktop browser and xdg-open are needed for the launcher.
+  when installed. The native window uses GJS and the GTK 3 and WebKitGTK 4.1
+  introspection libraries. With those missing, the launcher opens the local
+  mixer in the default browser using xdg-open.
 
-Both editions open the local mixer in your default browser. Use Close in the
-console or Ctrl+C in the terminal to stop the background audio engine. The first
+Close the native window or use Ctrl+C in the terminal to stop the audio engine.
+Pass --browser to open the mixer in the browser instead. The first
 run offers the bundled language pack and lets you choose audio devices.
 Recordings default to Documents/SoundBar/Recordings.
 

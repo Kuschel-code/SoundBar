@@ -193,6 +193,11 @@ TEST_CASE("Engine with null devices: control server end to end") {
         REQUIRE(saved["ok"] == true);
         const auto preview_id = saved.at("preview").get<std::string>();
         REQUIRE_FALSE(preview_id.empty());
+        REQUIRE(saved.at("waveform").is_array());
+        CHECK(saved.at("waveform").size() <= 192);
+        bool audible = false;
+        for (const auto& peak : saved.at("waveform")) audible |= peak.get<int>() > 0;
+        CHECK(audible);
         const auto first_take = sb::path_from_utf8(saved.at("file").get<std::string>());
         REQUIRE(fs::file_size(first_take) > 0);
         const std::string url = "/recording-preview?id=" + preview_id;

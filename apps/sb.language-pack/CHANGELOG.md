@@ -2,6 +2,10 @@
 
 Format: one section `## <version>` per release; the app workflow uses it as the release text.
 
+## 1.8.0
+
+- Added recorder positioning and saving labels, plus device availability feedback, in all 30 languages.
+
 ## 1.7.0
 
 - Added the recorder's Pause control and playback error message in all 30 languages.

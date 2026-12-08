@@ -13,7 +13,7 @@ const ROOT = join(fileURLToPath(new URL('.', import.meta.url)), '..', '..');
 const UI = join(ROOT, 'ui');
 const I18N = join(ROOT, 'i18n');
 const port = Number(process.argv[process.argv.indexOf('--port') + 1]) || 41899;
-const TOKEN = 'dev';
+const TOKEN = process.env.SOUNDBAR_MOCK_TOKEN || 'dev';
 
 // ─── Parameters ──────────────────────────────────────────────────────────────
 const STRIPS = 8, BUSES = 8;
@@ -277,7 +277,9 @@ function handle(req, client) {
     case 'recorder': {
       if (req.action === 'start' && !rec.on) { rec.on = true; rec.t0 = Date.now(); rec.take++; }
       if (req.action === 'stop' && rec.on) { rec.seconds = (Date.now() - rec.t0) / 1000; rec.on = false; }
-      return { ...r, ...recorderState() };
+      const state = recorderState();
+      return { ...r, ...state, ...(state.preview ? { waveform: Array.from({ length: 96 }, (_, i) =>
+        Math.round(12 + 80 * Math.abs(Math.sin(i * 0.41) * Math.sin(i * 0.14)))) } : {}) };
     }
     case 'apps': return { ...r, ...apps() };
     case 'apps_refresh': return r;

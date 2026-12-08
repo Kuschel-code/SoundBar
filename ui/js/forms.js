@@ -3,7 +3,7 @@
 
 import { h } from './dom.js';
 import { t, paramLabel, enumLabel } from './i18n.js';
-import { host, pickFolder, pickFile } from './winchrome.js';
+import { hasFilePicker, pickFolder, pickFile } from './winchrome.js';
 
 const schemaCache = new Map();  // pattern → Promise<{key: spec}>
 
@@ -79,7 +79,7 @@ export function paramControl(scope, store, key, spec, { label = paramLabel(key) 
     return el;
   }
   const secret = /password|secret|token/.test(key);
-  if (type === 'path' && host()) return pathControl(scope, store, key, label);
+  if (type === 'path' && hasFilePicker()) return pathControl(scope, store, key, label);
   el = h('input', { type: secret ? 'password' : 'text', class: 'sb-in', 'aria-label': label, autocomplete: secret ? 'new-password' : 'off', spellcheck: 'false' });
   el.addEventListener('change', () => store.set(key, el.value));
   scope.add(store.watch(key, (v) => { if (document.activeElement !== el) el.value = v ?? ''; }));

@@ -385,7 +385,7 @@ void Server::serve(std::shared_ptr<Connection> c) {
             std::lock_guard<std::mutex> lk(c->write_mutex);
             c->subscribed = c->client;
         }
-        if (!c->master && op == "recorder") reply.erase("preview");
+        if (!c->master && op == "recorder") { reply.erase("preview"); reply.erase("waveform"); }
         if (!c->master && op == "meters" && reply.contains("recorder")) reply["recorder"].erase("preview");
         return reply;
     };

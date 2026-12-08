@@ -154,7 +154,8 @@ function triggerRow(scope, ctx, key, self) {
 export function deviceSelect(scope, ctx, key, dir, { allowDefault = false } = {}) {
   const { store, devices } = ctx;
   const wrap = h('div', { class: 'sb-combo' });
-  const button = h('button', { type: 'button', class: 'sb-sel sb-combo-btn', 'aria-haspopup': 'listbox', 'aria-expanded': 'false', 'aria-label': t('ui.console.device') });
+  const button = h('button', { type: 'button', class: 'sb-sel sb-combo-btn', 'data-focus': key,
+    'aria-haspopup': 'listbox', 'aria-expanded': 'false', 'aria-label': t('ui.console.device') });
   wrap.append(button);
   const entries = () => {
     const list = devices.filter((x) => x.dir === dir);
@@ -171,17 +172,20 @@ export function deviceSelect(scope, ctx, key, dir, { allowDefault = false } = {}
     const id = store.get(key, '') || '';
     const device = id && devices.find((d) => d.id === id && d.dir === dir);
     if (!id) button.textContent = t(allowDefault ? 'ui.console.default_device' : 'ui.console.no_device');
-    else button.textContent = device ? deviceLabel(device) + (device.kind !== 'program' && device.default ? ' *' : '') : id;
+    else button.textContent = device ? deviceLabel(device) + (device.kind !== 'program' && device.default ? ' *' : '') :
+      `${ctx.deviceNames?.get(`${dir}:${id}`) || id} · ${t('ui.console.device_unavailable')}`;
   };
   showCurrent();
   scope.add(store.watch(key, showCurrent));
-  scope.add(ctx.onDevices(showCurrent));
+  let redrawList = null;
+  scope.add(ctx.onDevices(() => { showCurrent(); redrawList?.(); }));
 
   let pop = null;
   const close = () => {
     if (!pop) return;
     pop.remove();
     pop = null;
+    redrawList = null;
     button.setAttribute('aria-expanded', 'false');
     document.removeEventListener('pointerdown', outside, true);
   };
@@ -189,14 +193,13 @@ export function deviceSelect(scope, ctx, key, dir, { allowDefault = false } = {}
   scope.add(close);
   button.addEventListener('click', () => {
     if (pop) { close(); return; }
-    const all = entries();
     const search = h('input', { type: 'search', class: 'sb-search', placeholder: t('ui.action.search'), 'aria-label': t('ui.action.search'), autocomplete: 'off' });
     const list = h('div', { class: 'sb-combo-list', role: 'listbox' });
     let active = 0;
     let shown = [];
     const draw = () => {
       const q = search.value.trim().toLowerCase();
-      shown = all.filter((e) => !q || (e.label + ' ' + e.id).toLowerCase().includes(q));
+      shown = entries().filter((e) => !q || (e.label + ' ' + e.id).toLowerCase().includes(q));
       active = Math.min(active, Math.max(0, shown.length - 1));
       let group = null;
       list.replaceChildren(...shown.flatMap((e, i) => {
@@ -209,6 +212,7 @@ export function deviceSelect(scope, ctx, key, dir, { allowDefault = false } = {}
       if (shown.length === 0) list.append(h('div', { class: 'sb-hint sb-combo-group' }, t('ui.apps.none')));
       list.querySelector('.on')?.scrollIntoView({ block: 'nearest' });
     };
+    redrawList = draw;
     search.addEventListener('input', () => { active = 0; draw(); });
     search.addEventListener('keydown', (e) => {
       if (e.key === 'ArrowDown') { active = Math.min(shown.length - 1, active + 1); draw(); e.preventDefault(); }
@@ -278,7 +282,8 @@ function mediaBlock(ctx, kind, item) {
   const redraw = () => {
     const d = String(store.get(deviceKey, '') || '');
     const info = ctx.devices.find((x) => x.id === d);
-    const label = d ? (info?.name || d.replace(/^app:/, '')) : '';
+    const dir = kind === 'strip' ? 'in' : 'out';
+    const label = d ? (info?.name || ctx.deviceNames?.get(`${dir}:${d}`) || d.replace(/^app:/, '')) : '';
     matched = mediaForDevice(d, media);
     appIcon.update(d, info, matched?.app);
     const fallback = d.startsWith('app:') && label ? initialOf(label) : '';
@@ -300,7 +305,7 @@ function mediaBlock(ctx, kind, item) {
     el.classList.toggle('has-media', !!matched);
     el.classList.toggle('playing', !!matched?.playing);
     const title = matched?.title || label || t('ui.console.no_device');
-    const subtitle = matched ? (matched.artist || label) : '';
+    const subtitle = matched ? (matched.artist || label) : d && !info ? t('ui.console.device_unavailable') : '';
     if (line1.textContent !== title) line1.title = line1.textContent = title;
     if (line2.textContent !== subtitle) line2.title = line2.textContent = subtitle;
     line2.hidden = !line2.textContent;

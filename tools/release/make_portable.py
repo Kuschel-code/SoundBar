@@ -21,6 +21,7 @@ def bundle_mac(stage: Path, folder: Path, version: str) -> Path:
     binaries.mkdir(parents=True)
     shutil.copytree(stage, resources)
     (resources / 'bin' / 'soundbar-engine').rename(binaries / 'soundbar-engine')
+    (resources / 'bin' / 'soundbar-window').rename(binaries / 'soundbar-window')
     with (contents / 'Info.plist').open('wb') as info:
         plistlib.dump({
             'CFBundleName': 'SoundBar',
@@ -34,6 +35,7 @@ def bundle_mac(stage: Path, folder: Path, version: str) -> Path:
             'NSMicrophoneUsageDescription': 'SoundBar uses your microphone when you route it to a mixer channel.',
         }, info)
     subprocess.run(['/usr/bin/lipo', str(binaries / 'soundbar-engine'), '-verify_arch', 'arm64', 'x86_64'], check=True)
+    subprocess.run(['/usr/bin/lipo', str(binaries / 'soundbar-window'), '-verify_arch', 'arm64', 'x86_64'], check=True)
     subprocess.run(['/usr/bin/codesign', '--force', '--deep', '--sign', '-', str(app)], check=True)
     subprocess.run(['/usr/bin/codesign', '--verify', '--deep', '--strict', str(app)], check=True)
     return app
