@@ -1,9 +1,9 @@
 # SoundBar
 
 <!-- installer-download -->
-[![Windows installer](https://img.shields.io/badge/Windows-x64-2876c8)](https://github.com/Kuschel-code/SoundBar/releases/download/v1.0.0-alpha.18/SoundBar-Setup-1.0.0-alpha.18.exe)
-[![macOS universal app](https://img.shields.io/badge/macOS-Apple_Silicon_%2B_Intel-2876c8)](https://github.com/Kuschel-code/SoundBar/releases/download/v1.0.0-alpha.18/SoundBar-1.0.0-alpha.18-macos-universal.zip)
-[![Linux archive](https://img.shields.io/badge/Linux-x64-2876c8)](https://github.com/Kuschel-code/SoundBar/releases/download/v1.0.0-alpha.18/SoundBar-1.0.0-alpha.18-linux-x64.tar.gz)
+[![Windows installer](https://img.shields.io/badge/Windows-x64-2876c8)](https://github.com/Kuschel-code/SoundBar/releases/download/v1.0.0-alpha.19/SoundBar-Setup-1.0.0-alpha.19.exe)
+[![macOS universal app](https://img.shields.io/badge/macOS-Apple_Silicon_%2B_Intel-2876c8)](https://github.com/Kuschel-code/SoundBar/releases/download/v1.0.0-alpha.19/SoundBar-1.0.0-alpha.19-macos-universal.zip)
+[![Linux archive](https://img.shields.io/badge/Linux-x64-2876c8)](https://github.com/Kuschel-code/SoundBar/releases/download/v1.0.0-alpha.19/SoundBar-1.0.0-alpha.19-linux-x64.tar.gz)
 <!-- /installer-download -->
 ![Claude Opus 5.5](https://img.shields.io/badge/Claude-Opus_5.5-b46744)
 ![ChatGPT Astra and OpenAI Codex](https://img.shields.io/badge/ChatGPT-Astra_%2F_Codex-257e70)
