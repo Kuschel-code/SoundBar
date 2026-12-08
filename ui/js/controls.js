@@ -40,7 +40,7 @@ function editValue(anchor, value, onCommit) {
 export function fader(store, key, { min = -60, max = 12, def = 0, label = paramLabel(key), height = 180 } = {}) {
   const cap = h('div', { class: 'sb-fader-cap' });
   const input = h('input', {
-    class: 'sb-fader-in', type: 'range', min: 0, max: 1000, step: 1, 'aria-label': label,
+    class: 'sb-fader-in', 'data-focus': key, type: 'range', min: 0, max: 1000, step: 1, 'aria-label': label,
     title: `${label} · ${t('ui.console.hint_default')} · ${t('ui.console.hint_value')}`,
   });
   const valueEl = h('div', { class: 'sb-mono sb-fader-val' });
@@ -56,7 +56,7 @@ export function fader(store, key, { min = -60, max = 12, def = 0, label = paramL
     valueEl.textContent = fmtDb(db);
   };
   const setDb = (db) => store.set(key, Math.round(Math.max(-144, Math.min(48, db)) * 10) / 10);
-  input.addEventListener('input', () => setDb(posToDb(Number(input.value) / 1000, min, max)));
+  input.addEventListener('input', () => store.setLive(key, Math.round(posToDb(Number(input.value) / 1000, min, max) * 10) / 10));
   input.addEventListener('dblclick', () => setDb(def));
   input.addEventListener('contextmenu', (e) => {
     e.preventDefault();
@@ -75,7 +75,7 @@ export function fader(store, key, { min = -60, max = 12, def = 0, label = paramL
 export function levelBar(store, key, { min = -60, max = 12, def = 0, label = paramLabel(key), unit = 'dB', dec = 1 } = {}) {
   const fill = h('div', { class: 'sb-bar-fill' });
   const val = h('span', { class: 'sb-mono' });
-  const input = h('input', { class: 'sb-bar-in', type: 'range', min, max, step: 0.1, 'aria-label': label });
+  const input = h('input', { class: 'sb-bar-in', 'data-focus': key, type: 'range', min, max, step: 0.1, 'aria-label': label });
   const el = h('div', { class: 'sb-bar' }, fill, h('div', { class: 'sb-bar-row' }, h('span', { class: 'sb-ellipsis' }, label), val), input);
   const show = (v) => {
     fill.style.width = (((v - min) / (max - min)) * 100).toFixed(1) + '%';
@@ -83,7 +83,7 @@ export function levelBar(store, key, { min = -60, max = 12, def = 0, label = par
     input.value = String(v);
     input.setAttribute('aria-valuetext', val.textContent);
   };
-  input.addEventListener('input', () => store.set(key, Number(input.value)));
+  input.addEventListener('input', () => store.setLive(key, Number(input.value)));
   input.addEventListener('dblclick', () => store.set(key, def));
   input.addEventListener('contextmenu', (e) => {
     e.preventDefault();
@@ -126,7 +126,7 @@ export function meter() {
 export function hfader(store, key, { min = -60, max = 12, def = 0, label = paramLabel(key) } = {}) {
   const cap = h('div', { class: 'sb-hcap' });
   const input = h('input', {
-    class: 'sb-hfader-in', type: 'range', min: 0, max: 1000, step: 1, 'aria-label': label,
+    class: 'sb-hfader-in', 'data-focus': key, type: 'range', min: 0, max: 1000, step: 1, 'aria-label': label,
     title: `${label} · ${t('ui.console.hint_default')} · ${t('ui.console.hint_value')}`,
   });
   const valueEl = h('span', { class: 'sb-mono sb-hval' });
@@ -139,7 +139,7 @@ export function hfader(store, key, { min = -60, max = 12, def = 0, label = param
     valueEl.textContent = fmtDb(db) + ' dB';
   };
   const setDb = (db) => store.set(key, Math.round(Math.max(-144, Math.min(48, db)) * 10) / 10);
-  input.addEventListener('input', () => setDb(posToDb(Number(input.value) / 1000, min, max)));
+  input.addEventListener('input', () => store.setLive(key, Math.round(posToDb(Number(input.value) / 1000, min, max) * 10) / 10));
   input.addEventListener('dblclick', () => setDb(def));
   input.addEventListener('contextmenu', (e) => { e.preventDefault(); editValue(el, store.get(key, def), setDb); });
   input.addEventListener('wheel', (e) => { e.preventDefault(); setDb(store.get(key, def) + (e.deltaY < 0 ? (e.shiftKey ? 0.1 : 1) : (e.shiftKey ? -0.1 : -1))); }, { passive: false });

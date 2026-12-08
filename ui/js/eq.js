@@ -47,7 +47,7 @@ function grid() {
 
 function slider(field, { min, max, digits, unit = '', log = false }, commit) {
   const label = paramLabel(SECTION + field);
-  const range = h('input', { class: 'sb-eq2-slider', type: 'range', min: log ? 0 : min, max: log ? 1000 : max,
+  const range = h('input', { class: 'sb-eq2-slider', 'data-focus': field, type: 'range', min: log ? 0 : min, max: log ? 1000 : max,
     step: log ? 1 : 0.1, 'aria-label': label });
   const number = h('input', { class: 'sb-in sb-mono sb-eq2-num-in', type: 'number', min, max, step: 10 ** -digits, 'aria-label': label });
   const syncNumber = (value) => { number.value = String(decimals(value, digits)); };
@@ -90,7 +90,7 @@ export function renderEq(scope, ctx) {
   });
   const setBand = (band, field, value) => {
     const key = cellKey(band, field);
-    if (store.get(key) !== value) store.set(key, value);
+    if (store.get(key) !== value) store.setLive(key, value);
   };
   const commit = (field, value) => setBand(selected, field, value);
   const select = h('select', { class: 'sb-sel sb-eq2-target', 'aria-label': t('ui.nav.eq') },

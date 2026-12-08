@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <array>
+#include <cmath>
 #include <cstdint>
 #include <limits>
 #include <system_error>
@@ -65,6 +66,8 @@ public:
                 const float* frame = samples + n * static_cast<std::size_t>(channels_);
                 buffer_[n * 2] = frame[0];
                 buffer_[n * 2 + 1] = channels_ == 1 ? frame[0] : frame[1];
+                const float amplitude = std::max(std::abs(buffer_[n * 2]), std::abs(buffer_[n * 2 + 1]));
+                add_peak(std::isfinite(amplitude) ? std::min(amplitude, 1.0f) : 0.0f);
             }
             stereo_.write(buffer_.data(), count);
             samples += count * static_cast<std::size_t>(channels_);
@@ -77,6 +80,9 @@ public:
         stereo_.close();
         std::error_code ec;
         const auto size = std::filesystem::file_size(preview_->file, ec);
+        const auto bars = used_ + (filled_ ? 1 : 0);
+        preview_->waveform.reserve(bars);
+        for (std::size_t n = 0; n < bars; ++n) preview_->waveform.push_back(static_cast<int>(std::lround(100 * peaks_[n])));
         preview_->ready.store(!ec && stereo_.frames() != 0 && size >= 44 + stereo_.frames() * 4);
     }
     bool is_open() const override { return output_->is_open(); }
@@ -84,10 +90,24 @@ public:
     const char* extension() const override { return output_->extension(); }
 
 private:
+    void add_peak(float value) {
+        if (used_ == peaks_.size()) {
+            // Merge adjacent buckets to keep the overview bounded, even for long recordings.
+            for (std::size_t n = 0; n < peaks_.size() / 2; ++n) peaks_[n] = std::max(peaks_[2 * n], peaks_[2 * n + 1]);
+            used_ /= 2;
+            bucket_frames_ *= 2;
+        }
+        if (filled_ == 0) peaks_[used_] = 0.0f;
+        peaks_[used_] = std::max(peaks_[used_], value);
+        if (++filled_ == bucket_frames_) { ++used_; filled_ = 0; }
+    }
     std::unique_ptr<AudioFileWriter> output_;
     std::shared_ptr<RecordingPreview> preview_;
     WavWriter stereo_;
     std::array<float, 4096> buffer_{};
+    std::array<float, 192> peaks_{};
+    std::size_t used_ = 0;
+    std::uint64_t filled_ = 0, bucket_frames_ = 256;
     int channels_ = 2;
 };
 }  // namespace

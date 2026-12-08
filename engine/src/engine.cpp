@@ -187,6 +187,8 @@ bool Engine::start(std::string& error) {
         return false;
     }
     capture_set_mute_source(as_bool(store_->get("engine.mute_app_source"), true));
+    std::string device_error;
+    device_snapshot_ = api_->list(device_error);
     if (analyzer_.empty())
         for (int i = 0; i < 16; ++i) analyzer_.push_back(std::make_unique<SampleRing>());
     if (!open_devices(error)) return false;
@@ -324,17 +326,11 @@ bool Engine::open_devices(std::string& error) {
 
     // Virtual channels without an explicit device use the endpoints of the SoundBar driver
     // (docs/driver.md): the n-th virtual input reads cable n, the n-th virtual bus plays into cable 3 + n.
-    std::vector<DeviceInfo> listed;
-    bool listed_done = false;
+    const auto& listed = device_snapshot_;
     auto vaio_id = [&](Direction d, int k) -> std::string {
         static const char* const kIn[] = {"SoundBar Input (engine)", "SoundBar AUX Input (engine)", "SoundBar VAIO3 Input (engine)"};
         static const char* const kOut[] = {"SoundBar Output (engine)", "SoundBar AUX Output (engine)", "SoundBar VAIO3 Output (engine)"};
         if (k < 0 || k > 2) return {};
-        if (!listed_done) {
-            std::string e;
-            listed = api_->list(e);
-            listed_done = true;
-        }
         const std::string want = d == Direction::input ? kIn[k] : kOut[k];
         for (const auto& i : listed)
             if (i.dir == d && (i.name == want || i.name.rfind(want + " (", 0) == 0)) return i.id;
@@ -347,9 +343,6 @@ bool Engine::open_devices(std::string& error) {
     };
     int virtual_in = 0, virtual_out = 0;
     {
-        std::string e;
-        listed = api_->list(e);
-        listed_done = true;
         int n = 0, cable = 0;
         for (const auto& i : listed) {
             if (i.name.rfind("SoundBar ", 0) == 0) ++n;
@@ -1005,9 +998,12 @@ nlohmann::json Engine::recorder(const std::string& action) {
     } else if (action != "status") {
         return {{"ok", false}, {"error", "unknown recorder action: " + action}};
     }
-    return {{"ok", true}, {"recording", recorder_.recording()}, {"seconds", round1(recorder_.seconds())},
+    const bool ready = recording_preview_ && recording_preview_->ready.load();
+    auto reply = nlohmann::json{{"ok", true}, {"recording", recorder_.recording()}, {"seconds", round1(recorder_.seconds())},
             {"file", path_to_utf8(recorder_.file())}, {"overruns", recorder_.overruns()},
-            {"preview", recording_preview_ && recording_preview_->ready.load() ? recording_preview_->id : ""}};
+            {"preview", ready ? recording_preview_->id : ""}};
+    if (ready) reply["waveform"] = recording_preview_->waveform;
+    return reply;
 }
 
 std::shared_ptr<const RecordingPreview> Engine::recording_preview(const std::string& id) {
@@ -1173,17 +1169,19 @@ nlohmann::json Engine::spectrum(const nlohmann::json& req) {
 }
 
 nlohmann::json Engine::devices() {
-    std::string err;
+    std::lock_guard<std::recursive_mutex> lock(lock_);
     nlohmann::json list = nlohmann::json::array();
-    if (api_) {
-        for (const auto& d : api_->list(err))
-            list.push_back({{"id", d.id}, {"name", d.name}, {"api", d.api}, {"dir", d.dir == Direction::input ? "in" : "out"},
-                            {"channels", d.channels}, {"sample_rate", d.sample_rate}, {"default", d.is_default}, {"kind", d.kind}, {"bus", d.bus},
-                            {"virtual", looks_virtual(d)}});
-    }
-    nlohmann::json r = {{"ok", err.empty()}, {"devices", list}};
-    if (!err.empty()) r["error"] = err;
-    return r;
+    for (const auto& d : device_snapshot_)
+        list.push_back({{"id", d.id}, {"name", d.name}, {"api", d.api}, {"dir", d.dir == Direction::input ? "in" : "out"},
+                        {"channels", d.channels}, {"sample_rate", d.sample_rate}, {"default", d.is_default}, {"kind", d.kind}, {"bus", d.bus},
+                        {"virtual", looks_virtual(d)}});
+    return {{"ok", true}, {"devices", std::move(list)}, {"master", master_status()}, {"sample_rate", engine_rate_}};
+}
+
+nlohmann::json Engine::master_status() const {
+    if (!master_) return nullptr;
+    return {{"device", master_->info().name}, {"api", master_->info().api}, {"sample_rate", master_->sample_rate()},
+            {"buffer", master_->buffer_frames()}, {"channels", master_->channels()}};
 }
 
 nlohmann::json Engine::status() {
@@ -1196,15 +1194,11 @@ nlohmann::json Engine::status() {
     for (const auto& out : outputs_)
         outs.push_back({{"bus", out.bus}, {"device", out.dev->info().name}, {"sample_rate", out.dev->sample_rate()},
                         {"underruns", out.port->underruns()}});
-    nlohmann::json master = nullptr;
-    if (master_)
-        master = {{"device", master_->info().name}, {"api", master_->info().api}, {"sample_rate", master_->sample_rate()},
-                  {"buffer", master_->buffer_frames()}, {"channels", master_->channels()}};
     if (recordings_dir_.empty()) recordings_dir_ = path_to_utf8(default_recordings_dir(opt_.install_dir));
     return {{"ok", true}, {"running", running_.load()}, {"api", api_ ? api_->name() : ""}, {"sample_rate", engine_rate_},
             {"recordings_dir", recordings_dir_}, {"apps", apps_ ? apps_->installed_ids() : nlohmann::json::array()},
             {"strips", mixer_.strips()}, {"buses", mixer_.buses()}, {"analyzer_buses", analyzer_.size()},
-            {"cycles", cycles_.load()}, {"master", master},
+            {"cycles", cycles_.load()}, {"master", master_status()},
             {"inputs", ins}, {"outputs", outs},
             {"vban", {{"running", vban_.running()}, {"packets_in", vban_.packets_in()}, {"packets_out", vban_.packets_out()}}},
             {"driver", {{"endpoints", driver_endpoints_.load()}, {"vb_cable", cable_endpoints_.load()}}},
@@ -1464,12 +1458,48 @@ void Engine::save_state() {
     if (!ec) dirty_.store(false);
 }
 
+void Engine::update_devices(std::vector<DeviceInfo> devices) {
+    const auto contains = [](const auto& list, Direction dir, const std::string& id) {
+        return std::any_of(list.begin(), list.end(), [&](const auto& d) { return d.dir == dir && d.id == id; });
+    };
+    const auto default_out = [](const auto& list) {
+        const auto d = std::find_if(list.begin(), list.end(), [](const auto& item) {
+            return item.dir == Direction::output && item.is_default;
+        });
+        return d == list.end() ? std::string{} : d->id;
+    };
+    const auto changed = [&](Direction dir, const std::string& id) {
+        return !id.empty() && !id.starts_with("app:") && contains(device_snapshot_, dir, id) != contains(devices, dir, id);
+    };
+    const std::string a1 = as_str(store_->get("bus[0].out.device"));
+    bool reopen = (!contains(devices, Direction::output, a1) || a1.empty()) && default_out(device_snapshot_) != default_out(devices);
+    for (int s = 0; s < mixer_.strips() && !reopen; ++s)
+        reopen = changed(Direction::input, as_str(store_->get("strip[" + std::to_string(s) + "].in.device")));
+    for (int b = 0; b < mixer_.buses() && !reopen; ++b)
+        reopen = changed(Direction::output, as_str(store_->get("bus[" + std::to_string(b) + "].out.device")));
+
+    const bool lost_master = master_ && (!master_->running() ||
+        (contains(device_snapshot_, Direction::output, master_->info().id) && !contains(devices, Direction::output, master_->info().id)));
+    if (lost_master && recorder_.recording()) recorder_.stop();
+    if (reopen || lost_master) reopen_.store(true);
+    device_snapshot_ = std::move(devices);
+}
+
 void Engine::saver_loop() {
     std::unique_lock<std::mutex> lk(saver_mutex_);
+    auto next_scan = std::chrono::steady_clock::now();
+    auto next_state_save = next_scan;
     while (running_.load()) {
         saver_cv_.wait_for(lk, std::chrono::seconds(2));
         if (!running_.load()) break;
         lk.unlock();
+        std::optional<std::vector<DeviceInfo>> devices;
+        if (std::chrono::steady_clock::now() >= next_scan) {
+            std::string error;
+            auto snapshot = api_->list(error);
+            if (error.empty()) devices = std::move(snapshot);
+            next_scan = std::chrono::steady_clock::now() + std::chrono::seconds(2);
+        }
         if (apps_) {
             if (!catalog_fetched_ && opt_.fetch_catalog) {
                 catalog_fetched_ = true;
@@ -1479,14 +1509,19 @@ void Engine::saver_loop() {
         }
         {
             std::lock_guard<std::recursive_mutex> lock(lock_);
+            if (devices && running_.load()) update_devices(std::move(*devices));
             if (midi_reopen_.exchange(false)) open_midi();
             if (mqtt_restart_.exchange(false)) start_mqtt();
-            if (reopen_.exchange(false) && running_.load()) {
+            if (!recorder_.recording() && reopen_.exchange(false) && running_.load()) {
                 close_devices();
                 std::string err;
                 open_devices(err);
             }
-            if (dirty_.load()) save_state();
+            const auto now = std::chrono::steady_clock::now();
+            if (dirty_.load() && now >= next_state_save) {
+                save_state();
+                next_state_save = now + std::chrono::milliseconds(350);
+            }
             mixer_.collect_garbage();
             const int stop_after = as_int(store_->get("recorder.stop_after_s"), 0);
             if (stop_after > 0 && recorder_.recording() && recorder_.seconds() >= stop_after) recorder_.stop();

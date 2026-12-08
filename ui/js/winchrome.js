@@ -5,6 +5,24 @@ import { h, icons } from './dom.js';
 import { t } from './i18n.js';
 
 export const host = () => window.chrome?.webview || null;
+export const nativeHost = () => window.webkit?.messageHandlers?.soundbar || null;
+export const hasFilePicker = () => !!(host() || nativeHost());
+
+const pendingPaths = new Map();
+function nativePick(kind) {
+  const bridge = nativeHost();
+  if (!bridge || pendingPaths.size) return Promise.resolve('');
+  return new Promise((resolve) => {
+    pendingPaths.set(kind, resolve);
+    window.sbNativeResult = (type, path) => {
+      const finish = pendingPaths.get(type);
+      if (!finish || typeof path !== 'string') return;
+      pendingPaths.delete(type);
+      finish(path);
+    };
+    bridge.postMessage(`pick-${kind}`);
+  });
+}
 
 // Mouse down on empty parts of `el` moves the window.
 export function enableDrag(el) {
@@ -29,7 +47,7 @@ export function windowButtons() {
 // File dialog of Windows (WAV or all files). Resolves with the path, or '' when cancelled.
 export function pickFile() {
   const wv = host();
-  if (!wv) return Promise.resolve('');
+  if (!wv) return nativePick('file');
   return new Promise((resolve) => {
     const onMessage = (e) => {
       if (typeof e.data !== 'string' || !e.data.startsWith('file:')) return;
@@ -44,7 +62,7 @@ export function pickFile() {
 // Folder dialog of Windows (the window asks the shell for it). Resolves with the path, or '' when cancelled.
 export function pickFolder() {
   const wv = host();
-  if (!wv) return Promise.resolve('');
+  if (!wv) return nativePick('folder');
   return new Promise((resolve) => {
     const onMessage = (e) => {
       if (typeof e.data !== 'string' || !e.data.startsWith('folder:')) return;

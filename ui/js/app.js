@@ -14,7 +14,7 @@ import { renderAnalyzer } from './analyzer.js';
 import { renderSoundboard } from './soundboard.js';
 import { hasApp } from './features.js';
 import { applyTheme } from './theme.js';
-import { enableDrag, windowButtons, host } from './winchrome.js';
+import { enableDrag, windowButtons, host, nativeHost } from './winchrome.js';
 import { showWelcome } from './welcome.js';
 import { startMedia } from './nowplaying.js';
 import { reveal } from './motion.js';
@@ -40,7 +40,7 @@ const store = new ParamStore(conn);
 const hub = new MeterHub();
 const deviceListeners = new Set();
 const ctx = { conn, store, hub, counts: { strips: 0, buses: 0 }, devices: [], status: {}, stripChannels: () => 2,
-  console: {}, appView: {}, referenceView: {}, eqView: {}, reloadLanguage, onDevices: (listener) => {
+  console: {}, appView: {}, referenceView: {}, eqView: {}, deviceNames: new Map(), reloadLanguage, onDevices: (listener) => {
     deviceListeners.add(listener);
     return () => deviceListeners.delete(listener);
   } };
@@ -53,6 +53,8 @@ let page = pages.includes(location.hash.slice(1)) ? location.hash.slice(1) : 'co
 let scope = new Scope();
 let renderedPage;
 const scrollPositions = new Map();
+const focusPositions = new Map();
+const focusControls = () => [...main.querySelectorAll('button, input, select, textarea, a[href], [tabindex="0"]')];
 const scrollPanes = () => main.querySelectorAll('.sb-scroll, .sb-design-tracks, .sb-tracklist');
 const nav = h('nav', { class: 'sb-navs', 'aria-label': 'SoundBar' });
 const indicator = h('span', { class: 'sb-nav-indicator', 'aria-hidden': 'true', hidden: true });
@@ -61,6 +63,15 @@ const badge = h('a', { class: 'sb-update-badge', href: '#settings', onclick: () 
 const main = h('main', { class: 'sb-main', id: 'main', tabindex: -1 });
 const master = h('span', { class: 'sb-mono sb-ellipsis sb-master' });
 const top = h('header', { class: 'sb-top' }, h('div', { class: 'sb-brand' }, icons.logo(), h('span', null, 'SoundBar')), nav, badge, state);
+main.addEventListener('focusin', (event) => {
+  const controls = focusControls();
+  const index = controls.indexOf(event.target);
+  if (renderedPage && index >= 0) {
+    const node = controls[index];
+    focusPositions.set(renderedPage, { index, id: node.getAttribute('data-focus') || node.id || '',
+      label: node.getAttribute('aria-label') || '', tag: node.tagName });
+  }
+});
 enableDrag(top);
 nav.append(indicator);
 let chromeLanguage;
@@ -99,22 +110,30 @@ function showUpdateBadge(version) {
 }
 
 function showConnection(s = conn.state) {
-  state.textContent = s === 'open' ? `${ctx.status.sample_rate ?? ''} Hz · ${t('ui.status.engine_running')}` : t(s === 'connecting' ? 'ui.status.connecting' : 'ui.status.disconnected');
+  const engine = t('ui.status.engine_running');
+  const label = s === 'open' ? (ctx.status.sample_rate ? `${ctx.status.sample_rate} Hz · ${engine}` : engine)
+    : t(s === 'connecting' ? 'ui.status.connecting' : 'ui.status.disconnected');
+  if (state.textContent !== label) state.textContent = label;
   state.dataset.state = s;
+}
+
+function showMaster() {
+  const device = ctx.status.master;
+  const label = device ? `${device.device} · ${device.buffer} smp` : '';
+  if (master.textContent !== label) master.textContent = label;
 }
 
 function updateChrome() {
   updateNavigation();
   showUpdateBadge(updateLatest);
   showConnection();
-  const device = ctx.status.master;
-  master.textContent = device ? `${device.device} · ${device.buffer} smp` : '';
+  showMaster();
   const language = document.documentElement.lang;
   if (language === chromeLanguage) return;
   chromeLanguage = language;
   chromeButtons?.remove();
   chromeButtons = windowButtons();
-  if (!chromeButtons && desktop) {
+  if (!chromeButtons && desktop && !nativeHost()) {
     const close = t('ui.action.close');
     chromeButtons = h('button', { type: 'button', class: 'sb-winbtn sb-winclose', title: close, 'aria-label': close,
       onclick: async () => {
@@ -130,7 +149,6 @@ function render() {
   const first = !renderedPage;
   const changed = !first && page !== renderedPage;
   const focusInPage = main.contains(document.activeElement);
-  const detailsFocused = !changed && document.activeElement?.matches('.sb-details-toggle input');
   if (renderedPage) scrollPositions.set(renderedPage, [...scrollPanes()].map((pane) => [pane.scrollLeft, pane.scrollTop]));
   scope.dispose();
   scope = new Scope();
@@ -143,25 +161,27 @@ function render() {
   else if (page === 'analyzer' && hasApp(ctx, 'sb.analyzer')) body = renderAnalyzer(scope, ctx);
   else if (page === 'soundboard' && hasApp(ctx, 'sb.soundboard')) body = renderSoundboard(scope, ctx);
   else body = renderConsole(scope, ctx);
-  if (first) {
-    root.replaceChildren(top, main, h('footer', { class: 'sb-statusbar' }, master));
-    startMedia(ctx);
-  }
+  if (first) startMedia(ctx);
   main.replaceChildren(body);
   scrollPanes().forEach((pane, i) => { if (scrollPositions.get(page)?.[i]) pane.scrollTo(...scrollPositions.get(page)[i]); });
   renderedPage = page;
   updateChrome();
-  if (focusInPage && !root.inert) {
-    const focus = detailsFocused ? main.querySelector('.sb-details-toggle input') : main;
-    focus?.focus({ preventScroll: true });
+  const saved = focusPositions.get(page);
+  if ((focusInPage || (changed && saved)) && !root.inert) {
+    const controls = focusControls();
+    const exact = saved?.id && controls.find((el) => (el.getAttribute('data-focus') || el.id) === saved.id);
+    const atIndex = saved && controls[saved.index];
+    const equivalent = atIndex?.tagName === saved?.tag && (atIndex?.getAttribute('aria-label') || '') === saved?.label ? atIndex : null;
+    (exact || equivalent || main).focus({ preventScroll: true });
   }
   if (changed) reveal(body);
 }
 
 async function loadAll() {
-  const [status, devices] = await Promise.all([conn.request('status'), conn.request('devices')]);
-  ctx.status = status.ok ? status : {};
-  ctx.devices.splice(0, ctx.devices.length, ...(devices.devices || []));
+  const devices = conn.request('devices').then(updateDevices);
+  const status = await conn.request('status');
+  if (!status.ok) return;
+  ctx.status = status;
   ctx.counts = { strips: status.strips || 0, buses: status.buses || 0 };
   const patterns = ['strip[*]', 'bus[*]', 'ui', 'app.language', 'engine.sr', 'engine.sr_source', 'recorder', 'remote', 'fx', 'vban', 'midi', 'macro', 'volkeys'];
   const eqKeys = [];
@@ -176,9 +196,11 @@ async function loadAll() {
   ctx.buses = info.buses;
   applyTheme(store);
   const setup = !store.get('ui.welcome_done', false) && (host() || params.has('welcome'));
-  const languages = setup ? await referenceData().then((data) => data.languages).catch(() => [{ code: 'en', native: 'English' }]) : null;
   render();
-  if (languages) showWelcome(ctx, languages, () => render());
+  if (!setup) return;
+  await devices;
+  const languages = await referenceData().then((data) => data.languages).catch(() => [{ code: 'en', native: 'English' }]);
+  showWelcome(ctx, languages, () => render());
 }
 
 // A small badge in the top bar when a newer SoundBar exists (looked up by the engine every few hours).
@@ -227,8 +249,16 @@ window.addEventListener('hashchange', () => {
   const p = location.hash.slice(1);
   if (pages.includes(p) && p !== page) {
     page = p;
-    render();
+    if (renderedPage) render();
   }
+});
+window.addEventListener('keydown', (event) => {
+  if (!(event.metaKey || event.ctrlKey) || event.altKey || event.shiftKey) return;
+  const key = Number(event.key);
+  const target = Number.isInteger(key) && visiblePages()[key - 1];
+  if (!target || !nativeHost()) return;
+  event.preventDefault();
+  location.hash = target;
 });
 
 conn.onState((s) => {
@@ -238,18 +268,28 @@ conn.onState((s) => {
 
 // Device changes update the mounted controls without rebuilding the active page.
 let checkingDevices = false;
+function updateDevices(reply) {
+  if (!reply.ok || !Array.isArray(reply.devices)) return;
+  if ('master' in reply) {
+    ctx.status.master = reply.master;
+    ctx.status.sample_rate = reply.sample_rate;
+    showMaster();
+    showConnection();
+  }
+  if (JSON.stringify(reply.devices) === JSON.stringify(ctx.devices)) return;
+  ctx.devices.splice(0, ctx.devices.length, ...reply.devices);
+  for (const device of ctx.devices) ctx.deviceNames.set(`${device.dir}:${device.id}`, device.name);
+  for (const listener of deviceListeners) listener();
+}
 setInterval(async () => {
   if (checkingDevices || !renderedPage || conn.state !== 'open' || document.hidden || (page !== 'console' && page !== 'settings')) return;
   checkingDevices = true;
   try {
-    const r = await conn.request('devices');
-    if (!r.ok || !Array.isArray(r.devices) || JSON.stringify(r.devices) === JSON.stringify(ctx.devices)) return;
-    ctx.devices.splice(0, ctx.devices.length, ...r.devices);
-    for (const listener of deviceListeners) listener();
+    updateDevices(await conn.request('devices'));
   } finally {
     checkingDevices = false;
   }
-}, 4000);
+}, 1800);
 
 // Meters at about 30 frames/s while the console is visible.
 let polling = false;
@@ -267,5 +307,7 @@ poll();
 if (!token) {
   root.replaceChildren(h('div', { class: 'sb-empty' }, 'SoundBar: open this page through the SoundBar window or with ?token=… from control.json.'));
 } else {
+  root.replaceChildren(top, main, h('footer', { class: 'sb-statusbar' }, master));
+  updateChrome();
   conn.connect();
 }

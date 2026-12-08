@@ -57,3 +57,46 @@ test('store: global watchers see real changes only', async () => {
   store.apply('strip[0].mute', false);      // event from another client
   assert.deepEqual(seen, ['strip[0].gain=-6', 'strip[0].mute=false']);
 });
+
+test('store: a continuous edit keeps the latest value while an older reply is pending', async () => {
+  const { ParamStore } = await import('../js/store.js');
+  const requests = [];
+  let receive;
+  let nextRequest;
+  const conn = {
+    onEvent(fn) { receive = fn; },
+    request(op, params) {
+      assert.equal(op, 'set');
+      return new Promise((reply) => {
+        requests.push({ ...params, reply });
+        nextRequest?.();
+      });
+    },
+  };
+  const waitForRequest = () => new Promise((resolve) => { nextRequest = resolve; });
+  const key = 'strip[0].gain';
+  const store = new ParamStore(conn);
+  store.apply(key, 0);
+  const started = waitForRequest();
+  const finished = store.setLive(key, -12);
+  store.setLive(key, -9);
+  await started;
+  assert.equal(requests[0].value, -9);
+
+  store.setLive(key, -6);
+  store.setLive(key, -3);
+  receive({ ev: 'changed', path: key, value: -9 });
+  assert.equal(store.get(key), -3);
+  assert.equal(requests.length, 1);
+
+  const resumed = waitForRequest();
+  requests[0].reply({ ok: true, path: key, value: -9 });
+  await resumed;
+  assert.equal(store.get(key), -3);
+  assert.deepEqual(requests.map(({ value }) => value), [-9, -3]);
+  requests[1].reply({ ok: true, path: key, value: -3 });
+  await finished;
+
+  receive({ ev: 'changed', path: key, value: -18 });
+  assert.equal(store.get(key), -18);
+});

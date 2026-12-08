@@ -13,7 +13,7 @@ const ROOT = join(fileURLToPath(new URL('.', import.meta.url)), '..', '..');
 const UI = join(ROOT, 'ui');
 const I18N = join(ROOT, 'i18n');
 const port = Number(process.argv[process.argv.indexOf('--port') + 1]) || 41899;
-const TOKEN = 'dev';
+const TOKEN = process.env.SOUNDBAR_MOCK_TOKEN || 'dev';
 
 // ─── Parameters ──────────────────────────────────────────────────────────────
 const STRIPS = 8, BUSES = 8;
@@ -206,7 +206,7 @@ function handle(req, client) {
     case 'status': return { ...r, running: true, api: 'mock', sample_rate: 48000, strips: STRIPS, buses: BUSES, analyzer_buses: 16,
       apps: [...appState].filter(([, a]) => a.state === 'installed' && a.enabled).map(([id]) => id),
       master: { device: 'Mock speakers', buffer: 480 }, recordings_dir: 'C:\\Program Files\\SoundBar\\Recordings' };
-    case 'devices': return { ...r, devices: [
+    case 'devices': return { ...r, master: { device: 'Mock speakers', buffer: 480 }, sample_rate: 48000, devices: [
       { id: 'mock:out:v', name: 'Voicemeeter VAIO3 Input', dir: 'out', default: true, api: 'wasapi', virtual: true, kind: 'line', bus: 'virtual' },
       { id: 'mock:out:0', name: 'Speakers (Realtek Audio)', dir: 'out', api: 'wasapi', kind: 'speakers', bus: 'onboard' },
       { id: 'mock:out:1', name: 'Headset (G733)', dir: 'out', api: 'wasapi', kind: 'headset', bus: 'usb' },
@@ -277,7 +277,9 @@ function handle(req, client) {
     case 'recorder': {
       if (req.action === 'start' && !rec.on) { rec.on = true; rec.t0 = Date.now(); rec.take++; }
       if (req.action === 'stop' && rec.on) { rec.seconds = (Date.now() - rec.t0) / 1000; rec.on = false; }
-      return { ...r, ...recorderState() };
+      const state = recorderState();
+      return { ...r, ...state, ...(state.preview ? { waveform: Array.from({ length: 96 }, (_, i) =>
+        Math.round(12 + 80 * Math.abs(Math.sin(i * 0.41) * Math.sin(i * 0.14)))) } : {}) };
     }
     case 'apps': return { ...r, ...apps() };
     case 'apps_refresh': return r;
@@ -301,7 +303,22 @@ const server = createServer((req, res) => {
     if (url.searchParams.get('token') !== TOKEN) { res.writeHead(403).end(); return; }
     if (!recorderState().preview || url.searchParams.get('id') !== recorderState().preview) { res.writeHead(404).end(); return; }
     const wave = demoRecording();
-    res.writeHead(200, { 'Content-Type': 'audio/wav', 'Content-Length': wave.length, 'Cache-Control': 'no-store' });
+    const headers = { 'Content-Type': 'audio/wav', 'Accept-Ranges': 'bytes', 'Cache-Control': 'no-store' };
+    const range = req.headers.range;
+    if (range) {
+      const match = /^bytes=(\d+)-(\d*)$/.exec(range);
+      const start = match ? Number(match[1]) : wave.length;
+      const end = match?.[2] ? Math.min(Number(match[2]), wave.length - 1) : wave.length - 1;
+      if (start > end) {
+        res.writeHead(416, { 'Content-Range': `bytes */${wave.length}` }).end();
+        return;
+      }
+      res.writeHead(206, { ...headers, 'Content-Length': end - start + 1,
+        'Content-Range': `bytes ${start}-${end}/${wave.length}` });
+      res.end(wave.subarray(start, end + 1));
+      return;
+    }
+    res.writeHead(200, { ...headers, 'Content-Length': wave.length });
     res.end(wave);
     return;
   }
