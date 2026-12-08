@@ -1249,6 +1249,8 @@
   "ui.console.gate": "Gate",
   "ui.console.group_devices": "Périphériques",
   "ui.console.group_programs": "Programmes",
+  "ui.console.add_track": "Ajouter une piste",
+  "ui.console.reorder_track": "Déplacer la piste (Alt + ↑/↓)",
   "ui.console.hardware_inputs": "Entrées matérielles",
   "ui.console.hint_default": "Double-clic : valeur par défaut",
   "ui.console.hint_value": "Clic droit : saisir une valeur",

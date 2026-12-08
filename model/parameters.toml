@@ -64,6 +64,7 @@ tooltips           = { type = "bool", def = true, feat = "ui.tooltips", name = "
 [ui]
 _name = "Interface"
 view          = { type = "enum", values = { console = "Console", simple = "Simple", expert = "Expert", compact = "Compact", matrix = "Matrix", cables = "Patch view" }, def = "console", name = "View" }
+track_order = { type = "string", def = "", name = "Track order" }
 console_design = { type = "enum", values = { strips = "A – channel strips", matrix = "B – matrix", focus = "C – focus" }, def = "strips", name = "Console design", note = "Chosen on the welcome screen at the first start; can be changed any time in the settings" }
 welcome_done  = { type = "bool", def = false, name = "Welcome screen seen", note = "Set after the first-start welcome screen; turn off to see it again" }
 theme         = { type = "enum", values = { dark = "Dark", light = "Light", contrast = "High contrast", custom = "Custom theme" }, def = "dark", name = "Theme" }
@@ -193,7 +194,7 @@ select    = { type = "string", def = "", restart = "device", name = "Channel sel
 sr        = { type = "int", unit = "Hz", def = 0, range = [8000, 192000], hard = [8000, 768000], step = 1, special = { 0 = "same as engine" }, presets = [44100, 48000, 88200, 96000, 176400, 192000], restart = "device", name = "Sample rate" }
 buffer    = { type = "int", unit = "samples", def = 0, range = [128, 2048], hard = [32, 16384], step = 1, special = { 0 = "API default" }, restart = "device", name = "Buffer" }
 resampler = { type = "enum", values = { default = "same as engine", fast = "fast", good = "good", best = "very good", off = "off (bit-exact)" }, def = "default", feat = "eng.resample", name = "Resampler" }
-asio_ch   = { type = "int", def = 0, range = [1, 64], hard = [1, 512], step = 1, special = { 0 = "automatic" }, array = 8, feat = "api.asio", name = "ASIO input channel per channel", note = "Original: patch.asio[]" }
+asio_ch   = { type = "int", def = 0, range = [1, 64], hard = [1, 512], step = 1, special = { 0 = "automatic" }, array = 8, feat = "api.asio", restart = "device", name = "ASIO input channel per channel", note = "Original: patch.asio[]" }
 trim      = { type = "float", unit = "dB", def = 0, range = [-24, 24], hard = [-60, 60], step = 0.1, smooth = 10, name = "Trim" }
 phase     = { type = "bool", def = false, name = "Invert phase" }
 fallback  = { type = "device", dir = "in", def = "", feat = "ch.fallback", name = "Fallback device" }
@@ -404,7 +405,7 @@ sr          = { type = "int", unit = "Hz", def = 0, range = [8000, 192000], hard
 follow_sr   = { type = "bool", def = false, feat = "eng.sr_follow", restart = "device", name = "Follow the source sample rate" }
 buffer      = { type = "int", unit = "samples", def = 0, range = [128, 2048], hard = [32, 16384], step = 1, special = { 0 = "API default" }, restart = "device", name = "Buffer" }
 resampler   = { type = "enum", values = { default = "same as engine", fast = "fast", good = "good", best = "very good", off = "off (bit-exact)" }, def = "default", feat = "eng.resample", name = "Resampler" }
-asio_first  = { type = "int", unit = "ch", def = 0, range = [0, 63], hard = [0, 511], step = 1, feat = "api.asio", name = "First ASIO output", note = "Original: patch.OutA2[] … OutA5[]" }
+asio_first  = { type = "int", unit = "ch", def = 0, range = [0, 63], hard = [0, 511], step = 1, feat = "api.asio", restart = "device", name = "First ASIO output", note = "Original: patch.OutA2[] … OutA5[]" }
 fallback    = { type = "device", dir = "out", def = "", feat = "ch.fallback", name = "Fallback device" }
 
 [bus.ret]

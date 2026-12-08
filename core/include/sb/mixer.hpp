@@ -57,6 +57,10 @@ public:
     void set_bus_gain(int b, float db);
     void set_bus_mute(int b, bool on);
     void set_bus_mono(int b, BusMono mode);
+    void set_composite_source(int channel, int source);
+    void set_composite_post(bool post);
+    // Mix thread, after process() for one block. Fills mapped channels and leaves the rest untouched.
+    void patch_composite(float* interleaved, int frames, int channels) const;
 
     // Channel DSP parameters of the current program (nullptr for an invalid index). Control thread only.
     dsp::StripDspParams* strip_dsp(int s);

@@ -284,10 +284,17 @@ bool Engine::open_devices(std::string& error) {
         mc.sample_rate = mc.sample_rate > 0 ? mc.sample_rate : opt_.null_sample_rate;
         mc.buffer_frames = mc.buffer_frames > 0 ? mc.buffer_frames : opt_.null_block;
     }
+    if (mc.id.starts_with("asio:")) {
+        mc.channels = as_int(store_->get("bus[0].out.channels"), 8);
+        mc.asio_first = as_int(store_->get("engine.asio.a1_first_out"), 0);
+        mc.asio_limit = as_int(store_->get("engine.asio.max_io"), 64);
+        mc.asio_clock = true;
+    }
     std::string err;
     master_ = api_->open(Direction::output, mc, err);
     if (!master_ && !mc.id.empty()) {
         mc.id.clear();
+        mc.channels = 0;
         master_ = api_->open(Direction::output, mc, err);
     }
     if (!master_) {
@@ -327,18 +334,33 @@ bool Engine::open_devices(std::string& error) {
     // Virtual channels without an explicit device use the endpoints of the SoundBar driver
     // (docs/driver.md): the n-th virtual input reads cable n, the n-th virtual bus plays into cable 3 + n.
     const auto& listed = device_snapshot_;
+    std::vector<std::string> virtual_cables;
+    for (const auto& d : listed) {
+        if (d.dir != Direction::output || d.api != "wasapi") continue;
+        if (d.name.starts_with("CABLE Input") || d.name.starts_with("CABLE-A Input") ||
+            d.name.starts_with("CABLE-B Input") || d.name.starts_with("CABLE-C Input") ||
+            d.name.starts_with("CABLE-D Input")) virtual_cables.push_back(d.id);
+    }
+    std::sort(virtual_cables.begin(), virtual_cables.end(), [&](const auto& a, const auto& b) {
+        const auto name = [&](const auto& id) -> const std::string& {
+            return std::find_if(listed.begin(), listed.end(), [&](const auto& d) { return d.id == id; })->name;
+        };
+        return name(a) < name(b);
+    });
+    for (int b = 0; b < nb; ++b) {
+        const auto explicit_id = as_str(store_->get("bus[" + std::to_string(b) + "].out.device"));
+        if (!explicit_id.empty()) std::erase(virtual_cables, explicit_id);
+    }
+    std::size_t next_cable = 0;
     auto vaio_id = [&](Direction d, int k) -> std::string {
         static const char* const kIn[] = {"SoundBar Input (engine)", "SoundBar AUX Input (engine)", "SoundBar VAIO3 Input (engine)"};
         static const char* const kOut[] = {"SoundBar Output (engine)", "SoundBar AUX Output (engine)", "SoundBar VAIO3 Output (engine)"};
-        if (k < 0 || k > 2) return {};
-        const std::string want = d == Direction::input ? kIn[k] : kOut[k];
-        for (const auto& i : listed)
-            if (i.dir == d && (i.name == want || i.name.rfind(want + " (", 0) == 0)) return i.id;
-        // Without the SoundBar driver: the first virtual bus plays into VB-CABLE, so apps can record it
-        // from "CABLE Output" (a signed virtual cable, free from vb-audio.com).
-        if (d == Direction::output && k == 0)
+        if (k < 3) {
+            const std::string want = d == Direction::input ? kIn[k] : kOut[k];
             for (const auto& i : listed)
-                if (i.dir == d && i.api == "wasapi" && i.name.rfind("CABLE Input", 0) == 0) return i.id;
+                if (i.dir == d && (i.name == want || i.name.starts_with(want + " ("))) return i.id;
+        }
+        if (d == Direction::output && next_cable < virtual_cables.size()) return virtual_cables[next_cable++];
         return {};
     };
     int virtual_in = 0, virtual_out = 0;
@@ -364,6 +386,14 @@ bool Engine::open_devices(std::string& error) {
         if (ic.id.empty()) continue;
         ic.sample_rate = as_int(store_->get(base + "sr"), 0);
         ic.buffer_frames = as_int(store_->get(base + "buffer"), 0);
+        if (ic.id.starts_with("asio:")) {
+            ic.channels = layout.strip_channels[static_cast<std::size_t>(s)];
+            ic.asio_limit = as_int(store_->get("engine.asio.max_io"), 64);
+            for (int c = 0; c < ic.channels; ++c) {
+                const int source = as_int(store_->get(base + "asio_ch[" + std::to_string(c) + "]"), 0);
+                ic.asio_inputs.push_back(source > 0 ? source - 1 : c);
+            }
+        }
         auto dev = api_->open(Direction::input, ic, err);
         if (!dev) continue;  // reported in status
         InputDev in;
@@ -389,6 +419,11 @@ bool Engine::open_devices(std::string& error) {
         if (oc.id.empty()) continue;
         oc.sample_rate = as_int(store_->get(base + "sr"), 0);
         oc.buffer_frames = as_int(store_->get(base + "buffer"), 0);
+        if (oc.id.starts_with("asio:")) {
+            oc.channels = layout.bus_channels[static_cast<std::size_t>(b)];
+            oc.asio_first = as_int(store_->get(base + "asio_first"), 0);
+            oc.asio_limit = as_int(store_->get("engine.asio.max_io"), 64);
+        }
         auto dev = api_->open(Direction::output, oc, err);
         if (!dev) continue;
         OutputDev out;
@@ -820,11 +855,76 @@ std::string Engine::command(const std::string& name, const nlohmann::json&) {
     return "unknown command: " + name;
 }
 
-bool Engine::extra_op(const nlohmann::json& req, nlohmann::json& reply, ControlClient&) {
+nlohmann::json Engine::add_track(const nlohmann::json& request, const std::string& client) {
+    const std::string kind = request.value("kind", std::string());
+    const std::string id = request.value("device", std::string());
+    const bool output = kind == "output" || kind == "virtual_output";
+    const bool is_virtual = kind == "virtual_input" || kind == "virtual_output";
+    if (!output && !is_virtual && kind != "input" && kind != "app")
+        return {{"ok", false}, {"error", "unknown track type"}};
+    const auto device = std::find_if(device_snapshot_.begin(), device_snapshot_.end(), [&](const auto& d) {
+        return d.id == id && d.dir == (output ? Direction::output : Direction::input);
+    });
+    if (!id.empty() && (device == device_snapshot_.end() || (kind == "app") != (device->kind == "program")))
+        return {{"ok", false}, {"error", "the selected audio device is unavailable"}};
+    if (kind == "app" && id.empty()) return {{"ok", false}, {"error", "select an application first"}};
+    if (is_virtual && !id.empty() && !looks_virtual(*device))
+        return {{"ok", false}, {"error", "the selected endpoint is not a virtual audio device"}};
+
+    auto counts = store_->counts();
+    int& count = output ? counts.buses : counts.strips;
+    const std::string prefix = output ? "bus[" : "strip[";
+    const std::string endpoint = output ? ".out.device" : ".in.device";
+    const auto base = [&](int index) { return prefix + std::to_string(index) + "]"; };
+    const char* type = is_virtual ? "virtual" : kind == "app" ? "app" : "hardware";
+    int index = count;
+    for (int i = 0; i < count; ++i) {
+        const auto key = base(i);
+        const auto current_device = as_str(store_->get(key + endpoint));
+        const auto current_type = as_str(store_->get(key + ".type"));
+        if (!id.empty() && id == current_device && type == current_type)
+            return {{"ok", true}, {"kind", output ? "bus" : "strip"}, {"index", i}};
+        if (!(output && i == 0) && index == count && current_device.empty() && as_str(store_->get(key + ".label")).empty() &&
+            !store_->values().contains(key + ".visible") &&
+            (current_type == type || (!output && kind == "app" && current_type == "hardware"))) index = i;
+    }
+    if (index == count) {
+        const char* layout_key = output ? (is_virtual ? "layout.b_buses" : "layout.a_buses") :
+                                         (is_virtual ? "layout.virtual_inputs" : "layout.hw_inputs");
+        if (count >= 256 || (output ? opt_.buses : opt_.strips) > 0)
+            return {{"ok", false}, {"error", "the track limit has been reached"}};
+        if (recorder_.recording())
+            return {{"ok", false}, {"error", "stop recording before adding more tracks"}};
+        // Append a stable ID. Keep the existing split and all existing strip/bus addresses.
+        for (int i = 0; i < count; ++i) {
+            const auto key = base(i) + ".type";
+            if (!store_->values().contains(key)) store_->set(key, as_str(store_->get(key)));
+        }
+        // The layout group's per-type UI range is advisory; the model's hard bounds protect startup.
+        const auto bigger = store_->set(layout_key, as_int(store_->get(layout_key), 0) + 1, true);
+        if (!bigger.ok || !bigger.changed) return {{"ok", false}, {"error", "the track limit has been reached"}};
+        ++count;
+        store_->set_counts(counts);
+    }
+    const auto key = base(index);
+    control_->set(key + ".type", type, client);
+    control_->set(key + endpoint, id, client);
+    control_->set(key + ".visible", true, client);
+    // A user-added blank strip occupies its slot as well.
+    store_->set(key + ".visible", true);
+    if (!output) control_->set(key + ".route[0]", true, client);
+    reopen_.store(true);
+    dirty_.store(true);
+    saver_cv_.notify_all();
+    return {{"ok", true}, {"kind", output ? "bus" : "strip"}, {"index", index}};
+}
+
+bool Engine::extra_op(const nlohmann::json& req, nlohmann::json& reply, ControlClient& client) {
     const std::string op = req.value("op", std::string());
     nlohmann::json r;
     if (op == "meters") r = meters();
     else if (op == "devices") r = devices();
+    else if (op == "track_add") r = add_track(req, client.name);
     else if (op == "app_icon") r = {{"ok", true}, {"icon", capture_app_icon(req.value("device", std::string()))}};
     else if (op == "autoeq") r = autoeq(req);
     else if (op == "spectrum") r = spectrum(req);
@@ -1175,7 +1275,8 @@ nlohmann::json Engine::devices() {
         list.push_back({{"id", d.id}, {"name", d.name}, {"api", d.api}, {"dir", d.dir == Direction::input ? "in" : "out"},
                         {"channels", d.channels}, {"sample_rate", d.sample_rate}, {"default", d.is_default}, {"kind", d.kind}, {"bus", d.bus},
                         {"virtual", looks_virtual(d)}});
-    return {{"ok", true}, {"devices", std::move(list)}, {"master", master_status()}, {"sample_rate", engine_rate_}};
+    return {{"ok", true}, {"devices", std::move(list)}, {"master", master_status()}, {"sample_rate", engine_rate_},
+            {"strips", store_->counts().strips}, {"buses", store_->counts().buses}};
 }
 
 nlohmann::json Engine::master_status() const {
@@ -1197,7 +1298,7 @@ nlohmann::json Engine::status() {
     if (recordings_dir_.empty()) recordings_dir_ = path_to_utf8(default_recordings_dir(opt_.install_dir));
     return {{"ok", true}, {"running", running_.load()}, {"api", api_ ? api_->name() : ""}, {"sample_rate", engine_rate_},
             {"recordings_dir", recordings_dir_}, {"apps", apps_ ? apps_->installed_ids() : nlohmann::json::array()},
-            {"strips", mixer_.strips()}, {"buses", mixer_.buses()}, {"analyzer_buses", analyzer_.size()},
+            {"strips", store_->counts().strips}, {"buses", store_->counts().buses}, {"analyzer_buses", analyzer_.size()},
             {"cycles", cycles_.load()}, {"master", master_status()},
             {"inputs", ins}, {"outputs", outs},
             {"vban", {{"running", vban_.running()}, {"packets_in", vban_.packets_in()}, {"packets_out", vban_.packets_out()}}},

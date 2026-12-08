@@ -182,6 +182,8 @@
   "ui.console.gate": "गेट",
   "ui.console.group_devices": "डिवाइस",
   "ui.console.group_programs": "प्रोग्राम",
+  "ui.console.add_track": "ट्रैक जोड़ें",
+  "ui.console.reorder_track": "ट्रैक का क्रम बदलें (Alt + ↑/↓)",
   "ui.console.hardware_inputs": "हार्डवेयर इनपुट",
   "ui.console.hint_default": "डबल-क्लिक: डिफ़ॉल्ट",
   "ui.console.hint_value": "राइट-क्लिक: मान दर्ज करें",

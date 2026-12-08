@@ -1249,6 +1249,8 @@
   "ui.console.gate": "Gate",
   "ui.console.group_devices": "Dispositivos",
   "ui.console.group_programs": "Programas",
+  "ui.console.add_track": "Adicionar faixa",
+  "ui.console.reorder_track": "Mover faixa (Alt + ↑/↓)",
   "ui.console.hardware_inputs": "Entradas de hardware",
   "ui.console.hint_default": "Clique duplo: padrão",
   "ui.console.hint_value": "Clique direito: digitar um valor",

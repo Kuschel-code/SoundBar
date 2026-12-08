@@ -182,6 +182,8 @@
   "ui.console.gate": "கேட்",
   "ui.console.group_devices": "சாதனங்கள்",
   "ui.console.group_programs": "நிரல்கள்",
+  "ui.console.add_track": "தடத்தைச் சேர்",
+  "ui.console.reorder_track": "தடத்தின் வரிசையை மாற்று (Alt + ↑/↓)",
   "ui.console.hardware_inputs": "வன்பொருள் உள்ளீடுகள்",
   "ui.console.hint_default": "இருமுறை கிளிக்: இயல்புநிலை",
   "ui.console.hint_value": "வலது கிளிக்: மதிப்பை உள்ளிடு",

@@ -180,6 +180,8 @@
   "ui.console.gate": "Cổng ồn",
   "ui.console.group_devices": "Thiết bị",
   "ui.console.group_programs": "Chương trình",
+  "ui.console.add_track": "Thêm kênh",
+  "ui.console.reorder_track": "Đổi thứ tự kênh (Alt + ↑/↓)",
   "ui.console.hardware_inputs": "Đầu vào phần cứng",
   "ui.console.hint_default": "Nhấp đúp: mặc định",
   "ui.console.hint_value": "Nhấp chuột phải: nhập giá trị",

@@ -182,6 +182,8 @@
   "ui.console.gate": "گیٹ",
   "ui.console.group_devices": "آلات",
   "ui.console.group_programs": "پروگرام",
+  "ui.console.add_track": "ٹریک شامل کریں",
+  "ui.console.reorder_track": "ٹریک کی ترتیب بدلیں (Alt + ↑/↓)",
   "ui.console.hardware_inputs": "ہارڈویئر اِن پٹ",
   "ui.console.hint_default": "ڈبل کلک: ڈیفالٹ",
   "ui.console.hint_value": "رائٹ کلک: قدر درج کریں",

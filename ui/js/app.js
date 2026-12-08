@@ -40,7 +40,7 @@ const store = new ParamStore(conn);
 const hub = new MeterHub();
 const deviceListeners = new Set();
 const ctx = { conn, store, hub, counts: { strips: 0, buses: 0 }, devices: [], status: {}, stripChannels: () => 2,
-  console: {}, appView: {}, referenceView: {}, eqView: {}, deviceNames: new Map(), reloadLanguage, onDevices: (listener) => {
+  console: {}, refreshLayout: loadAll, appView: {}, referenceView: {}, eqView: {}, deviceNames: new Map(), reloadLanguage, onDevices: (listener) => {
     deviceListeners.add(listener);
     return () => deviceListeners.delete(listener);
   } };

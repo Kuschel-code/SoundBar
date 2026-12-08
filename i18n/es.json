@@ -1249,6 +1249,8 @@
   "ui.console.gate": "Puerta",
   "ui.console.group_devices": "Dispositivos",
   "ui.console.group_programs": "Programas",
+  "ui.console.add_track": "Añadir pista",
+  "ui.console.reorder_track": "Reordenar pista (Alt + ↑/↓)",
   "ui.console.hardware_inputs": "Entradas físicas",
   "ui.console.hint_default": "Doble clic: valor predeterminado",
   "ui.console.hint_value": "Clic derecho: introducir un valor",

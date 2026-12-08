@@ -57,6 +57,9 @@ struct Mixer::Program {
     dsp::MultiTap delay;
     dsp::MultibandComp mbcomp;
     std::vector<float> rev_in, dly_in, rev_out, dly_out;  // max_block × 2
+    std::array<std::atomic<int>, 64> composite{};
+    std::atomic<bool> composite_post{false};
+    std::vector<std::pair<std::size_t, int>> input_channels;
     std::vector<std::unique_ptr<StripState>> strips;
     std::vector<std::unique_ptr<BusState>> buses;
 };
@@ -123,6 +126,7 @@ void Mixer::configure(const MixerLayout& layout) {
         st->fader.reset(st->mute.load() ? 0.0f : db_to_gain(st->gain_db.load()));
         for (std::size_t b = 0; b < nb; ++b)
             st->sends[b].reset(st->route[b].load() ? db_to_gain(st->layer_db[b].load()) : 0.0f);
+        for (int c = 0; c < st->channels; ++c) p->input_channels.emplace_back(s, c);
         p->strips.push_back(std::move(st));
     }
 
@@ -140,6 +144,34 @@ void Mixer::collect_garbage() {
     retired_.erase(std::remove_if(retired_.begin(), retired_.end(),
                                   [&](const std::unique_ptr<Program>& p) { return p->generation != active; }),
                    retired_.end());
+}
+
+namespace {
+void apply_composite(const Mixer::Program& p, float* output, int frames, int channels) {
+    const bool post = p.composite_post.load(std::memory_order_relaxed);
+    for (int c = 0; c < channels && c < static_cast<int>(p.composite.size()); ++c) {
+        const int from = p.composite[static_cast<std::size_t>(c)].load(std::memory_order_relaxed);
+        if (from <= 0 || static_cast<std::size_t>(from) > p.input_channels.size()) continue;
+        const auto [strip, channel] = p.input_channels[static_cast<std::size_t>(from - 1)];
+        const auto& input = *p.strips[strip];
+        const float* samples = post ? input.post.data() : input.pre.data();
+        for (int i = 0; i < frames; ++i) output[i * channels + c] = samples[i * input.channels + channel];
+    }
+}
+}  // namespace
+
+void Mixer::patch_composite(float* interleaved, int frames, int channels) const {
+    // The engine prepares structural changes with its audio devices stopped.
+    if (const auto* p = current()) apply_composite(*p, interleaved, std::min(frames, p->max_block), channels);
+}
+
+void Mixer::set_composite_source(int channel, int source) {
+    if (auto* p = current(); p && channel >= 0 && channel < static_cast<int>(p->composite.size()))
+        p->composite[static_cast<std::size_t>(channel)].store(source, std::memory_order_relaxed);
+}
+
+void Mixer::set_composite_post(bool post) {
+    if (auto* p = current()) p->composite_post.store(post, std::memory_order_relaxed);
 }
 
 void Mixer::process(const float* const* strip_in, float* const* bus_out, int frames) {
@@ -306,6 +338,8 @@ void Mixer::process(const float* const* strip_in, float* const* bus_out, int fra
                     if (bch > 1) f[1] += e[2 * i + 1] * g;
                 }
             }
+            if (bus.dsp.mode.load(std::memory_order_relaxed) == static_cast<int>(dsp::BusMode::composite))
+                apply_composite(*p, bus.sum.data(), n, bch);
             bus.fader.set_target(bus.mute.load(std::memory_order_relaxed) ? 0.0f : db_to_gain(bus.gain_db.load(std::memory_order_relaxed)), ramp);
             const int mono = bus.mono.load(std::memory_order_relaxed);
             float* sum = bus.sum.data();

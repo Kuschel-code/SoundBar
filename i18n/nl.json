@@ -182,6 +182,8 @@
   "ui.console.gate": "Gate",
   "ui.console.group_devices": "Apparaten",
   "ui.console.group_programs": "Programma’s",
+  "ui.console.add_track": "Spoor toevoegen",
+  "ui.console.reorder_track": "Spoor verplaatsen (Alt + ↑/↓)",
   "ui.console.hardware_inputs": "Hardware-ingangen",
   "ui.console.hint_default": "Dubbelklikken: standaard",
   "ui.console.hint_value": "Rechtsklikken: waarde invoeren",

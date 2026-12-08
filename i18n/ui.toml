@@ -89,6 +89,8 @@ updates_count = { one = "{n} update", other = "{n} updates" }
 missing_for_profile = { one = "{n} app is missing for “{profile}”", other = "{n} apps are missing for “{profile}”" }
 
 [ui.console]
+add_track = "Add track"
+reorder_track = "Reorder track (Alt + ↑/↓)"
 device_unavailable = "Device unavailable"
 group_devices = "Devices"
 details = "Details"

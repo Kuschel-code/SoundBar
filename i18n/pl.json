@@ -186,6 +186,8 @@
   "ui.console.gate": "Bramka",
   "ui.console.group_devices": "Urządzenia",
   "ui.console.group_programs": "Programy",
+  "ui.console.add_track": "Dodaj ścieżkę",
+  "ui.console.reorder_track": "Zmień kolejność ścieżki (Alt + ↑/↓)",
   "ui.console.hardware_inputs": "Wejścia sprzętowe",
   "ui.console.hint_default": "Dwuklik: domyślne",
   "ui.console.hint_value": "Prawy klik: wpisz wartość",

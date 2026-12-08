@@ -180,6 +180,8 @@
   "ui.console.gate": "เกต",
   "ui.console.group_devices": "อุปกรณ์",
   "ui.console.group_programs": "โปรแกรม",
+  "ui.console.add_track": "เพิ่มแทร็ก",
+  "ui.console.reorder_track": "จัดลำดับแทร็กใหม่ (Alt + ↑/↓)",
   "ui.console.hardware_inputs": "อินพุตฮาร์ดแวร์",
   "ui.console.hint_default": "ดับเบิลคลิก: ค่าเริ่มต้น",
   "ui.console.hint_value": "คลิกขวา: ป้อนค่า",

@@ -240,9 +240,14 @@ bool apply_to_mixer(Mixer& m, const std::string& key, const nlohmann::json& v) {
         dsp::FxParams* f = m.fx();
         return f != nullptr && apply_fx(*f, pattern, idx, v);
     }
+    if (pattern == "engine.composite.post") {
+        m.set_composite_post(flag(v));
+        return true;
+    }
     if (idx.empty()) return false;
     const int a = idx[0];
-    if (pattern == "strip[].gain") m.set_strip_gain(a, num(v));
+    if (pattern == "engine.composite.ch[].source") m.set_composite_source(a, static_cast<int>(num(v)));
+    else if (pattern == "strip[].gain") m.set_strip_gain(a, num(v));
     else if (pattern == "strip[].mute") m.set_strip_mute(a, flag(v));
     else if (pattern == "strip[].solo") m.set_strip_solo(a, flag(v));
     else if (pattern == "strip[].mono") m.set_strip_mono(a, flag(v));
@@ -263,6 +268,8 @@ bool apply_to_mixer(Mixer& m, const std::string& key, const nlohmann::json& v) {
 }
 
 void sync_mixer(Mixer& m, const ParamStore& store) {
+    for (const auto& key : store.expand("engine.composite"))
+        if (auto v = store.get(key)) apply_to_mixer(m, key, *v);
     for (int s = 0; s < m.strips(); ++s) {
         const std::string base = "strip[" + std::to_string(s) + "].";
         for (const char* k : kStripKeys)

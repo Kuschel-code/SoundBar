@@ -182,6 +182,8 @@
   "ui.console.gate": "ਗੇਟ",
   "ui.console.group_devices": "ਡਿਵਾਈਸ",
   "ui.console.group_programs": "ਪ੍ਰੋਗਰਾਮ",
+  "ui.console.add_track": "ਟਰੈਕ ਜੋੜੋ",
+  "ui.console.reorder_track": "ਟਰੈਕ ਦਾ ਕ੍ਰਮ ਬਦਲੋ (Alt + ↑/↓)",
   "ui.console.hardware_inputs": "ਹਾਰਡਵੇਅਰ ਇਨਪੁੱਟ",
   "ui.console.hint_default": "ਡਬਲ-ਕਲਿੱਕ: ਡਿਫਾਲਟ",
   "ui.console.hint_value": "ਸੱਜਾ-ਕਲਿੱਕ: ਮੁੱਲ ਦਰਜ ਕਰੋ",

@@ -182,6 +182,8 @@
   "ui.console.gate": "Lango",
   "ui.console.group_devices": "Vifaa",
   "ui.console.group_programs": "Programu",
+  "ui.console.add_track": "Ongeza wimbo",
+  "ui.console.reorder_track": "Panga upya wimbo (Alt + ↑/↓)",
   "ui.console.hardware_inputs": "Viingizo vya maunzi",
   "ui.console.hint_default": "Bofya mara mbili: chaguo-msingi",
   "ui.console.hint_value": "Bofya kulia: weka thamani",

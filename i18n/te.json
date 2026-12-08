@@ -182,6 +182,8 @@
   "ui.console.gate": "గేట్",
   "ui.console.group_devices": "పరికరాలు",
   "ui.console.group_programs": "ప్రోగ్రామ్‌లు",
+  "ui.console.add_track": "ట్రాక్ జోడించండి",
+  "ui.console.reorder_track": "ట్రాక్ క్రమాన్ని మార్చండి (Alt + ↑/↓)",
   "ui.console.hardware_inputs": "హార్డ్‌వేర్ ఇన్‌పుట్‌లు",
   "ui.console.hint_default": "డబుల్-క్లిక్: డిఫాల్ట్",
   "ui.console.hint_value": "రైట్-క్లిక్: విలువను నమోదు చేయండి",

@@ -182,6 +182,8 @@
   "ui.console.gate": "Kapı",
   "ui.console.group_devices": "Aygıtlar",
   "ui.console.group_programs": "Programlar",
+  "ui.console.add_track": "Kanal ekle",
+  "ui.console.reorder_track": "Kanalın sırasını değiştir (Alt + ↑/↓)",
   "ui.console.hardware_inputs": "Donanım girişleri",
   "ui.console.hint_default": "Çift tıklama: varsayılan",
   "ui.console.hint_value": "Sağ tıklama: değer gir",

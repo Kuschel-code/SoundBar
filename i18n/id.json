@@ -180,6 +180,8 @@
   "ui.console.gate": "Gate",
   "ui.console.group_devices": "Perangkat",
   "ui.console.group_programs": "Program",
+  "ui.console.add_track": "Tambah trek",
+  "ui.console.reorder_track": "Atur ulang trek (Alt + ↑/↓)",
   "ui.console.hardware_inputs": "Input perangkat keras",
   "ui.console.hint_default": "Klik dua kali: default",
   "ui.console.hint_value": "Klik kanan: masukkan nilai",
