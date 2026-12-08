@@ -110,16 +110,24 @@ function showUpdateBadge(version) {
 }
 
 function showConnection(s = conn.state) {
-  state.textContent = s === 'open' ? `${ctx.status.sample_rate ?? ''} Hz · ${t('ui.status.engine_running')}` : t(s === 'connecting' ? 'ui.status.connecting' : 'ui.status.disconnected');
+  const engine = t('ui.status.engine_running');
+  const label = s === 'open' ? (ctx.status.sample_rate ? `${ctx.status.sample_rate} Hz · ${engine}` : engine)
+    : t(s === 'connecting' ? 'ui.status.connecting' : 'ui.status.disconnected');
+  if (state.textContent !== label) state.textContent = label;
   state.dataset.state = s;
+}
+
+function showMaster() {
+  const device = ctx.status.master;
+  const label = device ? `${device.device} · ${device.buffer} smp` : '';
+  if (master.textContent !== label) master.textContent = label;
 }
 
 function updateChrome() {
   updateNavigation();
   showUpdateBadge(updateLatest);
   showConnection();
-  const device = ctx.status.master;
-  master.textContent = device ? `${device.device} · ${device.buffer} smp` : '';
+  showMaster();
   const language = document.documentElement.lang;
   if (language === chromeLanguage) return;
   chromeLanguage = language;
@@ -261,7 +269,14 @@ conn.onState((s) => {
 // Device changes update the mounted controls without rebuilding the active page.
 let checkingDevices = false;
 function updateDevices(reply) {
-  if (!reply.ok || !Array.isArray(reply.devices) || JSON.stringify(reply.devices) === JSON.stringify(ctx.devices)) return;
+  if (!reply.ok || !Array.isArray(reply.devices)) return;
+  if ('master' in reply) {
+    ctx.status.master = reply.master;
+    ctx.status.sample_rate = reply.sample_rate;
+    showMaster();
+    showConnection();
+  }
+  if (JSON.stringify(reply.devices) === JSON.stringify(ctx.devices)) return;
   ctx.devices.splice(0, ctx.devices.length, ...reply.devices);
   for (const device of ctx.devices) ctx.deviceNames.set(`${device.dir}:${device.id}`, device.name);
   for (const listener of deviceListeners) listener();

@@ -1175,7 +1175,13 @@ nlohmann::json Engine::devices() {
         list.push_back({{"id", d.id}, {"name", d.name}, {"api", d.api}, {"dir", d.dir == Direction::input ? "in" : "out"},
                         {"channels", d.channels}, {"sample_rate", d.sample_rate}, {"default", d.is_default}, {"kind", d.kind}, {"bus", d.bus},
                         {"virtual", looks_virtual(d)}});
-    return {{"ok", true}, {"devices", std::move(list)}};
+    return {{"ok", true}, {"devices", std::move(list)}, {"master", master_status()}, {"sample_rate", engine_rate_}};
+}
+
+nlohmann::json Engine::master_status() const {
+    if (!master_) return nullptr;
+    return {{"device", master_->info().name}, {"api", master_->info().api}, {"sample_rate", master_->sample_rate()},
+            {"buffer", master_->buffer_frames()}, {"channels", master_->channels()}};
 }
 
 nlohmann::json Engine::status() {
@@ -1188,15 +1194,11 @@ nlohmann::json Engine::status() {
     for (const auto& out : outputs_)
         outs.push_back({{"bus", out.bus}, {"device", out.dev->info().name}, {"sample_rate", out.dev->sample_rate()},
                         {"underruns", out.port->underruns()}});
-    nlohmann::json master = nullptr;
-    if (master_)
-        master = {{"device", master_->info().name}, {"api", master_->info().api}, {"sample_rate", master_->sample_rate()},
-                  {"buffer", master_->buffer_frames()}, {"channels", master_->channels()}};
     if (recordings_dir_.empty()) recordings_dir_ = path_to_utf8(default_recordings_dir(opt_.install_dir));
     return {{"ok", true}, {"running", running_.load()}, {"api", api_ ? api_->name() : ""}, {"sample_rate", engine_rate_},
             {"recordings_dir", recordings_dir_}, {"apps", apps_ ? apps_->installed_ids() : nlohmann::json::array()},
             {"strips", mixer_.strips()}, {"buses", mixer_.buses()}, {"analyzer_buses", analyzer_.size()},
-            {"cycles", cycles_.load()}, {"master", master},
+            {"cycles", cycles_.load()}, {"master", master_status()},
             {"inputs", ins}, {"outputs", outs},
             {"vban", {{"running", vban_.running()}, {"packets_in", vban_.packets_in()}, {"packets_out", vban_.packets_out()}}},
             {"driver", {{"endpoints", driver_endpoints_.load()}, {"vb_cable", cable_endpoints_.load()}}},

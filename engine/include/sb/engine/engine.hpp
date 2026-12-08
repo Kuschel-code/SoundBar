@@ -129,6 +129,7 @@ private:
 
     bool open_devices(std::string& error);
     void close_devices();
+    nlohmann::json master_status() const;
     void mix_cycle(float* master_out, int frames, int channels);
     void load_state();
     void save_state();
