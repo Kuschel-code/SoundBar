@@ -20,6 +20,7 @@ add_library(sb_engine STATIC
   src/app_capture.cpp
   src/now_playing.cpp
   src/recording_preview.cpp
+  src/recording_capture.cpp
   src/updater.cpp
   src/autoeq.cpp
   src/auto_latency.cpp

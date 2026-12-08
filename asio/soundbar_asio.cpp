@@ -30,6 +30,9 @@ namespace {
 const CLSID kClsid = {0x3e8b2b7a, 0x5c1d, 0x4e8f, {0x9a, 0x6b, 0x2d, 0x7c, 0x4f, 0x1e, 0x9b, 0x53}};
 const wchar_t kClsidText[] = L"{3E8B2B7A-5C1D-4E8F-9A6B-2D7C4F1E9B53}";
 const wchar_t kAsioName[] = L"SoundBar Virtual ASIO";
+const CLSID kInsertClsid = {0x90cbcfcc, 0xccf0, 0x424c, {0xbf, 0x94, 0x78, 0xca, 0xe7, 0xf3, 0x22, 0x2d}};
+const wchar_t kInsertClsidText[] = L"{90CBCFCC-CCF0-424C-BF94-78CAE7F3222D}";
+const wchar_t kInsertName[] = L"SoundBar Insert ASIO";
 constexpr long kCh = SB_ASIO_CH;
 
 HMODULE g_module = nullptr;
@@ -46,11 +49,14 @@ void set64(ASIOTimeStamp& s, long long v) {
 
 class Driver final : public IASIO {
 public:
-    Driver() { ++g_objects; }
+    explicit Driver(bool insert) : insert_(insert) { ++g_objects; }
     ~Driver() {
         stop();
         disposeBuffers();
-        if (shm_ != nullptr) UnmapViewOfFile(shm_);
+        if (shm_ != nullptr) {
+            InterlockedExchange(reinterpret_cast<volatile LONG*>(&shm_->owner_pid), 0);
+            UnmapViewOfFile(shm_);
+        }
         if (map_ != nullptr) CloseHandle(map_);
         if (tick_ != nullptr) CloseHandle(tick_);
         --g_objects;
@@ -59,7 +65,7 @@ public:
     // IUnknown
     HRESULT STDMETHODCALLTYPE QueryInterface(REFIID riid, void** ppv) override {
         if (ppv == nullptr) return E_POINTER;
-        if (riid == IID_IUnknown || riid == kClsid) {
+        if (riid == IID_IUnknown || riid == (insert_ ? kInsertClsid : kClsid)) {
             *ppv = static_cast<IASIO*>(this);
             AddRef();
             return S_OK;
@@ -76,17 +82,42 @@ public:
 
     // IASIO
     ASIOBool init(void*) override {
-        map_ = OpenFileMappingW(FILE_MAP_ALL_ACCESS, FALSE, SB_ASIO_SHM_NAME);
-        if (map_ != nullptr) shm_ = static_cast<SbAsioShm*>(MapViewOfFile(map_, FILE_MAP_ALL_ACCESS, 0, 0, sizeof(SbAsioShm)));
-        if (shm_ == nullptr || shm_->magic != SB_ASIO_MAGIC || shm_->version != SB_ASIO_VERSION) {
-            std::strcpy(error_, "SoundBar is not running (start SoundBar first).");
-            return ASIOFalse;
+        if (shm_) return ASIOTrue;
+        const auto pid = static_cast<LONG>(GetCurrentProcessId());
+        bool engine_present = false;
+        for (int slot = 0; slot < (insert_ ? 1 : SB_ASIO_CLIENTS); ++slot) {
+            const auto suffix = std::to_wstring(slot);
+            const auto name = (insert_ ? SB_ASIO_INSERT_SHM_PREFIX : SB_ASIO_SHM_PREFIX) + suffix;
+            HANDLE map = OpenFileMappingW(FILE_MAP_ALL_ACCESS, FALSE, name.c_str());
+            if (!map) continue;
+            auto* shm = static_cast<SbAsioShm*>(MapViewOfFile(map, FILE_MAP_ALL_ACCESS, 0, 0, sizeof(SbAsioShm)));
+            if (shm && shm->magic == SB_ASIO_MAGIC && shm->version == SB_ASIO_VERSION) {
+                engine_present = true;
+                auto* owner = reinterpret_cast<volatile LONG*>(&shm->owner_pid);
+                LONG former = InterlockedCompareExchange(owner, pid, 0);
+                if (former != 0 && former != pid) {
+                    HANDLE process = OpenProcess(SYNCHRONIZE, FALSE, static_cast<DWORD>(former));
+                    const bool exited = process ? WaitForSingleObject(process, 0) == WAIT_OBJECT_0 : GetLastError() == ERROR_INVALID_PARAMETER;
+                    if (process) CloseHandle(process);
+                    if (exited && InterlockedCompareExchange(owner, pid, former) == former) former = 0;
+                }
+                if (former == 0) {
+                    shm->daw_active = 0;
+                    map_ = map;
+                    shm_ = shm;
+                    const auto tick = (insert_ ? SB_ASIO_INSERT_TICK_PREFIX : SB_ASIO_TICK_PREFIX) + suffix;
+                    tick_ = OpenEventW(SYNCHRONIZE, FALSE, tick.c_str());
+                    return ASIOTrue;
+                }
+            }
+            if (shm) UnmapViewOfFile(shm);
+            CloseHandle(map);
         }
-        tick_ = OpenEventW(SYNCHRONIZE, FALSE, SB_ASIO_TICK_NAME);
-        return ASIOTrue;
+        std::strcpy(error_, engine_present ? "All SoundBar Virtual ASIO client slots are in use." : "Start SoundBar before connecting Virtual ASIO.");
+        return ASIOFalse;
     }
-    void getDriverName(char* name) override { std::strcpy(name, "SoundBar Virtual ASIO"); }
-    long getDriverVersion() override { return 1; }
+    void getDriverName(char* name) override { std::strcpy(name, insert_ ? "SoundBar Insert ASIO" : "SoundBar Virtual ASIO"); }
+    long getDriverVersion() override { return 2; }
     void getErrorMessage(char* s) override { std::strcpy(s, error_); }
     ASIOError start() override {
         if (callbacks_ == nullptr || shm_ == nullptr) return ASE_NotPresent;
@@ -230,6 +261,7 @@ private:
         }
     }
 
+    bool insert_;
     std::atomic<long> refs_{1};
     HANDLE map_ = nullptr, tick_ = nullptr;
     SbAsioShm* shm_ = nullptr;
@@ -245,6 +277,7 @@ private:
 
 class Factory final : public IClassFactory {
 public:
+    explicit Factory(bool insert) : insert_(insert) {}
     HRESULT STDMETHODCALLTYPE QueryInterface(REFIID riid, void** ppv) override {
         if (riid == IID_IUnknown || riid == IID_IClassFactory) {
             *ppv = static_cast<IClassFactory*>(this);
@@ -257,7 +290,7 @@ public:
     ULONG STDMETHODCALLTYPE Release() override { return 1; }
     HRESULT STDMETHODCALLTYPE CreateInstance(IUnknown* outer, REFIID riid, void** ppv) override {
         if (outer != nullptr) return CLASS_E_NOAGGREGATION;
-        auto* d = new (std::nothrow) Driver();
+        auto* d = new (std::nothrow) Driver(insert_);
         if (d == nullptr) return E_OUTOFMEMORY;
         const HRESULT hr = d->QueryInterface(riid, ppv);
         d->Release();
@@ -268,8 +301,11 @@ public:
         else --g_locks;
         return S_OK;
     }
+
+private:
+    bool insert_;
 };
-Factory g_factory;
+Factory g_factory(false), g_insert_factory(true);
 
 LONG set_value(HKEY root, const std::wstring& key, const wchar_t* name, const std::wstring& value) {
     HKEY k;
@@ -291,8 +327,9 @@ extern "C" BOOL WINAPI DllMain(HINSTANCE h, DWORD reason, LPVOID) {
 }
 
 STDAPI DllGetClassObject(REFCLSID clsid, REFIID riid, LPVOID* ppv) {
-    if (clsid != kClsid) return CLASS_E_CLASSNOTAVAILABLE;
-    return g_factory.QueryInterface(riid, ppv);
+    if (clsid == kClsid) return g_factory.QueryInterface(riid, ppv);
+    if (clsid == kInsertClsid) return g_insert_factory.QueryInterface(riid, ppv);
+    return CLASS_E_CLASSNOTAVAILABLE;
 }
 
 STDAPI DllCanUnloadNow() { return g_objects.load() == 0 && g_locks.load() == 0 ? S_OK : S_FALSE; }
@@ -300,18 +337,23 @@ STDAPI DllCanUnloadNow() { return g_objects.load() == 0 && g_locks.load() == 0 ?
 STDAPI DllRegisterServer() {
     wchar_t path[MAX_PATH];
     GetModuleFileNameW(g_module, path, MAX_PATH);
-    const std::wstring clsid_key = std::wstring(L"CLSID\\") + kClsidText;
-    if (set_value(HKEY_CLASSES_ROOT, clsid_key, nullptr, kAsioName) != ERROR_SUCCESS) return SELFREG_E_CLASS;
-    set_value(HKEY_CLASSES_ROOT, clsid_key + L"\\InprocServer32", nullptr, path);
-    set_value(HKEY_CLASSES_ROOT, clsid_key + L"\\InprocServer32", L"ThreadingModel", L"Apartment");
-    const std::wstring asio_key = std::wstring(L"SOFTWARE\\ASIO\\") + kAsioName;
-    if (set_value(HKEY_LOCAL_MACHINE, asio_key, L"CLSID", kClsidText) != ERROR_SUCCESS) return SELFREG_E_CLASS;
-    set_value(HKEY_LOCAL_MACHINE, asio_key, L"Description", kAsioName);
-    return S_OK;
+    const auto register_driver = [&](const wchar_t* name, const wchar_t* clsid) {
+        const std::wstring clsid_key = std::wstring(L"CLSID\\") + clsid;
+        const std::wstring server = clsid_key + L"\\InprocServer32";
+        const std::wstring asio_key = std::wstring(L"SOFTWARE\\ASIO\\") + name;
+        return set_value(HKEY_CLASSES_ROOT, clsid_key, nullptr, name) == ERROR_SUCCESS &&
+               set_value(HKEY_CLASSES_ROOT, server, nullptr, path) == ERROR_SUCCESS &&
+               set_value(HKEY_CLASSES_ROOT, server, L"ThreadingModel", L"Apartment") == ERROR_SUCCESS &&
+               set_value(HKEY_LOCAL_MACHINE, asio_key, L"CLSID", clsid) == ERROR_SUCCESS &&
+               set_value(HKEY_LOCAL_MACHINE, asio_key, L"Description", name) == ERROR_SUCCESS;
+    };
+    return register_driver(kAsioName, kClsidText) && register_driver(kInsertName, kInsertClsidText) ? S_OK : SELFREG_E_CLASS;
 }
 
 STDAPI DllUnregisterServer() {
-    RegDeleteTreeW(HKEY_CLASSES_ROOT, (std::wstring(L"CLSID\\") + kClsidText).c_str());
-    RegDeleteTreeW(HKEY_LOCAL_MACHINE, (std::wstring(L"SOFTWARE\\ASIO\\") + kAsioName).c_str());
+    for (const wchar_t* clsid : {kClsidText, kInsertClsidText})
+        RegDeleteTreeW(HKEY_CLASSES_ROOT, (std::wstring(L"CLSID\\") + clsid).c_str());
+    for (const wchar_t* name : {kAsioName, kInsertName})
+        RegDeleteTreeW(HKEY_LOCAL_MACHINE, (std::wstring(L"SOFTWARE\\ASIO\\") + name).c_str());
     return S_OK;
 }

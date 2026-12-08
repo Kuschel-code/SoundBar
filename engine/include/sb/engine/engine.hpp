@@ -24,6 +24,7 @@
 #include "sb/engine/hotkeys.hpp"
 #include "sb/engine/midi_io.hpp"
 #include "sb/engine/now_playing.hpp"
+#include "sb/engine/recording_capture.hpp"
 #include "sb/engine/recording_preview.hpp"
 #include "sb/engine/updater.hpp"
 #include "sb/engine/mqtt_client.hpp"
@@ -130,6 +131,7 @@ private:
     bool open_devices(std::string& error);
     void close_devices();
     nlohmann::json master_status() const;
+    nlohmann::json add_track(const nlohmann::json& request, const std::string& client);
     void mix_cycle(float* master_out, int frames, int channels);
     void load_state();
     void save_state();
@@ -147,7 +149,9 @@ private:
     std::unique_ptr<AudioApi> api_;
     std::vector<DeviceInfo> device_snapshot_;
     std::unique_ptr<AppManager> apps_;
-    Recorder recorder_;
+    RecordingCapture recorder_;
+    bool recorder_config_dirty_ = true;
+    void configure_recording();
     std::shared_ptr<RecordingPreview> recording_preview_;
     VbanIo vban_;
     void open_vban();
@@ -188,6 +192,15 @@ private:
     void on_midi(const MidiMessage& m, bool from_vban = false);
     SerialBridge serial_;
     VirtualAsioLink vasio_;           // virtual ASIO driver: DAW ↔ first virtual strip / bus
+    VirtualAsioLink insert_asio_;
+    struct InsertRoute {
+        int first = 0, channels = 0;
+        bool after_effects = false;
+    };
+    std::vector<InsertRoute> inserts_;
+    std::vector<float> insert_send_, insert_return_;
+    bool insert_return_ready_ = false;
+    void patch_insert(std::size_t strip, bool after_effects, float* samples, int frames, int channels);
     int vasio_strip_ = -1, vasio_bus_ = -1;
     Soundboard soundboard_;
     int soundboard_strip_ = -1;                   // the last virtual strip carries the soundboard
@@ -214,7 +227,6 @@ private:
         return vban_serial_;
     }
     std::filesystem::path midi_file() const { return opt_.state_file.empty() ? std::filesystem::path() : opt_.state_file.parent_path() / "midi.json"; }
-    std::atomic<int> rec_bus_{0};
     bool catalog_fetched_ = false;
 
     std::recursive_mutex lock_;  // serializes control access (store, control, device changes)

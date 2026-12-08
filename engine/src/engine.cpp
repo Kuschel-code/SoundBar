@@ -18,6 +18,7 @@
 #include "sb/mixer_binding.hpp"
 #include "sb/engine/autoeq.hpp"
 #include "sb/utf8.hpp"
+#include "soundbar/sb_asio_shm.h"
 
 namespace sb::engine {
 namespace {
@@ -40,6 +41,13 @@ bool looks_virtual(const DeviceInfo& d) {
         if (n.find(w) != std::string::npos) return true;
     return false;
 }
+bool is_vb_cable_output(const DeviceInfo& device) {
+    return device.dir == Direction::output && device.api == "wasapi" &&
+        (device.name.starts_with("CABLE Input") || device.name.starts_with("CABLE-A Input") ||
+         device.name.starts_with("CABLE-B Input") || device.name.starts_with("CABLE-C Input") ||
+         device.name.starts_with("CABLE-D Input"));
+}
+
 double round1(double v) { return std::round(v * 10.0) / 10.0; }
 
 void map_channels(const float* src, int src_ch, float* dst, int dst_ch, int frames) {
@@ -284,10 +292,17 @@ bool Engine::open_devices(std::string& error) {
         mc.sample_rate = mc.sample_rate > 0 ? mc.sample_rate : opt_.null_sample_rate;
         mc.buffer_frames = mc.buffer_frames > 0 ? mc.buffer_frames : opt_.null_block;
     }
+    if (mc.id.starts_with("asio:")) {
+        mc.channels = as_int(store_->get("bus[0].out.channels"), 8);
+        mc.asio_first = as_int(store_->get("engine.asio.a1_first_out"), 0);
+        mc.asio_limit = as_int(store_->get("engine.asio.max_io"), 64);
+        mc.asio_clock = true;
+    }
     std::string err;
     master_ = api_->open(Direction::output, mc, err);
     if (!master_ && !mc.id.empty()) {
         mc.id.clear();
+        mc.channels = 0;
         master_ = api_->open(Direction::output, mc, err);
     }
     if (!master_) {
@@ -309,6 +324,7 @@ bool Engine::open_devices(std::string& error) {
     mixer_.configure(layout);
     mixer_.collect_garbage();
     sync_mixer(mixer_, *store_);
+    configure_recording();
 
     const int ns = mixer_.strips(), nb = mixer_.buses();
     strip_buf_.assign(static_cast<std::size_t>(ns), {});
@@ -327,18 +343,27 @@ bool Engine::open_devices(std::string& error) {
     // Virtual channels without an explicit device use the endpoints of the SoundBar driver
     // (docs/driver.md): the n-th virtual input reads cable n, the n-th virtual bus plays into cable 3 + n.
     const auto& listed = device_snapshot_;
+    std::array<std::string, 5> virtual_cables;
+    for (const auto& d : listed) {
+        if (!is_vb_cable_output(d)) continue;
+        const auto index = d.name.starts_with("CABLE Input") ? 0 : d.name[6] - 'A' + 1;
+        virtual_cables[static_cast<std::size_t>(index)] = d.id;
+    }
+    for (int b = 0; b < nb; ++b) {
+        const auto explicit_id = as_str(store_->get("bus[" + std::to_string(b) + "].out.device"));
+        if (!explicit_id.empty())
+            for (auto& cable : virtual_cables) if (cable == explicit_id) cable.clear();
+    }
     auto vaio_id = [&](Direction d, int k) -> std::string {
         static const char* const kIn[] = {"SoundBar Input (engine)", "SoundBar AUX Input (engine)", "SoundBar VAIO3 Input (engine)"};
         static const char* const kOut[] = {"SoundBar Output (engine)", "SoundBar AUX Output (engine)", "SoundBar VAIO3 Output (engine)"};
-        if (k < 0 || k > 2) return {};
-        const std::string want = d == Direction::input ? kIn[k] : kOut[k];
-        for (const auto& i : listed)
-            if (i.dir == d && (i.name == want || i.name.rfind(want + " (", 0) == 0)) return i.id;
-        // Without the SoundBar driver: the first virtual bus plays into VB-CABLE, so apps can record it
-        // from "CABLE Output" (a signed virtual cable, free from vb-audio.com).
-        if (d == Direction::output && k == 0)
+        if (k < 3) {
+            const std::string want = d == Direction::input ? kIn[k] : kOut[k];
             for (const auto& i : listed)
-                if (i.dir == d && i.api == "wasapi" && i.name.rfind("CABLE Input", 0) == 0) return i.id;
+                if (i.dir == d && (i.name == want || i.name.starts_with(want + " ("))) return i.id;
+        }
+        if (d == Direction::output && static_cast<std::size_t>(k) < virtual_cables.size())
+            return virtual_cables[static_cast<std::size_t>(k)];
         return {};
     };
     int virtual_in = 0, virtual_out = 0;
@@ -364,6 +389,14 @@ bool Engine::open_devices(std::string& error) {
         if (ic.id.empty()) continue;
         ic.sample_rate = as_int(store_->get(base + "sr"), 0);
         ic.buffer_frames = as_int(store_->get(base + "buffer"), 0);
+        if (ic.id.starts_with("asio:")) {
+            ic.channels = layout.strip_channels[static_cast<std::size_t>(s)];
+            ic.asio_limit = as_int(store_->get("engine.asio.max_io"), 64);
+            for (int c = 0; c < ic.channels; ++c) {
+                const int source = as_int(store_->get(base + "asio_ch[" + std::to_string(c) + "]"), 0);
+                ic.asio_inputs.push_back(source > 0 ? source - 1 : c);
+            }
+        }
         auto dev = api_->open(Direction::input, ic, err);
         if (!dev) continue;  // reported in status
         InputDev in;
@@ -389,6 +422,11 @@ bool Engine::open_devices(std::string& error) {
         if (oc.id.empty()) continue;
         oc.sample_rate = as_int(store_->get(base + "sr"), 0);
         oc.buffer_frames = as_int(store_->get(base + "buffer"), 0);
+        if (oc.id.starts_with("asio:")) {
+            oc.channels = layout.bus_channels[static_cast<std::size_t>(b)];
+            oc.asio_first = as_int(store_->get(base + "asio_first"), 0);
+            oc.asio_limit = as_int(store_->get("engine.asio.max_io"), 64);
+        }
         auto dev = api_->open(Direction::output, oc, err);
         if (!dev) continue;
         OutputDev out;
@@ -411,8 +449,24 @@ bool Engine::open_devices(std::string& error) {
         if (as_str(store_->get("strip[" + std::to_string(s) + "].type")) == "virtual") vasio_strip_ = s;
     for (int b = 0; b < nb && vasio_bus_ < 0; ++b)
         if (as_str(store_->get("bus[" + std::to_string(b) + "].type")) == "virtual") vasio_bus_ = b;
-    if (vasio_strip_ >= 0 && vasio_bus_ >= 0 && vasio_.open(engine_rate_))
+    if (vasio_strip_ >= 0 && vasio_bus_ >= 0 && vasio_.open(engine_rate_, as_int(store_->get("vaio[0].asio_clients"), 4)))
         strip_ptr_[static_cast<std::size_t>(vasio_strip_)] = strip_buf_[static_cast<std::size_t>(vasio_strip_)].data();
+
+    inserts_.assign(static_cast<std::size_t>(ns), {});
+    int patch_channels = 0;
+    for (int s = 0; s < ns && patch_channels < SB_ASIO_CH; ++s) {
+        const auto key = "strip[" + std::to_string(s) + "].";
+        if (!as_bool(store_->get(key + "asio_insert"), false)) continue;
+        const auto index = static_cast<std::size_t>(s);
+        const int channels = std::min(layout.strip_channels[index], SB_ASIO_CH - patch_channels);
+        inserts_[index] = {patch_channels, channels, as_str(store_->get(key + "asio_insert_tap")) == "post"};
+        patch_channels += channels;
+    }
+    if (patch_channels > 0 && insert_asio_.open(engine_rate_, 1, true)) {
+        const auto samples = static_cast<std::size_t>(max_block_) * SB_ASIO_CH;
+        insert_send_.resize(samples);
+        insert_return_.resize(samples);
+    }
     // Soundboard app: its sound is added to the last virtual strip.
     soundboard_.set_rate(engine_rate_);
     soundboard_strip_ = -1;
@@ -666,6 +720,7 @@ void Engine::close_devices() {
     for (auto& out : outputs_)
         if (out.dev) out.dev->stop();
     vasio_.close();
+    insert_asio_.close();
     if (bridge_.in_dev) bridge_.in_dev->stop();
     if (bridge_.out_dev) bridge_.out_dev->stop();
     bridge_ = Bridge{};
@@ -679,6 +734,18 @@ void Engine::close_devices() {
     outputs_.clear();
     std::fill(strip_port_.begin(), strip_port_.end(), nullptr);
     std::fill(bus_port_.begin(), bus_port_.end(), nullptr);
+}
+
+void Engine::patch_insert(std::size_t strip, bool after_effects, float* samples, int frames, int channels) {
+    const auto& route = inserts_[strip];
+    if (route.channels == 0 || route.after_effects != after_effects) return;
+    for (int i = 0; i < frames; ++i)
+        for (int c = 0; c < route.channels; ++c) {
+            const auto mapped = static_cast<std::size_t>(i * SB_ASIO_CH + route.first + c);
+            float& sample = samples[i * channels + c];
+            insert_send_[mapped] = sample;
+            if (insert_return_ready_) sample = insert_return_[mapped];
+        }
 }
 
 void Engine::mix_cycle(float* master_out, int frames, int channels) {
@@ -717,7 +784,16 @@ void Engine::mix_cycle(float* master_out, int frames, int channels) {
             if (!carried) std::fill(strip_buf_[ss].begin(), strip_buf_[ss].begin() + n * layout.strip_channels[ss], 0.0f);
             if (soundboard_.active()) soundboard_.mix_add(strip_buf_[ss].data(), n, layout.strip_channels[ss]);
         }
-        mixer_.process(strip_ptr_.data(), bus_ptr_.data(), n);
+        if (insert_asio_.daw_active()) {
+            std::fill_n(insert_send_.data(), n * SB_ASIO_CH, 0.0f);
+            std::fill_n(insert_return_.data(), n * SB_ASIO_CH, 0.0f);
+            insert_return_ready_ = insert_asio_.read_add(insert_return_.data(), n, SB_ASIO_CH, true) == n;
+            const StripInsert hook{this, [](void* context, std::size_t strip, bool post, float* samples, int frames, int ch) {
+                static_cast<Engine*>(context)->patch_insert(strip, post, samples, frames, ch);
+            }};
+            mixer_.process(strip_ptr_.data(), bus_ptr_.data(), n, &hook);
+            insert_asio_.write(insert_send_.data(), n, SB_ASIO_CH);
+        } else mixer_.process(strip_ptr_.data(), bus_ptr_.data(), n);
         for (int x = 0; x < 2; ++x) {
             ExtSlot& e = ext_[static_cast<std::size_t>(x)];
             const float* s = mixer_.ext_send(x);
@@ -765,8 +841,7 @@ void Engine::mix_cycle(float* master_out, int frames, int channels) {
                 replay_pos_.store(p, std::memory_order_release);
             }
         }
-        const auto rb = static_cast<std::size_t>(rec_bus_.load(std::memory_order_relaxed));
-        if (rb < bus_buf_.size()) recorder_.push(bus_buf_[rb].data(), n, layout.bus_channels[rb]);
+        recorder_.capture(mixer_, strip_ptr_.data(), bus_ptr_.data(), n);
         done += n;
     }
     cycles_.fetch_add(1, std::memory_order_relaxed);
@@ -775,6 +850,9 @@ void Engine::mix_cycle(float* master_out, int frames, int channels) {
 void Engine::on_param_change(const std::string& key, const nlohmann::json& value) {
     apply_to_mixer(mixer_, key, value);
     dirty_.store(true);
+    if (key == "recorder.bus" || key == "recorder.channels" || key == "recorder.source" ||
+        key.starts_with("recorder.arm[") || key == "recorder.multitrack" || key.starts_with("recorder.prerec"))
+        recorder_config_dirty_ = true;
     if (const auto r = registry_->resolve(key)) {
         const std::string restart = r->param->spec.value("restart", std::string());
         if (restart == "device" || restart == "engine") reopen_.store(true);
@@ -814,17 +892,100 @@ std::string Engine::command(const std::string& name, const nlohmann::json&) {
     if (name == "reset") {
         store_->clear();
         sync_mixer(mixer_, *store_);
+        recorder_config_dirty_ = true;
         dirty_.store(true);
         return {};
     }
     return "unknown command: " + name;
 }
 
-bool Engine::extra_op(const nlohmann::json& req, nlohmann::json& reply, ControlClient&) {
+nlohmann::json Engine::add_track(const nlohmann::json& request, const std::string& client) {
+    const std::string kind = request.value("kind", std::string());
+    const std::string id = request.value("device", std::string());
+    const bool output = kind == "output" || kind == "virtual_output";
+    const bool is_virtual = kind == "virtual_input" || kind == "virtual_output";
+    if (!output && !is_virtual && kind != "input" && kind != "app")
+        return {{"ok", false}, {"error", "unknown track type"}};
+    const auto device = std::find_if(device_snapshot_.begin(), device_snapshot_.end(), [&](const auto& d) {
+        return d.id == id && d.dir == (output ? Direction::output : Direction::input);
+    });
+    if (!id.empty() && (device == device_snapshot_.end() || (kind == "app") != (device->kind == "program")))
+        return {{"ok", false}, {"error", "the selected audio device is unavailable"}};
+    if (kind == "app" && id.empty()) return {{"ok", false}, {"error", "select an application first"}};
+    if (is_virtual && !id.empty() && !looks_virtual(*device))
+        return {{"ok", false}, {"error", "the selected endpoint is not a virtual audio device"}};
+
+    auto counts = store_->counts();
+    int& count = output ? counts.buses : counts.strips;
+    const std::string prefix = output ? "bus[" : "strip[";
+    const std::string endpoint = output ? ".out.device" : ".in.device";
+    const auto base = [&](int index) { return prefix + std::to_string(index) + "]"; };
+    const auto token = [&](int index) { return std::string(output ? "bus:" : "strip:") + std::to_string(index) + ","; };
+    std::string pinned = as_str(store_->get("ui.pinned_tracks"));
+    const char* type = is_virtual ? "virtual" : kind == "app" ? "app" : "hardware";
+    int available = count, assigned = count;
+    const auto& values = store_->values();
+    for (int i = 0; i < count; ++i) {
+        const auto key = base(i);
+        const auto current_device = as_str(store_->get(key + endpoint));
+        const auto current_type = as_str(store_->get(key + ".type"));
+        if (!id.empty() && id == current_device && type == current_type)
+            return {{"ok", true}, {"kind", output ? "bus" : "strip"}, {"index", i}};
+        if ((output && i == 0) || !current_device.empty()) continue;
+        if (output && is_virtual && current_type == "virtual") {
+            const auto open_bus = std::find_if(outputs_.begin(), outputs_.end(), [i](const auto& dev) { return dev.bus == i; });
+            if (open_bus != outputs_.end()) {
+                if (open_bus->dev->info().id == id) assigned = i;
+                continue;
+            }
+        }
+        if (available < count || ("," + pinned).find("," + token(i)) != std::string::npos ||
+            (current_type != type && (output || kind != "app" || current_type != "hardware"))) continue;
+        const auto parameter_prefix = key + ".";
+        auto param = values.lower_bound(parameter_prefix);
+        while (param != values.end() && param->first.starts_with(parameter_prefix) &&
+               (param->first == key + ".type" || param->first == key + endpoint)) ++param;
+        if (param == values.end() || !param->first.starts_with(parameter_prefix)) available = i;
+    }
+    const int index = assigned < count ? assigned : available;
+    if (index == count) {
+        const char* layout_key = output ? (is_virtual ? "layout.b_buses" : "layout.a_buses") :
+                                         (is_virtual ? "layout.virtual_inputs" : "layout.hw_inputs");
+        if (count >= 256 || (output ? opt_.buses : opt_.strips) > 0)
+            return {{"ok", false}, {"error", "the track limit has been reached"}};
+        if (recorder_.recording())
+            return {{"ok", false}, {"error", "stop recording before adding more tracks"}};
+        // Append a stable ID. Keep the existing split and all existing strip/bus addresses.
+        for (int i = 0; i < count; ++i) {
+            const auto key = base(i) + ".type";
+            if (!store_->values().contains(key)) store_->set(key, as_str(store_->get(key)));
+        }
+        // The layout group's per-type UI range is advisory; the model's hard bounds protect startup.
+        const auto bigger = store_->set(layout_key, as_int(store_->get(layout_key), 0) + 1, true);
+        if (!bigger.ok || !bigger.changed) return {{"ok", false}, {"error", "the track limit has been reached"}};
+        ++count;
+        store_->set_counts(counts);
+    }
+    const auto key = base(index);
+    control_->set(key + ".type", type, client);
+    control_->set(key + endpoint, id, client);
+    control_->set(key + ".visible", true, client);
+    // A user-added blank strip occupies its slot as well.
+    pinned += token(index);
+    control_->set("ui.pinned_tracks", pinned, client);
+    if (!output) control_->set(key + ".route[0]", true, client);
+    reopen_.store(true);
+    dirty_.store(true);
+    saver_cv_.notify_all();
+    return {{"ok", true}, {"kind", output ? "bus" : "strip"}, {"index", index}};
+}
+
+bool Engine::extra_op(const nlohmann::json& req, nlohmann::json& reply, ControlClient& client) {
     const std::string op = req.value("op", std::string());
     nlohmann::json r;
     if (op == "meters") r = meters();
     else if (op == "devices") r = devices();
+    else if (op == "track_add") r = add_track(req, client.name);
     else if (op == "app_icon") r = {{"ok", true}, {"icon", capture_app_icon(req.value("device", std::string()))}};
     else if (op == "autoeq") r = autoeq(req);
     else if (op == "spectrum") r = spectrum(req);
@@ -938,7 +1099,7 @@ nlohmann::json Engine::meters() {
     for (int s = 0; s < mixer_.strips(); ++s) ls.push_back(round1(mixer_.strip_lufs(s, false)));
     for (int b = 0; b < mixer_.buses(); ++b) lb.push_back(round1(mixer_.bus_lufs(b, false)));
     return {{"ok", true}, {"strips", strips}, {"buses", buses}, {"gain_reduction", comp}, {"lufs", {{"strips", ls}, {"buses", lb}}},
-            {"recorder", {{"recording", recorder_.recording()}, {"seconds", round1(recorder_.seconds())},
+            {"recorder", {{"recording", recorder_.recording()}, {"seconds", round1(recorder_.primary().seconds())},
                           {"preview", recording_preview_ && recording_preview_->ready.load() ? recording_preview_->id : ""}}}};
 }
 
@@ -968,29 +1129,40 @@ std::filesystem::path default_recordings_dir(const std::filesystem::path& instal
     return std::filesystem::temp_directory_path() / "SoundBar" / "Recordings";
 }
 
+void Engine::configure_recording() {
+    RecordingConfig config;
+    const auto source = as_str(store_->get("recorder.source"));
+    if (source == "strips") config.source = RecordingConfig::Source::inputs;
+    if (source == "composite") config.source = RecordingConfig::Source::composite;
+    config.bus = as_int(store_->get("recorder.bus"), 0);
+    config.channels = as_int(store_->get("recorder.channels"), 2);
+    config.multitrack = as_bool(store_->get("recorder.multitrack"), false);
+    if (as_bool(store_->get("recorder.prerec"), false)) config.preroll_seconds = as_int(store_->get("recorder.prerec_s"), 20);
+    for (int s = 0; s < mixer_.strips(); ++s)
+        if (as_bool(store_->get("recorder.arm[" + std::to_string(s) + "]"), false)) config.armed.push_back(s);
+    recorder_.configure(config, mixer_.layout());
+    recorder_config_dirty_ = false;
+}
+
 nlohmann::json Engine::recorder(const std::string& action) {
     if (action == "start") {
-        if (recorder_.recording()) return {{"ok", true}, {"recording", true}, {"file", path_to_utf8(recorder_.file())}};
-        std::string folder = as_str(store_->get("recorder.folder"));
-        const std::filesystem::path dir = folder.empty() ? default_recordings_dir(opt_.install_dir) : path_from_utf8(folder);
-        const std::string format = as_str(store_->get("recorder.format"));
-        std::unique_ptr<AudioFileWriter> writer =
-            format == "mp3" ? make_mp3_writer(as_int(store_->get("recorder.mp3_kbps"), 192)) : make_audio_writer(format);
+        if (recorder_.recording()) return {{"ok", true}, {"recording", true}, {"file", path_to_utf8(recorder_.primary().file())}};
+        if (recorder_config_dirty_) configure_recording();
+        const auto folder = as_str(store_->get("recorder.folder"));
+        const auto dir = folder.empty() ? default_recordings_dir(opt_.install_dir) : path_from_utf8(folder);
+        const auto format = as_str(store_->get("recorder.format"));
+        const auto kbps = as_int(store_->get("recorder.mp3_kbps"), 192);
+        const auto writer_for_format = [&] {
+            return format == "mp3" ? make_mp3_writer(kbps) : make_audio_writer(format);
+        };
+        auto writer = writer_for_format();
         if (!writer) return {{"ok", false}, {"error", "the format " + format + " is not available on this system"}};
-        const std::string name = expand_file_pattern(as_str(store_->get("recorder.pattern")));
-        const std::string extension = writer->extension();
-        auto file = dir / path_from_utf8(name + extension);
-        std::error_code file_error;
-        for (int take = 2; std::filesystem::exists(file, file_error); ++take)
-            file = dir / path_from_utf8(name + " (" + std::to_string(take) + ")" + extension);
-        if (file_error) return {{"ok", false}, {"error", file_error.message()}};
-        const int channels = as_int(store_->get("recorder.channels"), 2);
-        const std::string bits = as_str(store_->get("recorder.bits"));
-        rec_bus_.store(std::clamp(as_int(store_->get("recorder.bus"), 0), 0, std::max(0, mixer_.buses() - 1)));
+        const auto name = expand_file_pattern(as_str(store_->get("recorder.pattern")));
+        const auto file = dir / path_from_utf8(name + writer->extension());
         auto preview = create_recording_preview();
         std::string err;
-        if (!recorder_.start(preview_writer(std::move(writer), preview), file, engine_rate_, channels,
-                             sample_format_from(bits.empty() ? "24" : bits), err))
+        if (!recorder_.start(file, preview_writer(std::move(writer), preview), writer_for_format,
+                             sample_format_from(as_str(store_->get("recorder.bits"))), err))
             return {{"ok", false}, {"error", err}};
         recording_preview_ = std::move(preview);
     } else if (action == "stop") {
@@ -999,9 +1171,12 @@ nlohmann::json Engine::recorder(const std::string& action) {
         return {{"ok", false}, {"error", "unknown recorder action: " + action}};
     }
     const bool ready = recording_preview_ && recording_preview_->ready.load();
-    auto reply = nlohmann::json{{"ok", true}, {"recording", recorder_.recording()}, {"seconds", round1(recorder_.seconds())},
-            {"file", path_to_utf8(recorder_.file())}, {"overruns", recorder_.overruns()},
+    auto reply = nlohmann::json{{"ok", true}, {"recording", recorder_.recording()}, {"seconds", round1(recorder_.primary().seconds())},
+            {"file", path_to_utf8(recorder_.primary().file())}, {"overruns", recorder_.primary().overruns()},
             {"preview", ready ? recording_preview_->id : ""}};
+    reply["files"] = nlohmann::json::array();
+    for (const auto& file : recorder_.files()) reply["files"].push_back(path_to_utf8(file));
+    reply["preroll_seconds"] = recorder_.preroll_seconds();
     if (ready) reply["waveform"] = recording_preview_->waveform;
     return reply;
 }
@@ -1175,7 +1350,8 @@ nlohmann::json Engine::devices() {
         list.push_back({{"id", d.id}, {"name", d.name}, {"api", d.api}, {"dir", d.dir == Direction::input ? "in" : "out"},
                         {"channels", d.channels}, {"sample_rate", d.sample_rate}, {"default", d.is_default}, {"kind", d.kind}, {"bus", d.bus},
                         {"virtual", looks_virtual(d)}});
-    return {{"ok", true}, {"devices", std::move(list)}, {"master", master_status()}, {"sample_rate", engine_rate_}};
+    return {{"ok", true}, {"devices", std::move(list)}, {"master", master_status()}, {"sample_rate", engine_rate_},
+            {"strips", store_->counts().strips}, {"buses", store_->counts().buses}};
 }
 
 nlohmann::json Engine::master_status() const {
@@ -1194,15 +1370,20 @@ nlohmann::json Engine::status() {
     for (const auto& out : outputs_)
         outs.push_back({{"bus", out.bus}, {"device", out.dev->info().name}, {"sample_rate", out.dev->sample_rate()},
                         {"underruns", out.port->underruns()}});
+    nlohmann::json insert_routes = nlohmann::json::array();
+    if (insert_asio_.is_open())
+        for (std::size_t s = 0; s < inserts_.size(); ++s)
+            if (inserts_[s].channels > 0) insert_routes.push_back({{"strip", s}, {"first", inserts_[s].first + 1}, {"channels", inserts_[s].channels}});
     if (recordings_dir_.empty()) recordings_dir_ = path_to_utf8(default_recordings_dir(opt_.install_dir));
     return {{"ok", true}, {"running", running_.load()}, {"api", api_ ? api_->name() : ""}, {"sample_rate", engine_rate_},
             {"recordings_dir", recordings_dir_}, {"apps", apps_ ? apps_->installed_ids() : nlohmann::json::array()},
-            {"strips", mixer_.strips()}, {"buses", mixer_.buses()}, {"analyzer_buses", analyzer_.size()},
+            {"strips", store_->counts().strips}, {"buses", store_->counts().buses}, {"analyzer_buses", analyzer_.size()},
             {"cycles", cycles_.load()}, {"master", master_status()},
             {"inputs", ins}, {"outputs", outs},
             {"vban", {{"running", vban_.running()}, {"packets_in", vban_.packets_in()}, {"packets_out", vban_.packets_out()}}},
             {"driver", {{"endpoints", driver_endpoints_.load()}, {"vb_cable", cable_endpoints_.load()}}},
-            {"asio", {{"available", asio_available()}, {"virtual_link", vasio_.is_open()}, {"daw_active", vasio_.daw_active()}}},
+            {"asio", {{"available", asio_available()}, {"virtual_link", vasio_.is_open()}, {"daw_active", vasio_.daw_active()}, {"clients", vasio_.active_clients()},
+                      {"insert_active", insert_asio_.daw_active()}, {"insert_routes", std::move(insert_routes)}}},
             {"mqtt", {{"on", mqtt_ != nullptr}, {"connected", mqtt_ && mqtt_->connected()}, {"error", mqtt_ ? mqtt_->last_error() : std::string()}}}};
 }
 
@@ -1478,6 +1659,15 @@ void Engine::update_devices(std::vector<DeviceInfo> devices) {
     for (int b = 0; b < mixer_.buses() && !reopen; ++b)
         reopen = changed(Direction::output, as_str(store_->get("bus[" + std::to_string(b) + "].out.device")));
 
+    if (!reopen) {
+        const auto virtual_change = [&](const auto& old_list, const auto& new_list) {
+            return std::any_of(old_list.begin(), old_list.end(), [&](const auto& d) {
+                return is_vb_cable_output(d) && !contains(new_list, Direction::output, d.id);
+            });
+        };
+        reopen = virtual_change(device_snapshot_, devices) || virtual_change(devices, device_snapshot_);
+    }
+
     const bool lost_master = master_ && (!master_->running() ||
         (contains(device_snapshot_, Direction::output, master_->info().id) && !contains(devices, Direction::output, master_->info().id)));
     if (lost_master && recorder_.recording()) recorder_.stop();
@@ -1517,6 +1707,7 @@ void Engine::saver_loop() {
                 std::string err;
                 open_devices(err);
             }
+            if (recorder_config_dirty_ && !recorder_.recording()) configure_recording();
             const auto now = std::chrono::steady_clock::now();
             if (dirty_.load() && now >= next_state_save) {
                 save_state();
@@ -1524,7 +1715,7 @@ void Engine::saver_loop() {
             }
             mixer_.collect_garbage();
             const int stop_after = as_int(store_->get("recorder.stop_after_s"), 0);
-            if (stop_after > 0 && recorder_.recording() && recorder_.seconds() >= stop_after) recorder_.stop();
+            if (stop_after > 0 && recorder_.recording() && recorder_.primary().seconds() >= stop_after) recorder_.stop();
         }
         lk.lock();
     }

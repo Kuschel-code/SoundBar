@@ -441,6 +441,22 @@ h3 { margin: 12px 0 4px; }
 .sb-design-tracks { overflow: hidden; gap: 0; padding: 0; }
 .sb-tracklist { flex: 1; min-width: 0; padding: 14px 16px; overflow-y: auto; display: flex; flex-direction: column; gap: 14px; }
 .sb-tracks { display: flex; flex-direction: column; gap: 4px; }
+.sb-track-add { align-self: flex-start; }
+.sb-track-dialog { color: var(--text); background: var(--raised); border: 1px solid var(--line2); border-radius: 12px; width: min(440px, calc(100vw - 32px)); padding: 18px; }
+.sb-track-dialog:not([open]) { display: none; }
+.sb-track-dialog-fallback[open] { display: block; position: fixed; inset: 50% auto auto 50%; transform: translate(-50%, -50%); margin: 0; z-index: 81; }
+.sb-track-backdrop:not([hidden]) { position: fixed; inset: 0; background: rgb(0 0 0 / 55%); z-index: 80; }
+.sb-track-dialog::backdrop { background: rgb(0 0 0 / 55%); }
+.sb-track-dialog form { display: grid; gap: 12px; }
+.sb-track-dialog h2 { margin: 0; font-size: 16px; }
+.sb-track-dialog select, .sb-track-dialog input { min-width: 0; width: 100%; }
+.sb-track-dialog select[size] { height: 156px; padding: 6px; }
+.sb-track-dialog option { padding: 5px 8px; }
+.sb-track-dialog-actions { display: flex; justify-content: flex-end; gap: 8px; }
+.sb-track-drag { background: transparent; color: var(--text3); border: 0; padding: 0; min-height: 18px; cursor: grab; }
+.sb-track-drag:active { cursor: grabbing; }
+.sb-track[data-drop="before"] { border-top-color: var(--accent); }
+.sb-track[data-drop="after"] { border-bottom-color: var(--accent); }
 .sb-track { display: grid; grid-template-columns: minmax(135px, 42%) minmax(0, 1fr) auto; gap: 14px; align-items: center; min-height: 74px; padding: 8px 12px 8px 8px; border: 1px solid var(--line); border-radius: 5px;
   background: var(--panel); cursor: pointer; transition: background-color var(--motion-feedback) ease, border-color var(--motion-feedback) ease, box-shadow var(--motion-feedback) ease; }
 .sb-track:hover { background: var(--hover); }

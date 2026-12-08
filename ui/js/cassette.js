@@ -66,7 +66,7 @@ export function cassette(scope, { conn, hub }, source) {
     const filename = reading.file?.split(/[\\/]/).at(-1);
     const status = error || (pending === 'stop' ? t('ui.recorder.saving') : active ? t('ui.recorder.recording') : filename || t('ui.recorder.ready'));
     if (state.textContent !== status) state.textContent = status;
-    state.title = error || (!active ? reading.file || '' : '');
+    state.title = error || (!active ? reading.files?.join('\n') || reading.file || '' : '');
   };
 
   const clearPlayback = () => {

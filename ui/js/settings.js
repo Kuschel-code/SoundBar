@@ -455,7 +455,8 @@ export function renderSettings(scope, ctx) {
           sc.add(store.watch('engine.sr', (v) => { sel.value = String(v); }));
           return sel;
         })())),
-      busesGroup(sc, ctx, buses), busToolsGroup(sc, ctx, buses)],
+      busesGroup(sc, ctx, buses), busToolsGroup(sc, ctx, buses),
+      group(paramLabel('engine.composite.post'), paramRows(sc, ctx, ['engine.composite'], { arrays: true }))],
     effects: (sc) => [effects(sc, ctx)],
     recorder: (sc) => [recorderGroup(sc, ctx, strips, buses), hasApp(ctx, 'sb.replay') ? group(t('app.sb.replay'), paramRows(sc, ctx, ['replay'], { arrays: true })) : null],
     network: (sc) => [network(sc, ctx), webRemote(sc, ctx), mqttGroup(sc, ctx)],

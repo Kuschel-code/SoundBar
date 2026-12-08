@@ -100,3 +100,12 @@ test('store: a continuous edit keeps the latest value while an older reply is pe
   receive({ ev: 'changed', path: key, value: -18 });
   assert.equal(store.get(key), -18);
 });
+
+test('moving a track keeps stable input/output keys and all other tracks in order', async () => {
+  const { moveTrack } = await import('../js/console.js');
+  const order = ['strip:0', 'strip:3', 'bus:0', 'bus:5'];
+  assert.deepEqual(moveTrack(order, 'bus:5', 'strip:3', false), ['strip:0', 'bus:5', 'strip:3', 'bus:0']);
+  assert.deepEqual(moveTrack(order, 'strip:0', 'bus:5', true), ['strip:3', 'bus:0', 'bus:5', 'strip:0']);
+  assert.equal(moveTrack(order, 'bus:9', 'strip:0', false), order);
+  assert.deepEqual(order, ['strip:0', 'strip:3', 'bus:0', 'bus:5']);
+});

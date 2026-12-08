@@ -40,7 +40,7 @@ const store = new ParamStore(conn);
 const hub = new MeterHub();
 const deviceListeners = new Set();
 const ctx = { conn, store, hub, counts: { strips: 0, buses: 0 }, devices: [], status: {}, stripChannels: () => 2,
-  console: {}, appView: {}, referenceView: {}, eqView: {}, deviceNames: new Map(), reloadLanguage, onDevices: (listener) => {
+  console: {}, refreshLayout: loadAll, appView: {}, referenceView: {}, eqView: {}, deviceNames: new Map(), reloadLanguage, onDevices: (listener) => {
     deviceListeners.add(listener);
     return () => deviceListeners.delete(listener);
   } };
@@ -177,7 +177,13 @@ function render() {
   if (changed) reveal(body);
 }
 
-async function loadAll() {
+let layoutRequest;
+function loadAll() {
+  if (!layoutRequest) layoutRequest = loadCurrentLayout().finally(() => { layoutRequest = null; });
+  return layoutRequest;
+}
+
+async function loadCurrentLayout() {
   const devices = conn.request('devices').then(updateDevices);
   const status = await conn.request('status');
   if (!status.ok) return;
@@ -239,7 +245,7 @@ store.watchAll((v, key) => {
     const info = layoutInfo(store, ctx.counts);
     ctx.strips = info.strips;
     ctx.buses = info.buses;
-    if (page === 'console') render();
+    if (page === 'console' && !ctx.console.adding) render();
   }
 });
 
@@ -270,6 +276,8 @@ conn.onState((s) => {
 let checkingDevices = false;
 function updateDevices(reply) {
   if (!reply.ok || !Array.isArray(reply.devices)) return;
+  if (renderedPage && !ctx.console.adding && reply.strips && reply.buses && (ctx.counts.strips !== reply.strips || ctx.counts.buses !== reply.buses))
+    loadAll();
   if ('master' in reply) {
     ctx.status.master = reply.master;
     ctx.status.sample_rate = reply.sample_rate;

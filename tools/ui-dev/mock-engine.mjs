@@ -16,7 +16,7 @@ const port = Number(process.argv[process.argv.indexOf('--port') + 1]) || 41899;
 const TOKEN = process.env.SOUNDBAR_MOCK_TOKEN || 'dev';
 
 // ─── Parameters ──────────────────────────────────────────────────────────────
-const STRIPS = 8, BUSES = 8;
+let STRIPS = 8, BUSES = 8;
 const values = new Map();
 const defaults = (key) => {
   if (/^strip\[\d+\]\.route\[(\d+)\]$/.test(key)) return [true, false, false, false, false, true, false, false][Number(RegExp.$1)] ?? false;
@@ -33,6 +33,8 @@ const defaults = (key) => {
   if (/cell\[(\d+)\]\.freq$/.test(key)) return [80, 250, 800, 2500, 6000, 12000][Number(RegExp.$1)] ?? 1000;
   if (/cell\[\d+\]\.gain$/.test(key)) return 0;
   if (key === 'recorder.bus') return 0;
+  if (key === 'recorder.source') return 'bus';
+  if (key === 'ui.track_order' || key === 'ui.pinned_tracks') return '';
   if (/^strip\[\d+\]\.in\.channels$/.test(key)) return 2;
   return { 'ui.console_design': 'strips', 'ui.theme': 'dark', 'ui.accent': '#7FA7E8', 'ui.scale': 100, 'ui.density': 'compact',
     'app.language': 'system', 'engine.sr': 48000, 'engine.sr_source': 'a1' }[key];
@@ -45,7 +47,7 @@ const allKeys = () => {
     for (let b = 0; b < BUSES; b++) keys.push(`strip[${s}].route[${b}]`, `strip[${s}].layer[${b}]`);
   }
   for (let b = 0; b < BUSES; b++) for (const f of ['type', 'label', 'gain', 'mute', 'mono', 'out.device']) keys.push(`bus[${b}].${f}`);
-  keys.push('recorder.bus', 'ui.console_design', 'ui.theme', 'ui.accent', 'ui.scale', 'ui.density', 'ui.welcome_done', 'app.language', 'engine.sr', 'engine.sr_source');
+  keys.push('recorder.bus', 'recorder.source', 'ui.track_order', 'ui.pinned_tracks', 'ui.console_design', 'ui.theme', 'ui.accent', 'ui.scale', 'ui.density', 'ui.welcome_done', 'app.language', 'engine.sr', 'engine.sr_source');
   return keys;
 };
 // Parameter model (build/generated/params.json from model/generate.py) for defaults and the schema op.
@@ -206,10 +208,30 @@ function handle(req, client) {
     case 'status': return { ...r, running: true, api: 'mock', sample_rate: 48000, strips: STRIPS, buses: BUSES, analyzer_buses: 16,
       apps: [...appState].filter(([, a]) => a.state === 'installed' && a.enabled).map(([id]) => id),
       master: { device: 'Mock speakers', buffer: 480 }, recordings_dir: 'C:\\Program Files\\SoundBar\\Recordings' };
-    case 'devices': return { ...r, master: { device: 'Mock speakers', buffer: 480 }, sample_rate: 48000, devices: [
+    case 'track_add': {
+      const out = req.kind.endsWith('output');
+      const group = out ? 'bus' : 'strip';
+      const endpoint = out ? 'out.device' : 'in.device';
+      const type = req.kind.startsWith('virtual') ? 'virtual' : req.kind === 'app' ? 'app' : 'hardware';
+      const count = out ? BUSES : STRIPS;
+      const pinned = get('ui.pinned_tracks');
+      const candidates = Array.from({ length: count }, (_, index) => index);
+      const used = candidates.find((i) => req.device && get(`${group}[${i}].${endpoint}`) === req.device);
+      if (used !== undefined) return { ...r, kind: group, index: used };
+      let index = candidates.find((i) => !(out && i === 0) && !pinned.split(',').includes(`${group}:${i}`) &&
+        !get(`${group}[${i}].${endpoint}`) && (get(`${group}[${i}].type`) === type || req.kind === 'app'));
+      if (index === undefined) index = out ? BUSES++ : STRIPS++;
+      set(`${group}[${index}].type`, type, 'ui');
+      set(`${group}[${index}].${endpoint}`, req.device, 'ui');
+      set('ui.pinned_tracks', pinned + `${group}:${index},`, 'ui');
+      return { ...r, kind: group, index };
+    }
+    case 'devices': return { ...r, master: { device: 'Mock speakers', buffer: 480 }, sample_rate: 48000, strips: STRIPS, buses: BUSES, devices: [
       { id: 'mock:out:v', name: 'Voicemeeter VAIO3 Input', dir: 'out', default: true, api: 'wasapi', virtual: true, kind: 'line', bus: 'virtual' },
       { id: 'mock:out:0', name: 'Speakers (Realtek Audio)', dir: 'out', api: 'wasapi', kind: 'speakers', bus: 'onboard' },
       { id: 'mock:out:1', name: 'Headset (G733)', dir: 'out', api: 'wasapi', kind: 'headset', bus: 'usb' },
+      { id: 'mock:cable:0', name: 'CABLE Input', dir: 'out', api: 'wasapi', virtual: true, kind: 'line', bus: 'virtual' },
+      { id: 'mock:cable:1', name: 'CABLE-A Input', dir: 'out', api: 'wasapi', virtual: true, kind: 'line', bus: 'virtual' },
       { id: 'mock:in:0', name: 'Microphone (SM7B)', dir: 'in', default: true, api: 'wasapi', kind: 'microphone', bus: 'usb' },
       { id: 'mock:in:1', name: 'Line in 3/4', dir: 'in', api: 'wasapi', kind: 'line', bus: 'onboard' },
       { id: 'app:spotify.exe', name: 'Spotify (App)', dir: 'in', api: 'app', kind: 'program', bus: 'running' },

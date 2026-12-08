@@ -114,7 +114,7 @@ public:
         return h;
     }
 
-    bool load(const std::string& name, int rate, int buffer, std::string& error) {
+    bool load(const std::string& name, int rate, int buffer, int limit, std::string& error) {
         std::lock_guard<std::mutex> lk(mutex_);
         if (drv_ != nullptr) {
             if (name == name_) return true;
@@ -148,8 +148,9 @@ public:
         long mn = 0, mx = 0, pref = 0, gran = 0;
         d->getBufferSize(&mn, &mx, &pref, &gran);
         long buf = buffer > 0 ? std::clamp<long>(buffer, mn, mx) : pref;
-        ins_ = std::min<long>(ins, 64);
-        outs_ = std::min<long>(outs, 64);
+        const int cap = std::clamp(limit, 2, 512);
+        ins_ = std::clamp<long>(ins, 0, cap);
+        outs_ = std::clamp<long>(outs, 0, cap);
         infos_.assign(static_cast<std::size_t>(ins_ + outs_), ASIOBufferInfo{});
         for (long c = 0; c < ins_ + outs_; ++c) {
             auto& bi = infos_[static_cast<std::size_t>(c)];
@@ -177,21 +178,34 @@ public:
         rate_ = static_cast<int>(sr);
         in_il_.assign(static_cast<std::size_t>(std::max<long>(1, ins_) * buf), 0.0f);
         out_il_.assign(static_cast<std::size_t>(std::max<long>(1, outs_) * buf), 0.0f);
+        out_scratch_ = out_il_;
         name_ = name;
         drv_ = d;
         return true;
     }
 
-    int add(Direction dir, DeviceCallback cb) {
-        std::lock_guard<std::mutex> lk(mutex_);
+    int add(Direction dir, DeviceCallback cb, bool master, std::string& error) {
+        std::unique_lock<std::mutex> lk(mutex_);
         const int id = ++next_id_;
-        (dir == Direction::input ? in_cbs_ : out_cbs_).push_back({id, std::move(cb)});
-        if (!running_ && drv_ != nullptr && drv_->start() == ASE_OK) running_ = true;
-        return id;
+        auto& callbacks = dir == Direction::input ? in_cbs_ : out_cbs_;
+        const auto position = master ? callbacks.begin() : callbacks.end();
+        callbacks.insert(position, {id, std::move(cb)});
+        if (running_) return id;
+        IASIO* driver = drv_;
+        lk.unlock();
+        const bool started = driver && driver->start() == ASE_OK;
+        lk.lock();
+        running_ = started;
+        lk.unlock();
+        if (started) return id;
+        remove(id);
+        error = "the ASIO driver failed to start";
+        return 0;
     }
 
     void remove(int id) {
         IASIO* release = nullptr;
+        bool stop = false;
         {
             std::lock_guard<std::mutex> lk(mutex_);
             auto drop = [&](auto& v) { v.erase(std::remove_if(v.begin(), v.end(), [&](const auto& p) { return p.first == id; }), v.end()); };
@@ -200,10 +214,11 @@ public:
             if (!in_cbs_.empty() || !out_cbs_.empty() || drv_ == nullptr) return;
             release = drv_;
             drv_ = nullptr;
+            stop = running_;
+            running_ = false;
         }
         // Stop outside the lock: the driver waits for a running bufferSwitch, which takes the lock.
-        if (running_) release->stop();
-        running_ = false;
+        if (stop) release->stop();
         release->disposeBuffers();
         release->Release();
         std::lock_guard<std::mutex> lk(mutex_);
@@ -244,7 +259,11 @@ private:
             for (auto& [id, cb] : in_cbs_) cb(in_il_.data(), n, static_cast<int>(ins_));
         }
         std::fill(out_il_.begin(), out_il_.end(), 0.0f);
-        if (!out_cbs_.empty()) out_cbs_.front().second(out_il_.data(), n, static_cast<int>(outs_));
+        for (auto& [id, cb] : out_cbs_) {
+            std::fill(out_scratch_.begin(), out_scratch_.end(), 0.0f);
+            cb(out_scratch_.data(), n, static_cast<int>(outs_));
+            for (std::size_t i = 0; i < out_il_.size(); ++i) out_il_[i] += out_scratch_[i];
+        }
         for (long c = 0; c < outs_; ++c) {
             const auto k = static_cast<std::size_t>(ins_ + c);
             for (int i = 0; i < n; ++i) write_sample(infos_[k].buffers[index], types_[k], i, out_il_[static_cast<std::size_t>(i * outs_ + c)]);
@@ -261,22 +280,46 @@ private:
     std::vector<ASIOBufferInfo> infos_;
     std::vector<long> types_;
     ASIOCallbacks callbacks_{};
-    std::vector<float> in_il_, out_il_;
+    std::vector<float> in_il_, out_il_, out_scratch_;
     std::vector<std::pair<int, DeviceCallback>> in_cbs_, out_cbs_;
 };
 
 class AsioDevice final : public AudioDevice {
 public:
-    AsioDevice(Direction dir, DeviceInfo info) : dir_(dir), info_(std::move(info)) {}
+    AsioDevice(Direction dir, DeviceInfo info, const DeviceConfig& cfg) : dir_(dir), info_(std::move(info)),
+        first_(cfg.asio_first), clock_(cfg.asio_clock), inputs_(cfg.asio_inputs) {
+        const auto& host = AsioHost::get();
+        const int available = dir == Direction::input ? host.ins() : std::max(0, host.outs() - first_);
+        channels_ = std::max(1, cfg.channels > 0 ? std::min(cfg.channels, dir == Direction::input ? 64 : available) : available);
+        if (dir == Direction::input && inputs_.empty())
+            for (int c = 0; c < channels_; ++c) inputs_.push_back(c);
+        scratch_.resize(static_cast<std::size_t>(host.buffer()) * channels_);
+    }
     ~AsioDevice() override { stop(); }
     const DeviceInfo& info() const override { return info_; }
     int sample_rate() const override { return AsioHost::get().rate(); }
-    int channels() const override { return std::max(1, dir_ == Direction::input ? AsioHost::get().ins() : AsioHost::get().outs()); }
+    int channels() const override { return channels_; }
     int buffer_frames() const override { return AsioHost::get().buffer(); }
     bool running() const override { return id_ != 0; }
-    bool start(DeviceCallback cb, std::string&) override {
-        id_ = AsioHost::get().add(dir_, std::move(cb));
-        return true;
+    bool start(DeviceCallback cb, std::string& error) override {
+        id_ = AsioHost::get().add(dir_, [this, cb = std::move(cb)](float* physical, int frames, int physical_channels) {
+            if (dir_ == Direction::input) {
+                for (int i = 0; i < frames; ++i)
+                    for (int c = 0; c < channels_; ++c) {
+                        const int source = inputs_[static_cast<std::size_t>(c)];
+                        scratch_[static_cast<std::size_t>(i * channels_ + c)] =
+                            source >= 0 && source < physical_channels ? physical[i * physical_channels + source] : 0.0f;
+                    }
+                cb(scratch_.data(), frames, channels_);
+            } else {
+                cb(scratch_.data(), frames, channels_);
+                const int mapped = std::min(channels_, physical_channels - first_);
+                for (int i = 0; i < frames; ++i)
+                    for (int c = 0; c < mapped; ++c)
+                        physical[i * physical_channels + first_ + c] = scratch_[static_cast<std::size_t>(i * channels_ + c)];
+            }
+        }, clock_, error);
+        return id_ != 0;
     }
     void stop() override {
         if (id_ != 0) AsioHost::get().remove(id_);
@@ -287,13 +330,18 @@ private:
     Direction dir_;
     DeviceInfo info_;
     int id_ = 0;
+    int first_ = 0, channels_ = 0;
+    bool clock_ = false;
+    std::vector<int> inputs_;
+    std::vector<float> scratch_;
 };
 
 }  // namespace
 
 std::vector<DeviceInfo> asio_list() {
     std::vector<DeviceInfo> out;
-    for (const auto& d : drivers())
+    for (const auto& d : drivers()) {
+        if (d.name == "SoundBar Virtual ASIO" || d.name == "SoundBar Insert ASIO") continue;
         for (Direction dir : {Direction::output, Direction::input}) {
             DeviceInfo i;
             i.id = "asio:" + d.name;
@@ -302,19 +350,30 @@ std::vector<DeviceInfo> asio_list() {
             i.dir = dir;
             out.push_back(i);
         }
+    }
     return out;
 }
 
 std::unique_ptr<AudioDevice> asio_open(Direction dir, const DeviceConfig& cfg, std::string& error) {
     const std::string name = cfg.id.substr(5);
-    if (!AsioHost::get().load(name, cfg.sample_rate, cfg.buffer_frames, error)) return nullptr;
+    if (name == "SoundBar Virtual ASIO" || name == "SoundBar Insert ASIO") {
+        error = "select the SoundBar ASIO device in the external audio application";
+        return nullptr;
+    }
+    auto& host = AsioHost::get();
+    if (!host.load(name, cfg.sample_rate, cfg.buffer_frames, cfg.asio_limit, error)) return nullptr;
+    if ((dir == Direction::output && cfg.asio_first >= host.outs()) || (dir == Direction::input && host.ins() == 0)) {
+        error = "the ASIO device does not offer the selected channels";
+        host.remove(0);
+        return nullptr;
+    }
     DeviceInfo info;
     info.id = cfg.id;
     info.name = name + " (ASIO)";
     info.api = "asio";
     info.dir = dir;
     info.sample_rate = AsioHost::get().rate();
-    return std::make_unique<AsioDevice>(dir, info);
+    return std::make_unique<AsioDevice>(dir, info, cfg);
 }
 
 bool asio_available() { return true; }

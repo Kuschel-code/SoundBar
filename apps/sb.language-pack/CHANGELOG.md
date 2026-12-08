@@ -2,6 +2,10 @@
 
 Format: one section `## <version>` per release; the app workflow uses it as the release text.
 
+## 1.9.0
+
+- Added track creation and reordering labels in all 30 languages.
+
 ## 1.8.0
 
 - Added recorder positioning and saving labels, plus device availability feedback, in all 30 languages.

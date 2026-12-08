@@ -9,10 +9,13 @@
 
 #include <stdint.h>
 
-#define SB_ASIO_SHM_NAME L"Local\\SoundBarVirtualAsio1"
-#define SB_ASIO_TICK_NAME L"Local\\SoundBarVirtualAsioTick1"
+#define SB_ASIO_SHM_PREFIX L"Local\\SoundBarAsio3Client"
+#define SB_ASIO_TICK_PREFIX L"Local\\SoundBarAsio3Tick"
+#define SB_ASIO_INSERT_SHM_PREFIX L"Local\\SoundBarAsio3Insert"
+#define SB_ASIO_INSERT_TICK_PREFIX L"Local\\SoundBarAsio3InsertTick"
+#define SB_ASIO_CLIENTS 4
 #define SB_ASIO_MAGIC 0x53414253u /* "SBAS" */
-#define SB_ASIO_VERSION 1u
+#define SB_ASIO_VERSION 2u
 #define SB_ASIO_CH 8
 #define SB_ASIO_RING 16384
 
@@ -24,7 +27,8 @@ typedef struct SbAsioShm {
     volatile int64_t engine_pos; /* frames written into to_daw (total) */
     volatile int64_t daw_pos;    /* frames written into from_daw (total) */
     volatile int32_t daw_active; /* 1 while a DAW runs the driver */
-    int32_t reserved[7];
+    volatile int32_t owner_pid; /* an individual driver instance owns this slot */
+    int32_t reserved[6];
     float to_daw[SB_ASIO_CH][SB_ASIO_RING];
     float from_daw[SB_ASIO_CH][SB_ASIO_RING];
 } SbAsioShm;

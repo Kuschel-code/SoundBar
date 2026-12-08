@@ -33,6 +33,10 @@ struct DeviceConfig {
     int channels = 0;         // 0 = device default
     int buffer_frames = 0;    // 0 = API default
     bool exclusive = false;   // WASAPI exclusive mode
+    int asio_first = 0;       // zero-based physical output channel
+    int asio_limit = 64;
+    bool asio_clock = false;  // render the master bus before the other outputs
+    std::vector<int> asio_inputs;  // zero-based physical input channels
 };
 
 // Called from the device's real-time thread. Output: fill `data` (frames × channels interleaved).
