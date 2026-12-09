@@ -241,7 +241,7 @@ store.watchAll((v, key) => {
   if (['ui.theme', 'ui.accent', 'ui.scale', 'ui.density', 'ui.console_design', 'ui.animations'].includes(key)) applyTheme(store);
   if (key === 'ui.console_design' && page === 'console') render();
   if (key === 'app.language') reloadLanguage();
-  if (/^(strip|bus)\[\d+\]\.(type|label)$/.test(key)) {
+  if (/^(strip|bus)\[\d+\]\.(type|label|removed)$/.test(key)) {
     const info = layoutInfo(store, ctx.counts);
     ctx.strips = info.strips;
     ctx.buses = info.buses;
@@ -278,14 +278,17 @@ function updateDevices(reply) {
   if (!reply.ok || !Array.isArray(reply.devices)) return;
   if (renderedPage && !ctx.console.adding && reply.strips && reply.buses && (ctx.counts.strips !== reply.strips || ctx.counts.buses !== reply.buses))
     loadAll();
+  const pathsChanged = reply.audio_paths && JSON.stringify(reply.audio_paths) !== JSON.stringify(ctx.status.audio_paths);
+  if (pathsChanged) ctx.status.audio_paths = reply.audio_paths;
   if ('master' in reply) {
     ctx.status.master = reply.master;
     ctx.status.sample_rate = reply.sample_rate;
     showMaster();
     showConnection();
   }
-  if (JSON.stringify(reply.devices) === JSON.stringify(ctx.devices)) return;
-  ctx.devices.splice(0, ctx.devices.length, ...reply.devices);
+  const devicesChanged = JSON.stringify(reply.devices) !== JSON.stringify(ctx.devices);
+  if (!devicesChanged && !pathsChanged) return;
+  if (devicesChanged) ctx.devices.splice(0, ctx.devices.length, ...reply.devices);
   for (const device of ctx.devices) ctx.deviceNames.set(`${device.dir}:${device.id}`, device.name);
   for (const listener of deviceListeners) listener();
 }

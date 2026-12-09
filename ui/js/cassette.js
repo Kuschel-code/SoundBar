@@ -12,7 +12,7 @@ function reel() {
   return h('span', { class: 'sb-cassette-reel' }, h('i'), h('i'), h('i'));
 }
 
-export function cassette(scope, { conn, hub }, source) {
+export function cassette(scope, { conn, hub, store }, source) {
   const audio = h('audio', { preload: 'metadata' });
   const reels = h('div', { class: 'sb-cassette-shell', 'aria-hidden': 'true' },
     reel(), h('span', { class: 'sb-cassette-tape' }), reel());
@@ -25,12 +25,28 @@ export function cassette(scope, { conn, hub }, source) {
   const shape = h('svg', { viewBox: '0 0 384 40', preserveAspectRatio: 'none', 'aria-hidden': 'true' }, peaks);
   const seek = h('input', { type: 'range', min: 0, max: 1, step: 0.01, value: '0', 'aria-label': t('ui.recorder.position') });
   const waveform = h('div', { class: 'sb-cassette-waveform' }, shape, seek);
+  const local = ['127.0.0.1', 'localhost', '[::1]'].includes(location.hostname);
+  const folder = local ? h('button', { type: 'button', class: 'sb-btn sb-cassette-folder' }, t('ui.recorder.open_folder')) : null;
+  const fileList = h('ul', { class: 'sb-cassette-files' });
+  const files = h('details', { class: 'sb-cassette-saved', hidden: true },
+    h('summary', null, t('ui.recorder.saved_files')), fileList);
   const el = h('div', { class: 'sb-cassette' }, reels, audio,
     h('div', { class: 'sb-cassette-body' },
       h('div', { class: 'sb-cassette-readout' }, time, state),
       waveform,
-      h('div', { class: 'sb-cassette-actions' }, record, stop, play, source)));
+      h('div', { class: 'sb-cassette-actions' }, record, stop, play, source, folder),
+      files));
   let reading = {}, pending = '', disposed = false, error = '', audioId = '', frame = 0;
+  let listedFiles = [];
+  scope.add(store.watch('recorder.loop', (enabled) => { audio.loop = !!enabled; }));
+  folder?.addEventListener('click', async () => {
+    folder.disabled = true;
+    const reply = await conn.request('recorder', { action: 'open_folder' });
+    if (disposed) return;
+    folder.disabled = false;
+    error = reply.ok ? '' : t('ui.recorder.folder_error');
+    render();
+  });
 
   const renderPosition = () => {
     const duration = Number.isFinite(audio.duration) && audio.duration > 0 ? audio.duration : 0;
@@ -66,7 +82,13 @@ export function cassette(scope, { conn, hub }, source) {
     const filename = reading.file?.split(/[\\/]/).at(-1);
     const status = error || (pending === 'stop' ? t('ui.recorder.saving') : active ? t('ui.recorder.recording') : filename || t('ui.recorder.ready'));
     if (state.textContent !== status) state.textContent = status;
-    state.title = error || (!active ? reading.files?.join('\n') || reading.file || '' : '');
+    state.title = error || (!active ? reading.file || '' : '');
+    const nextFiles = active ? [] : reading.files || (reading.file ? [reading.file] : []);
+    if (nextFiles.length !== listedFiles.length || nextFiles.some((file, i) => file !== listedFiles[i])) {
+      listedFiles = nextFiles;
+      fileList.replaceChildren(...listedFiles.map((file) => h('li', { title: file }, file.split(/[\\/]/).at(-1))));
+      files.hidden = !listedFiles.length;
+    }
   };
 
   const clearPlayback = () => {

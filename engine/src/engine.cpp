@@ -12,6 +12,12 @@
 
 #ifdef _WIN32
 #include <windows.h>
+#include <shellapi.h>
+#else
+#include <cerrno>
+#include <spawn.h>
+#include <sys/wait.h>
+extern char** environ;
 #endif
 
 #include "sb/error.hpp"
@@ -350,6 +356,7 @@ bool Engine::open_devices(std::string& error) {
         virtual_cables[static_cast<std::size_t>(index)] = d.id;
     }
     for (int b = 0; b < nb; ++b) {
+        if (track_removed(true, b)) continue;
         const auto explicit_id = as_str(store_->get("bus[" + std::to_string(b) + "].out.device"));
         if (!explicit_id.empty())
             for (auto& cable : virtual_cables) if (cable == explicit_id) cable.clear();
@@ -386,7 +393,7 @@ bool Engine::open_devices(std::string& error) {
             const int k = virtual_in++;
             if (ic.id.empty()) ic.id = vaio_id(Direction::input, k);
         }
-        if (ic.id.empty()) continue;
+        if (ic.id.empty() || track_removed(false, s)) continue;
         ic.sample_rate = as_int(store_->get(base + "sr"), 0);
         ic.buffer_frames = as_int(store_->get(base + "buffer"), 0);
         if (ic.id.starts_with("asio:")) {
@@ -419,7 +426,7 @@ bool Engine::open_devices(std::string& error) {
             const int k = virtual_out++;
             if (oc.id.empty()) oc.id = vaio_id(Direction::output, k);
         }
-        if (oc.id.empty()) continue;
+        if (oc.id.empty() || track_removed(true, b)) continue;
         oc.sample_rate = as_int(store_->get(base + "sr"), 0);
         oc.buffer_frames = as_int(store_->get(base + "buffer"), 0);
         if (oc.id.starts_with("asio:")) {
@@ -456,7 +463,7 @@ bool Engine::open_devices(std::string& error) {
     int patch_channels = 0;
     for (int s = 0; s < ns && patch_channels < SB_ASIO_CH; ++s) {
         const auto key = "strip[" + std::to_string(s) + "].";
-        if (!as_bool(store_->get(key + "asio_insert"), false)) continue;
+        if (track_removed(false, s) || !as_bool(store_->get(key + "asio_insert"), false)) continue;
         const auto index = static_cast<std::size_t>(s);
         const int channels = std::min(layout.strip_channels[index], SB_ASIO_CH - patch_channels);
         inserts_[index] = {patch_channels, channels, as_str(store_->get(key + "asio_insert_tap")) == "post"};
@@ -899,6 +906,60 @@ std::string Engine::command(const std::string& name, const nlohmann::json&) {
     return "unknown command: " + name;
 }
 
+bool Engine::track_removed(bool output, int index) const {
+    if (output && index == 0) return false;
+    return as_bool(store_->get(std::string(output ? "bus[" : "strip[") + std::to_string(index) + "].removed"), false);
+}
+
+nlohmann::json Engine::edit_track(const nlohmann::json& request, const std::string& client) {
+    const auto kind = request.value("kind", std::string());
+    const auto action = request.value("action", std::string());
+    const bool output = kind == "bus";
+    const auto index = request.value("index", -1);
+    const auto counts = store_->counts();
+    if ((kind != "bus" && kind != "strip") || index < 0 || index >= (output ? counts.buses : counts.strips))
+        return {{"ok", false}, {"error", "unknown track"}};
+    const auto prefix = kind + "[" + std::to_string(index) + "].";
+    if (recorder_.recording()) return {{"ok", false}, {"error", "stop recording before editing tracks"}};
+    if (action == "remove" || action == "restore") {
+        if (output && index == 0) return {{"ok", false}, {"error", "the main output cannot be removed"}};
+        control_->set(prefix + "removed", action == "remove", client);
+        return {{"ok", true}, {"kind", kind}, {"index", index}};
+    }
+    if (action != "duplicate" || track_removed(output, index)) return {{"ok", false}, {"error", "unknown track edit"}};
+
+    const auto type = as_str(store_->get(prefix + "type"));
+    const std::string destination_kind = output ? (type == "virtual" ? "virtual_output" : "output") :
+                                                  (type == "virtual" ? "virtual_input" : "input");
+    const auto created = add_track({{"kind", destination_kind}, {"device", ""}}, client);
+    if (!created.value("ok", false)) return created;
+    const auto target_index = created.at("index").get<int>();
+    const auto target = kind + "[" + std::to_string(target_index) + "].";
+    std::vector<std::pair<std::string, nlohmann::json>> copy;
+    for (auto it = store_->values().lower_bound(prefix); it != store_->values().end() && it->first.starts_with(prefix); ++it) {
+        const auto key = it->first.substr(prefix.size());
+        if (key == "in.device" || key == "out.device" || key == "mute" || key == "solo" ||
+            key == "removed" || key == "visible" || key == "asio_insert" || key == "label") continue;
+        copy.emplace_back(target + key, it->second);
+    }
+    for (const auto& [key, value] : copy) control_->set(key, value, client);
+    control_->set(target + "type", type, client);
+    const auto label = as_str(store_->get(prefix + "label"));
+    if (!label.empty()) control_->set(target + "label", label + " (2)", client);
+    control_->set(target + "mute", true, client);
+    if (output) {
+        for (int s = 0; s < counts.strips; ++s) {
+            const auto strip = "strip[" + std::to_string(s) + "].";
+            for (const char* field : {"route", "layer", "layer_post"}) {
+                const auto key = strip + field + "[";
+                if (const auto value = store_->get(key + std::to_string(index) + "]"))
+                    control_->set(key + std::to_string(target_index) + "]", *value, client);
+            }
+        }
+    }
+    return created;
+}
+
 nlohmann::json Engine::add_track(const nlohmann::json& request, const std::string& client) {
     const std::string kind = request.value("kind", std::string());
     const std::string id = request.value("device", std::string());
@@ -926,6 +987,7 @@ nlohmann::json Engine::add_track(const nlohmann::json& request, const std::strin
     int available = count, assigned = count;
     const auto& values = store_->values();
     for (int i = 0; i < count; ++i) {
+        if (track_removed(output, i)) continue;
         const auto key = base(i);
         const auto current_device = as_str(store_->get(key + endpoint));
         const auto current_type = as_str(store_->get(key + ".type"));
@@ -986,6 +1048,7 @@ bool Engine::extra_op(const nlohmann::json& req, nlohmann::json& reply, ControlC
     if (op == "meters") r = meters();
     else if (op == "devices") r = devices();
     else if (op == "track_add") r = add_track(req, client.name);
+    else if (op == "track_edit") r = edit_track(req, client.name);
     else if (op == "app_icon") r = {{"ok", true}, {"icon", capture_app_icon(req.value("device", std::string()))}};
     else if (op == "autoeq") r = autoeq(req);
     else if (op == "spectrum") r = spectrum(req);
@@ -1135,16 +1198,50 @@ void Engine::configure_recording() {
     if (source == "strips") config.source = RecordingConfig::Source::inputs;
     if (source == "composite") config.source = RecordingConfig::Source::composite;
     config.bus = as_int(store_->get("recorder.bus"), 0);
+    if (track_removed(true, config.bus)) config.bus = 0;
     config.channels = as_int(store_->get("recorder.channels"), 2);
     config.multitrack = as_bool(store_->get("recorder.multitrack"), false);
     if (as_bool(store_->get("recorder.prerec"), false)) config.preroll_seconds = as_int(store_->get("recorder.prerec_s"), 20);
     for (int s = 0; s < mixer_.strips(); ++s)
-        if (as_bool(store_->get("recorder.arm[" + std::to_string(s) + "]"), false)) config.armed.push_back(s);
+        if (!track_removed(false, s) && as_bool(store_->get("recorder.arm[" + std::to_string(s) + "]"), false)) config.armed.push_back(s);
     recorder_.configure(config, mixer_.layout());
     recorder_config_dirty_ = false;
 }
 
+namespace {
+bool open_recording_directory(const std::filesystem::path& directory) {
+    std::error_code ec;
+    const auto path = std::filesystem::absolute(directory, ec);
+    if (ec) return false;
+    std::filesystem::create_directories(path, ec);
+    if (ec) return false;
+#ifdef _WIN32
+    return reinterpret_cast<INT_PTR>(ShellExecuteW(nullptr, L"open", path.c_str(), nullptr, nullptr, SW_SHOWNORMAL)) > 32;
+#else
+#ifdef __APPLE__
+    char tool[] = "/usr/bin/open";
+#else
+    char tool[] = "xdg-open";
+#endif
+    std::string filename = path.string();
+    char* args[] = {tool, filename.data(), nullptr};
+    pid_t pid = 0;
+    if (posix_spawnp(&pid, tool, nullptr, nullptr, args, environ) != 0) return false;
+    std::thread([pid] { while (waitpid(pid, nullptr, 0) < 0 && errno == EINTR) {} }).detach();
+    return true;
+#endif
+}
+}  // namespace
+
 nlohmann::json Engine::recorder(const std::string& action) {
+    if (action == "open_folder") {
+        const auto last = recorder_.primary().file();
+        const auto configured = as_str(store_->get("recorder.folder"));
+        const auto directory = !last.empty() ? last.parent_path() :
+            configured.empty() ? default_recordings_dir(opt_.install_dir) : path_from_utf8(configured);
+        const bool ok = open_recording_directory(directory);
+        return {{"ok", ok}};
+    }
     if (action == "start") {
         if (recorder_.recording()) return {{"ok", true}, {"recording", true}, {"file", path_to_utf8(recorder_.primary().file())}};
         if (recorder_config_dirty_) configure_recording();
@@ -1351,7 +1448,19 @@ nlohmann::json Engine::devices() {
                         {"channels", d.channels}, {"sample_rate", d.sample_rate}, {"default", d.is_default}, {"kind", d.kind}, {"bus", d.bus},
                         {"virtual", looks_virtual(d)}});
     return {{"ok", true}, {"devices", std::move(list)}, {"master", master_status()}, {"sample_rate", engine_rate_},
-            {"strips", store_->counts().strips}, {"buses", store_->counts().buses}};
+            {"strips", store_->counts().strips}, {"buses", store_->counts().buses}, {"audio_paths", audio_paths()}};
+}
+
+nlohmann::json Engine::audio_paths() const {
+    auto inputs = nlohmann::json::array(), outputs = nlohmann::json::array();
+    const auto endpoint = [](int index, const AudioDevice& dev) {
+        return nlohmann::json{{"index", index}, {"name", dev.info().name}, {"active", dev.running()}, {"id", dev.info().id}, {"api", dev.info().api}};
+    };
+    for (const auto& input : inputs_) inputs.push_back(endpoint(input.strip, *input.dev));
+    if (master_) outputs.push_back(endpoint(0, *master_));
+    for (const auto& output : outputs_) outputs.push_back(endpoint(output.bus, *output.dev));
+    return {{"inputs", std::move(inputs)}, {"outputs", std::move(outputs)},
+            {"asio_input", vasio_.daw_active() ? vasio_strip_ : -1}, {"asio_output", vasio_.daw_active() ? vasio_bus_ : -1}};
 }
 
 nlohmann::json Engine::master_status() const {
@@ -1374,11 +1483,15 @@ nlohmann::json Engine::status() {
     if (insert_asio_.is_open())
         for (std::size_t s = 0; s < inserts_.size(); ++s)
             if (inserts_[s].channels > 0) insert_routes.push_back({{"strip", s}, {"first", inserts_[s].first + 1}, {"channels", inserts_[s].channels}});
+    auto formats = nlohmann::json::array({"wav", "bwf", "aiff", "flac"});
+#ifdef _WIN32
+    formats.push_back("mp3");
+#endif
     if (recordings_dir_.empty()) recordings_dir_ = path_to_utf8(default_recordings_dir(opt_.install_dir));
     return {{"ok", true}, {"running", running_.load()}, {"api", api_ ? api_->name() : ""}, {"sample_rate", engine_rate_},
-            {"recordings_dir", recordings_dir_}, {"apps", apps_ ? apps_->installed_ids() : nlohmann::json::array()},
+            {"recordings_dir", recordings_dir_}, {"recorder_formats", std::move(formats)}, {"apps", apps_ ? apps_->installed_ids() : nlohmann::json::array()},
             {"strips", store_->counts().strips}, {"buses", store_->counts().buses}, {"analyzer_buses", analyzer_.size()},
-            {"cycles", cycles_.load()}, {"master", master_status()},
+            {"cycles", cycles_.load()}, {"master", master_status()}, {"audio_paths", audio_paths()},
             {"inputs", ins}, {"outputs", outs},
             {"vban", {{"running", vban_.running()}, {"packets_in", vban_.packets_in()}, {"packets_out", vban_.packets_out()}}},
             {"driver", {{"endpoints", driver_endpoints_.load()}, {"vb_cable", cable_endpoints_.load()}}},

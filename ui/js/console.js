@@ -19,12 +19,12 @@ export function layoutInfo(store, counts) {
     const type = store.get(`strip[${s}].type`, 'hardware');
     const virtual = type === 'virtual';
     const n = virtual ? ++vin : ++hw;
-    strips.push({ index: s, type, virtual, number: n });
+    strips.push({ index: s, type, virtual, number: n, removed: !!store.get(`strip[${s}].removed`, false) });
   }
   for (let i = 0; i < counts.buses; i++) {
     const type = store.get(`bus[${i}].type`, 'hardware');
     const short = type === 'virtual' ? 'B' + ++b : 'A' + ++a;
-    buses.push({ index: i, type, short });
+    buses.push({ index: i, type, short, removed: i > 0 && !!store.get(`bus[${i}].removed`, false) });
   }
   return { strips, buses };
 }
@@ -154,7 +154,7 @@ function triggerRow(scope, ctx, key, self) {
 export function deviceSelect(scope, ctx, key, dir, { allowDefault = false } = {}) {
   const { store, devices } = ctx;
   const wrap = h('div', { class: 'sb-combo' });
-  const button = h('button', { type: 'button', class: 'sb-sel sb-combo-btn', 'data-focus': key,
+  const button = h('button', { type: 'button', class: 'sb-sel sb-combo-btn', 'data-focus': key, 'data-setting': key,
     'aria-haspopup': 'listbox', 'aria-expanded': 'false', 'aria-label': t('ui.console.device') });
   wrap.append(button);
   const entries = () => {
@@ -489,6 +489,106 @@ function trackPicker(scope, ctx) {
   return { button, backdrop, dialog };
 }
 
+function signalPath(scope, ctx, kind, item) {
+  const { store, hub, conn } = ctx;
+  const isInput = kind === 'strip';
+  const key = `${kind}[${item.index}]`;
+  const route = h('div', { class: 'sb-signal-steps' });
+  const state = h('div', { class: 'sb-hint', role: 'status' });
+  const check = h('a', { href: '#settings', class: 'sb-text-link', onclick: () => {
+    try { sessionStorage.setItem('sb-settings-tab', 'devices'); } catch { /* storage unavailable */ }
+  } }, t('ui.checker.title'));
+  let peak = -144, lastRoute = '';
+  const draw = () => {
+    const paths = ctx.status.audio_paths || {};
+    const endpoints = isInput ? paths.inputs : paths.outputs;
+    const isActive = (device) => device.active && device.api !== 'null';
+    const endpoint = endpoints?.find((device) => device.index === item.index && isActive(device));
+    const asio = item.index === (isInput ? paths.asio_input : paths.asio_output);
+    const assigned = store.get(key + (isInput ? '.in.device' : '.out.device'), '');
+    const peers = isInput
+      ? ctx.allBuses.filter((bus) => !bus.removed && store.get(`strip[${item.index}].route[${bus.index}]`))
+      : ctx.allStrips.filter((strip) => !strip.removed && store.get(`strip[${strip.index}].route[${item.index}]`));
+    const destination = endpoint?.name || (asio ? 'SoundBar Virtual ASIO' : '');
+    const parts = isInput
+      ? [destination || (assigned && ctx.deviceNames.get('in:' + assigned)) || t('ui.console.no_device'),
+         stripName(store, item), ...peers.map((bus) => {
+           const out = paths.outputs?.find((device) => device.index === bus.index && isActive(device));
+           return out ? `${bus.short} · ${out.name}` : busName(store, bus);
+         })]
+      : [...peers.map((strip) => stripName(store, strip)), busName(store, item),
+         destination || t('ui.console.no_device')];
+    const label = parts.join(' → ');
+    if (lastRoute !== label) {
+      route.textContent = label;
+      lastRoute = label;
+    }
+    const muted = store.get(key + '.mute') || (isInput && !store.get(key + '.solo') &&
+      ctx.allStrips.some((strip) => !strip.removed && store.get(`strip[${strip.index}].solo`)));
+    const hasOutput = isInput ? peers.some((bus) => paths.outputs?.some((d) => d.index === bus.index && isActive(d)) ||
+      paths.asio_output === bus.index) : endpoint || asio;
+    const sourceMissing = isInput && assigned && !endpoint && !asio;
+    const keyStatus = conn.state !== 'open' ? 'ui.status.disconnected' : muted ? 'ui.console.mute'
+      : sourceMissing ? 'ui.console.device_unavailable' : isInput && !peers.length ? 'ui.console.no_route'
+      : peak < -90 ? 'ui.console.no_signal' : !hasOutput ? 'ui.console.no_output' : '';
+    const status = keyStatus ? t(keyStatus) : '';
+    if (status !== state.textContent) state.textContent = status;
+    check.hidden = !keyStatus;
+  };
+  scope.add(ctx.onDevices(draw));
+  scope.add(store.watchAll((_, name) => { if (/^(strip|bus)\[\d+\]\.(route|mute|solo|in\.device|out\.device)/.test(name)) draw(); }));
+  scope.add(hub.onData((data) => {
+    const levels = (isInput ? data.strips : data.buses)?.[item.index] || [];
+    const next = Math.max(-144, ...levels);
+    if ((next < -90) !== (peak < -90)) { peak = next; draw(); }
+  }));
+  scope.add(conn.onState(draw));
+  draw();
+  return h('section', { class: 'sb-signal-path' }, h('h3', { class: 'sb-label' }, t('ui.console.signal_path')), route, state, check);
+}
+
+function trackActions(ctx, kind, item, select, edit, localName) {
+  const name = `${kind}[${item.index}].label`;
+  const menu = h('details', { class: 'sb-track-menu' });
+  const summary = h('summary', { 'aria-label': t('ui.console.track_actions'), title: t('ui.console.track_actions'),
+    'data-focus': `actions-${kind}:${item.index}` }, '⋯');
+  const field = h('input', { class: 'sb-in', type: 'text', 'aria-label': t('ui.action.rename'), maxlength: 80 });
+  const form = h('form', { class: 'sb-track-rename', hidden: true }, field,
+    h('button', { type: 'submit', class: 'sb-btn' }, t('ui.action.save')));
+  const action = (label, onclick, disabled = false) => h('button', { type: 'button', class: 'sb-btn', onclick, disabled }, label);
+  const close = () => { menu.open = false; form.hidden = true; };
+  const selectDevice = () => {
+    close();
+    select(kind, item.index);
+    const device = kind === 'strip' ? 'in' : 'out';
+    const picker = document.querySelector(`.sb-inspector [data-focus="${kind}[${item.index}].${device}.device"]`);
+    picker?.scrollIntoView({ block: 'nearest' });
+    picker?.focus({ preventScroll: true });
+    picker?.click();
+  };
+  const panel = h('div', { class: 'sb-track-menu-actions' },
+    action(t('ui.action.rename'), () => {
+      field.value = ctx.store.get(name, '');
+      field.placeholder = localName;
+      form.hidden = false;
+      field.focus();
+      field.select();
+    }), form,
+    action(t('ui.console.change_device'), selectDevice),
+    action(t('ui.action.duplicate'), () => { close(); edit('duplicate', kind, item.index); }),
+    action(t('ui.action.remove'), () => { close(); edit('remove', kind, item.index); }, kind === 'bus' && item.index === 0));
+  form.addEventListener('submit', (event) => {
+    event.preventDefault();
+    close();
+    edit('rename', kind, item.index, field.value.trim());
+  });
+  menu.addEventListener('keydown', (event) => {
+    if (event.key === 'Escape' && menu.open) { close(); summary.focus(); event.stopPropagation(); }
+  });
+  menu.append(summary, panel);
+  return menu;
+}
+
 function designTracks(scope, ctx) {
   const { strips, buses, store } = ctx;
   const items = (kind) => kind === 'strip' ? strips : buses;
@@ -504,6 +604,7 @@ function designTracks(scope, ctx) {
     if (!sel) return;
     const item = items(sel.kind).find((x) => x.index === sel.index);
     const fields = sel.kind === 'strip' ? stripInspector(inspScope, ctx, item) : busInspector(inspScope, ctx, item);
+    fields.splice(1, 0, signalPath(inspScope, ctx, sel.kind, item));
     const content = h('div', { class: 'sb-inspector-content' }, fields);
     inspector.replaceChildren(content);
     if (animate) {
@@ -521,6 +622,36 @@ function designTracks(scope, ctx) {
 
   const tracks = h('div', { class: 'sb-tracks' });
   const picker = trackPicker(scope, ctx);
+  const announcement = h('span', { class: 'sb-hint', role: 'status' }, ctx.console.notice || '');
+  const pendingRemovals = ctx.console.undoTracks ||= [];
+  const undo = h('button', { type: 'button', class: 'sb-btn', hidden: !pendingRemovals.length, onclick: () => {
+    const removed = pendingRemovals.at(-1);
+    if (removed) edit('restore', removed.kind, removed.index);
+  } }, t('ui.console.undo_remove'));
+  const edit = async (action, kind, index, label) => {
+    if (ctx.console.adding) return;
+    ctx.console.adding = true;
+    try {
+      const reply = action === 'rename'
+        ? await ctx.store.set(`${kind}[${index}].label`, label)
+        : await ctx.conn.request('track_edit', { action, kind, index });
+      if (!reply.ok) { announcement.textContent = reply.error || t('ui.status.disconnected'); return; }
+      if (action === 'remove') pendingRemovals.push({ kind, index });
+      if (action === 'restore') pendingRemovals.pop();
+      if (action === 'remove' && ctx.console.selected?.kind === kind && ctx.console.selected.index === index)
+        ctx.console.selected = null;
+      if (action !== 'remove') ctx.console.selected = { kind: reply.kind || kind, index: reply.index ?? index };
+      ctx.console.notice = action === 'duplicate' ? t('ui.console.duplicate_muted') : '';
+      await ctx.refreshLayout();
+      if (action === 'remove') document.querySelector('.sb-track-undo')?.focus();
+    } finally { ctx.console.adding = false; }
+  };
+  undo.classList.add('sb-track-undo');
+  const closeMenu = (event) => {
+    for (const menu of tracks.querySelectorAll('.sb-track-menu[open]')) if (!menu.contains(event.target)) menu.open = false;
+  };
+  document.addEventListener('pointerdown', closeMenu);
+  scope.add(() => document.removeEventListener('pointerdown', closeMenu));
   const keys = [...ctx.allTracks];
   let dragging = '', marked = null;
   const clearDrop = () => { marked?.removeAttribute('data-drop'); marked = null; };
@@ -535,7 +666,9 @@ function designTracks(scope, ctx) {
     const move = t('ui.console.reorder_track');
     const handle = h('button', { type: 'button', class: 'sb-track-drag', draggable: true, 'aria-label': move, title: move,
       'data-focus': 'move-' + key, 'aria-keyshortcuts': 'Alt+ArrowUp Alt+ArrowDown' }, '⠿');
-    el.querySelector('.sb-track-btns').prepend(handle);
+    const localName = kind === 'strip' ? stripName(store, item) : busName(store, item);
+    el.querySelector('.sb-track-btns').prepend(h('div', { class: 'sb-track-utilities' },
+      trackActions(ctx, kind, item, select, edit, localName), handle));
     rows.set(key, el);
     if (sel && sel.kind === kind && sel.index === item.index) el.classList.add('sel');
     handle.addEventListener('dragstart', (event) => {
@@ -581,18 +714,20 @@ function designTracks(scope, ctx) {
 
   drawInspector();
   return h('div', { class: 'sb-console sb-design-tracks' },
-    h('div', { class: 'sb-tracklist sb-scroll' }, picker.button, tracks, picker.backdrop, picker.dialog), inspector);
+    h('div', { class: 'sb-tracklist sb-scroll' }, h('div', { class: 'sb-track-tools' }, picker.button, undo, announcement), tracks, picker.backdrop, picker.dialog), inspector);
 }
 
 function recorderBar(scope, ctx) {
-  const { conn, store, hub, buses } = ctx;
+  const { conn, store, hub } = ctx;
+  const buses = ctx.allBuses.filter((bus) => !bus.removed);
   const source = h('select', { class: 'sb-sel sb-rec-src', 'aria-label': paramLabel('recorder.source') },
     buses.map((b) => h('option', { value: `bus:${b.index}` }, busName(store, b))),
     h('option', { value: 'strips' }, enumLabel('recorder.source', 'strips')),
     h('option', { value: 'composite' }, enumLabel('recorder.source', 'composite')));
   const showSource = () => {
     const mode = store.get('recorder.source', 'bus');
-    source.value = mode === 'bus' ? `bus:${store.get('recorder.bus', 0)}` : mode;
+    const bus = store.get('recorder.bus', 0);
+    source.value = mode === 'bus' ? `bus:${buses.some((item) => item.index === bus) ? bus : 0}` : mode;
   };
   source.addEventListener('change', async () => {
     const mode = source.value;
@@ -604,7 +739,7 @@ function recorderBar(scope, ctx) {
   scope.add(store.watch('recorder.bus', showSource));
   scope.add(store.watch('recorder.source', showSource));
   showSource();
-  const tape = cassette(scope, { conn, hub }, source);
+  const tape = cassette(scope, { conn, hub, store }, source);
   const details = h('label', { class: 'sb-details-toggle' }, h('input', { type: 'checkbox', checked: ctx.details }), t('ui.console.details'));
   details.querySelector('input').addEventListener('change', (e) => {
     try { localStorage.setItem('sb-details', e.target.checked ? '1' : '0'); } catch { /* storage unavailable */ }
@@ -672,14 +807,15 @@ export function renderConsole(scope, ctx) {
   let details = false;
   try { details = localStorage.getItem('sb-details') === '1'; } catch { /* storage unavailable */ }
   ctx = { ...ctx,
-    strips: ctx.strips.filter((s) => ctx.store.get(`strip[${s.index}].visible`, true)),
-    buses: ctx.buses.filter((b) => ctx.store.get(`bus[${b.index}].visible`, true)),
+    allStrips: ctx.strips, allBuses: ctx.buses,
+    strips: ctx.strips.filter((s) => !s.removed && ctx.store.get(`strip[${s.index}].visible`, true)),
+    buses: ctx.buses.filter((b) => !b.removed && ctx.store.get(`bus[${b.index}].visible`, true)),
   };
   const allTracks = [
-    ...ctx.strips.filter((s) => !s.virtual).map((s) => `strip:${s.index}`),
-    ...ctx.strips.filter((s) => s.virtual).map((s) => `strip:${s.index}`),
-    ...ctx.buses.filter((b) => b.type !== 'virtual').map((b) => `bus:${b.index}`),
-    ...ctx.buses.filter((b) => b.type === 'virtual').map((b) => `bus:${b.index}`),
+    ...ctx.allStrips.filter((s) => !s.virtual).map((s) => `strip:${s.index}`),
+    ...ctx.allStrips.filter((s) => s.virtual).map((s) => `strip:${s.index}`),
+    ...ctx.allBuses.filter((b) => b.type !== 'virtual').map((b) => `bus:${b.index}`),
+    ...ctx.allBuses.filter((b) => b.type === 'virtual').map((b) => `bus:${b.index}`),
   ];
   if (!details) ctx = { ...ctx, ...simplify(ctx) };
   ctx = { ...ctx, details, allTracks };

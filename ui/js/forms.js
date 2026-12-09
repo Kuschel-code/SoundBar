@@ -86,24 +86,27 @@ export function paramControl(scope, store, key, spec, { label = paramLabel(key) 
   return el;
 }
 
-function settingRow(label, control, hint) {
-  return h('div', { class: 'sb-set-row' },
+function settingRow(label, control, hint, key) {
+  return h('div', { class: 'sb-set-row', 'data-setting': key },
     h('div', null, h('div', { class: 'sb-set-label' }, label), hint ? h('div', { class: 'sb-hint' }, hint) : null),
     h('div', { class: 'sb-set-ctl' }, control));
 }
 
 // Rows for every parameter matching the patterns (flat parameters; arrays are skipped unless `arrays`).
-export function paramRows(scope, ctx, patterns, { exclude = [], arrays = false, hints = {} } = {}) {
+export function paramRows(scope, ctx, patterns, { exclude = [], arrays = false, hints = {}, enumValues = {} } = {}) {
   const box = h('div', { class: 'sb-param-rows', 'aria-busy': 'true' });
   Promise.all(patterns.map((p) => schemaFor(ctx.conn, p))).then(async (schemas) => {
     await ctx.store.load(patterns);
     if (!box.isConnected) return;
     const rows = [];
-    for (const schema of schemas) {
+    for (const [i, schema] of schemas.entries()) {
+      const explicitIndices = (patterns[i].match(/\[\d+\]/g) || []).length;
       for (const [key, spec] of Object.entries(schema)) {
-        if (!arrays && /\[\d+\]/.test(key)) continue;
+        if (!arrays && (key.match(/\[\d+\]/g) || []).length > explicitIndices) continue;
         if (exclude.some((e) => key === e || key.startsWith(e + '.') || key.startsWith(e + '['))) continue;
-        rows.push(settingRow(paramLabel(key), paramControl(scope, ctx.store, key, spec), hints[key] || null));
+        const values = enumValues[key];
+        const control = paramControl(scope, ctx.store, key, values ? { ...spec, values } : spec);
+        rows.push(settingRow(paramLabel(key), control, hints[key] || null, key));
       }
     }
     box.replaceChildren(...rows);
@@ -136,7 +139,7 @@ export function paramTable(scope, ctx, pattern, { rowLabel = (i) => String(i + 1
       h('th', { scope: 'row' }, rowLabel(i)),
       cols.map((c) => {
         const cell = byIndex.get(i).get(c);
-        return h('td', null, cell ? paramControl(scope, ctx.store, cell[0], cell[1], { label: `${paramLabel(cell[0])} ${rowLabel(i)}` }) : null);
+        return h('td', { 'data-setting': cell?.[0] }, cell ? paramControl(scope, ctx.store, cell[0], cell[1], { label: `${paramLabel(cell[0])} ${rowLabel(i)}` }) : null);
       })));
     box.replaceChildren(h('table', { class: 'sb-table' }, h('thead', null, head), h('tbody', null, body)));
     box.removeAttribute('aria-busy');
@@ -145,10 +148,10 @@ export function paramTable(scope, ctx, pattern, { rowLabel = (i) => String(i + 1
 }
 
 // A row of toggles for a per-strip or per-bus bool array, e.g. "recorder.arm[*]".
-export function boolChips(scope, store, pattern, count, name) {
+export function boolChips(scope, store, pattern, count, name, visible = () => true) {
   const base = pattern.replace(/\[\*\]$/, '');
   return h('div', { class: 'sb-chips', role: 'group', 'aria-label': paramLabel(base + '[0]') },
-    Array.from({ length: count }, (_, i) => {
+    Array.from({ length: count }, (_, i) => i).filter(visible).map((i) => {
       const key = `${base}[${i}]`;
       const b = h('button', { type: 'button', class: 'sb-chip', 'aria-pressed': 'false' }, name(i));
       b.addEventListener('click', () => store.set(key, b.getAttribute('aria-pressed') !== 'true'));

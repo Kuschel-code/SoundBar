@@ -37,6 +37,7 @@ namespace sb::engine {
 
 struct Server::Connection {
     sock_t s = kBadSock;
+    bool local = false;
     bool master = false;  // desktop UI/sbtool (control.json token) – may pair devices
     enum class Kind { pending, ws, line } kind = Kind::pending;
     std::mutex write_mutex;
@@ -319,6 +320,7 @@ void Server::accept_loop(std::intptr_t listener) {
         set_timeouts(s);
         auto c = std::make_shared<Connection>();
         c->s = s;
+        c->local = (ntohl(peer.sin_addr.s_addr) >> 24) == 127u;
         {
             std::lock_guard<std::mutex> lk(conn_mutex_);
             conns_.push_back(c);
@@ -380,12 +382,18 @@ void Server::serve(std::shared_ptr<Connection> c) {
         return send_all(c->s, j.dump() + "\n");
     };
     auto handle = [&](const nlohmann::json& req, const std::string& op) {
+        const bool opens_folder = op == "recorder" && req.value("action", std::string()) == "open_folder";
+        if ((opens_folder && (!c->local || !c->master)) || (op == "track_edit" && !c->master)) {
+            nlohmann::json reply = {{"ok", false}, {"error", "not allowed from a remote device"}};
+            if (req.contains("id")) reply["id"] = req["id"];
+            return reply;
+        }
         auto reply = engine_.handle(req, c->client);
         if (op == "subscribe") {
             std::lock_guard<std::mutex> lk(c->write_mutex);
             c->subscribed = c->client;
         }
-        if (!c->master && op == "recorder") { reply.erase("preview"); reply.erase("waveform"); }
+        if (!c->master && op == "recorder") { reply.erase("preview"); reply.erase("waveform"); reply.erase("files"); }
         if (!c->master && op == "meters" && reply.contains("recorder")) reply["recorder"].erase("preview");
         return reply;
     };

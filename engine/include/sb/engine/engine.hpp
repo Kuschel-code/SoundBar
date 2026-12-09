@@ -131,6 +131,9 @@ private:
     bool open_devices(std::string& error);
     void close_devices();
     nlohmann::json master_status() const;
+    nlohmann::json audio_paths() const;
+    nlohmann::json edit_track(const nlohmann::json& request, const std::string& client);
+    bool track_removed(bool output, int index) const;
     nlohmann::json add_track(const nlohmann::json& request, const std::string& client);
     void mix_cycle(float* master_out, int frames, int channels);
     void load_state();
