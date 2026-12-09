@@ -26,6 +26,8 @@ def main() -> None:
         subprocess.run([contents / 'MacOS/soundbar-window', '--check'], check=True)
     else:
         assert os.access(root / 'bin/soundbar-window', os.X_OK), 'native Linux window launcher missing'
+    license_path = Path(__file__).resolve().parents[2] / 'LICENSE'
+    assert (resources / 'LICENSE').read_bytes() == license_path.read_bytes(), 'license differs from the repository'
     assert (resources / 'model/params.json').is_file(), 'installed model missing'
     assert (resources / 'ui/js/cassette.js').is_file(), 'cassette interface missing'
     assert list((resources / 'bundled-apps').glob('sb.language-pack-*.sbapp')), 'language package missing'
