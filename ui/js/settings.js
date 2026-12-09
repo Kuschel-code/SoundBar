@@ -115,18 +115,23 @@ function recorderGroup(scope, ctx, strips) {
 }
 
 function advancedGroup(scope, ctx, strips, buses) {
-  const buffer = (track, isInput) => {
-    const key = `${isInput ? 'strip' : 'bus'}[${track.index}].${isInput ? 'in' : 'out'}.buffer`;
+  const deviceOptions = (track, isInput) => {
+    const base = `${isInput ? 'strip' : 'bus'}[${track.index}].${isInput ? 'in' : 'out'}.`;
     const name = isInput ? stripName(ctx.store, track) : busName(ctx.store, track);
-    return h('div', null, h('h3', null, name), paramRows(scope, ctx, [key]));
+    const options = [base + 'buffer'];
+    if (ctx.status.asio?.available && ctx.store.get(base + 'device', '').startsWith('asio:')) {
+      if (isInput) options.push(base + 'asio_ch[*]');
+      else if (track.index !== 0) options.push(base + 'asio_first');
+    }
+    return h('div', null, h('h3', null, name), paramRows(scope, ctx, options, { arrays: true }));
   };
   return [
     group(t('ui.settings.advanced'),
       paramRows(scope, ctx, ['engine.smoothing']),
       ctx.status.asio?.available ? paramRows(scope, ctx, ['engine.asio']) : null),
     group(t('ui.settings.devices'),
-      buses.filter((bus) => !bus.removed).map((bus) => buffer(bus, false)),
-      strips.filter((strip) => !strip.removed).map((strip) => buffer(strip, true))),
+      buses.filter((bus) => !bus.removed).map((bus) => deviceOptions(bus, false)),
+      strips.filter((strip) => !strip.removed).map((strip) => deviceOptions(strip, true))),
     group(t('param.engine.composite.post'), paramRows(scope, ctx, ['engine.composite'], { arrays: true })),
   ];
 }
@@ -138,13 +143,24 @@ const ordinarySettings = {
   advanced: ['engine.smoothing', 'bus[].out.buffer', 'strip[].in.buffer', 'engine.composite.'],
   effects: ['fx.reverb.', 'fx.delay.', 'fx.mbcomp.', 'fx.ext.slot[].'],
   recorder: ['recorder.'],
-  network: ['vban.enable', 'vban.midi.', 'vban.serial.', 'vban.video.', 'vban.text.', 'remote.mqtt.', 'remote.web.on', 'remote.web.bind'],
-  control: ['volkeys.', 'macro.columns'],
+  network: ['vban.enable', 'vban.midi.', 'vban.serial.', 'vban.video.', 'vban.text.', 'remote.mqtt.', 'remote.web.on', 'remote.web.bind',
+    ...['on', 'name', 'ip', 'port', 'route', 'quality'].map((field) => 'vban.in[].' + field),
+    ...['on', 'name', 'ip', 'port', 'sr', 'channels', 'bits', 'route'].map((field) => 'vban.out[].' + field)],
+  control: ['midi.', 'volkeys.', 'macro.columns'],
   updates: ['update.channel', 'update.mode'],
 };
 
-function findSettingCategory(key, status) {
+function findSettingCategory(key, { status, store, counts }) {
   if (key.startsWith('engine.asio.')) return status.asio?.available ? 'advanced' : '';
+  if (status.asio?.available && (key === 'strip[].in.asio_ch[]' || key === 'bus[].out.asio_first')) {
+    const input = key.startsWith('strip');
+    const start = input ? 0 : 1;
+    for (let i = start; i < (input ? counts.strips : counts.buses); i++) {
+      const base = `${input ? 'strip' : 'bus'}[${i}]`;
+      if (!store.get(base + '.removed') && store.get(base + (input ? '.in.device' : '.out.device'), '').startsWith('asio:'))
+        return 'advanced';
+    }
+  }
   if (hiddenRecorderOptions.some((name) => key === name || key.startsWith(name + '[')) ||
       (key === 'recorder.mp3_kbps' && !status.recorder_formats?.includes('mp3'))) return '';
   for (const [section, list] of Object.entries(ordinarySettings))
@@ -200,8 +216,10 @@ function settingsSearch(scope, ctx, labels, content, show) {
   referenceData().then(({ entries: raw }) => {
     if (disposed) return;
     entries = raw.filter((entry) => entry.kind === 'parameter').map((entry) => {
-      const title = paramLabel(entry.id);
-      const section = findSettingCategory(entry.id, ctx.status);
+      const direction = entry.id === 'strip[].in.buffer' ? 'group.strip.in' :
+        entry.id === 'bus[].out.buffer' ? 'group.bus.out' : '';
+      const title = direction ? `${paramLabel(entry.id)} · ${t(direction)}` : paramLabel(entry.id);
+      const section = findSettingCategory(entry.id, ctx);
       const search = fold([title, entry.name, entry.id, entry.description, labels[section], ...(entry.aliases || [])].join(' '));
       return { id: entry.id, title, section, search };
     }).filter((entry) => entry.section);
@@ -261,7 +279,8 @@ const MIDI_MODES = ['absolute', 'toggle', 'momentary', 'push_to_talk'];
 function midiGroup(scope, ctx, strips, buses) {
   const { conn, store } = ctx;
   const devSelect = (key) => {
-    const sel = h('select', { class: 'sb-sel', 'aria-label': paramLabel(key) }, h('option', { value: '' }, t('ui.settings.midi_none')));
+    const sel = h('select', { class: 'sb-sel', 'aria-label': paramLabel(key), 'data-setting': key },
+      h('option', { value: '' }, t('ui.settings.midi_none')));
     sel.addEventListener('change', () => store.set(key, sel.value));
     scope.add(store.watch(key, (v) => { sel.value = v || ''; }));
     return sel;
