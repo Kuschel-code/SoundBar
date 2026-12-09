@@ -7,16 +7,17 @@ import { deviceSelect, layoutInfo, stripName, busName } from './console.js';
 import { paramRows, paramTable, boolChips, schemaFor } from './forms.js';
 import { hasApp } from './features.js';
 import { vmImportGroup } from './vmimport.js';
+import { fold, referenceData, referenceMatches } from './reference.js';
 
 function enumSelect(scope, store, key, values) {
-  const sel = h('select', { class: 'sb-sel', 'aria-label': paramLabel(key) }, values.map((v) => h('option', { value: v }, enumLabel(key, v))));
+  const sel = h('select', { class: 'sb-sel', 'aria-label': paramLabel(key), 'data-setting': key }, values.map((v) => h('option', { value: v }, enumLabel(key, v))));
   sel.addEventListener('change', () => store.set(key, sel.value));
   scope.add(store.watch(key, (v) => { sel.value = v; }));
   return sel;
 }
 
 function checkbox(scope, store, key) {
-  const on = h('input', { type: 'checkbox', 'aria-label': paramLabel(key) });
+  const on = h('input', { type: 'checkbox', 'aria-label': paramLabel(key), 'data-setting': key });
   on.addEventListener('change', () => store.set(key, on.checked));
   scope.add(store.watch(key, (v) => { on.checked = v !== false; }));
   return on;
@@ -30,7 +31,7 @@ function row(label, control, hint) {
 
 function webRemote(scope, ctx) {
   const { store, conn } = ctx;
-  const on = h('input', { type: 'checkbox', 'aria-label': paramLabel('remote.web.on') });
+  const on = h('input', { type: 'checkbox', 'aria-label': paramLabel('remote.web.on'), 'data-setting': 'remote.web.on' });
   on.addEventListener('change', () => store.set('remote.web.on', on.checked));
   scope.add(store.watch('remote.web.on', (v) => { on.checked = !!v; }));
   const out = h('div', { class: 'sb-hint', role: 'status' });
@@ -69,7 +70,8 @@ function busesGroup(scope, ctx, buses) {
   const fields = ['mode', 'mono', 'limit', 'delay'];
   if (hasApp(ctx, 'sb.bass-shaker')) fields.unshift('type');
   return group(t('ui.settings.buses'),
-    paramTable(scope, ctx, 'bus[*]', { fields, rowLabel: (i) => busName(ctx.store, buses[i] || { index: i }) }));
+    paramTable(scope, ctx, 'bus[*]', { fields, includeRow: (i) => !buses[i]?.removed,
+      rowLabel: (i) => busName(ctx.store, buses[i] || { index: i }) }));
 }
 
 // Headphone crossfeed + AutoEQ (Headphones app) and the bass shaker bus type (Bass Shaker app).
@@ -78,7 +80,7 @@ function busToolsGroup(scope, ctx, buses) {
   const phones = hasApp(ctx, 'sb.headphones'), shaker = hasApp(ctx, 'sb.bass-shaker');
   if (!phones && !shaker) return null;
   const blocks = [];
-  for (const b of buses.filter((x) => x.type !== 'virtual')) {
+  for (const b of buses.filter((x) => x.type !== 'virtual' && !x.removed)) {
     const k = (p) => `bus[${b.index}].${p}`;
     const status = h('span', { class: 'sb-hint', role: 'status' });
     blocks.push(h('h3', null, busName(store, b)));
@@ -94,12 +96,148 @@ function busToolsGroup(scope, ctx, buses) {
   return group([phones ? t('app.sb.headphones') : null, shaker ? t('app.sb.bass-shaker') : null].filter(Boolean).join(' · '), ...blocks);
 }
 
-function recorderGroup(scope, ctx, strips, buses) {
-  const { store } = ctx;
+const hiddenRecorderOptions = ['recorder.arm', 'recorder.play_route', 'recorder.play_on_load',
+  'recorder.play_gain', 'recorder.sr', 'recorder.bus'];
+
+function recorderGroup(scope, ctx, strips) {
+  const { store, status } = ctx;
+  const formats = status.recorder_formats || ['wav', 'bwf', 'aiff', 'flac'];
+  const exclude = formats.includes('mp3') ? hiddenRecorderOptions : [...hiddenRecorderOptions, 'recorder.mp3_kbps'];
+  const rate = h('output', { class: 'sb-mono' }, `${status.sample_rate || '–'} Hz`);
+  scope.add(ctx.onDevices(() => { rate.textContent = `${ctx.status.sample_rate || '–'} Hz`; }));
   return group(t('ui.settings.recorder'),
-    paramRows(scope, ctx, ['recorder'], { exclude: ['recorder.arm', 'recorder.play_route'], hints: { 'recorder.folder': ctx.status.recordings_dir || '' } }),
-    row(t('ui.settings.recorder_arm'), boolChips(scope, store, 'recorder.arm[*]', strips.length, (i) => stripName(store, strips[i] || { index: i }))),
-    row(t('ui.settings.play_to'), boolChips(scope, store, 'recorder.play_route[*]', buses.length, (i) => busName(store, buses[i] || { index: i }))));
+    row(paramLabel('recorder.sr'), rate),
+    paramRows(scope, ctx, ['recorder'], { exclude, enumValues: { 'recorder.format': formats },
+      hints: { 'recorder.folder': status.recordings_dir || '' } }),
+    row(t('ui.settings.recorder_arm'), boolChips(scope, store, 'recorder.arm[*]', strips.length,
+      (i) => stripName(store, strips[i]), (i) => !strips[i].removed)),
+    h('p', { class: 'sb-hint' }, t('ui.recorder.system_playback')));
+}
+
+function advancedGroup(scope, ctx, strips, buses) {
+  const deviceOptions = (track, isInput) => {
+    const base = `${isInput ? 'strip' : 'bus'}[${track.index}].${isInput ? 'in' : 'out'}.`;
+    const name = isInput ? stripName(ctx.store, track) : busName(ctx.store, track);
+    const options = [base + 'buffer'];
+    if (ctx.status.asio?.available && ctx.store.get(base + 'device', '').startsWith('asio:')) {
+      if (isInput) options.push(base + 'asio_ch[*]');
+      else if (track.index !== 0) options.push(base + 'asio_first');
+    }
+    return h('div', null, h('h3', null, name), paramRows(scope, ctx, options, { arrays: true }));
+  };
+  return [
+    group(t('ui.settings.advanced'),
+      paramRows(scope, ctx, ['engine.smoothing']),
+      ctx.status.asio?.available ? paramRows(scope, ctx, ['engine.asio']) : null),
+    group(t('ui.settings.devices'),
+      buses.filter((bus) => !bus.removed).map((bus) => deviceOptions(bus, false)),
+      strips.filter((strip) => !strip.removed).map((strip) => deviceOptions(strip, true))),
+    group(t('param.engine.composite.post'), paramRows(scope, ctx, ['engine.composite'], { arrays: true })),
+  ];
+}
+
+const ordinarySettings = {
+  general: ['app.language', 'ui.theme', 'ui.accent', 'ui.now_playing', 'ui.animations', 'ui.scale'],
+  devices: ['bus[].out.device', 'strip[].in.device', 'engine.mute_app_source'],
+  engine: ['engine.sr', 'engine.sr_source', 'bus[].mode', 'bus[].mono', 'bus[].limit', 'bus[].delay'],
+  advanced: ['engine.smoothing', 'bus[].out.buffer', 'strip[].in.buffer', 'engine.composite.'],
+  effects: ['fx.reverb.', 'fx.delay.', 'fx.mbcomp.', 'fx.ext.slot[].'],
+  recorder: ['recorder.'],
+  network: ['vban.enable', 'vban.midi.', 'vban.serial.', 'vban.video.', 'vban.text.', 'remote.mqtt.', 'remote.web.on', 'remote.web.bind',
+    ...['on', 'name', 'ip', 'port', 'route', 'quality'].map((field) => 'vban.in[].' + field),
+    ...['on', 'name', 'ip', 'port', 'sr', 'channels', 'bits', 'route'].map((field) => 'vban.out[].' + field)],
+  control: ['midi.', 'volkeys.', 'macro.columns'],
+  updates: ['update.channel', 'update.mode'],
+};
+
+function findSettingCategory(key, { status, store, counts }) {
+  if (key.startsWith('engine.asio.')) return status.asio?.available ? 'advanced' : '';
+  if (status.asio?.available && (key === 'strip[].in.asio_ch[]' || key === 'bus[].out.asio_first')) {
+    const input = key.startsWith('strip');
+    const start = input ? 0 : 1;
+    for (let i = start; i < (input ? counts.strips : counts.buses); i++) {
+      const base = `${input ? 'strip' : 'bus'}[${i}]`;
+      if (!store.get(base + '.removed') && store.get(base + (input ? '.in.device' : '.out.device'), '').startsWith('asio:'))
+        return 'advanced';
+    }
+  }
+  if (hiddenRecorderOptions.some((name) => key === name || key.startsWith(name + '[')) ||
+      (key === 'recorder.mp3_kbps' && !status.recorder_formats?.includes('mp3'))) return '';
+  for (const [section, list] of Object.entries(ordinarySettings))
+    if (list.some((item) => key === item || (item.endsWith('.') && key.startsWith(item)))) return section;
+  return '';
+}
+
+function settingsSearch(scope, ctx, labels, content, show) {
+  const input = h('input', { class: 'sb-search sb-settings-search', type: 'search',
+    placeholder: t('ui.settings.search'), 'aria-label': t('ui.settings.search') });
+  const results = h('div', { class: 'sb-settings-results', hidden: true });
+  const state = h('p', { class: 'sb-hint', role: 'status' });
+  let entries = null, jump = null, disposed = false;
+  const go = (entry) => {
+    results.hidden = true;
+    input.value = '';
+    show(entry.section);
+    jump?.disconnect();
+    const focus = () => {
+      const found = [...content.querySelectorAll('[data-setting]')].find((el) =>
+        el.dataset.setting.replace(/\[\d+\]/g, '[]') === entry.id);
+      if (!found && content.querySelector('[aria-busy="true"]')) return;
+      jump?.disconnect();
+      if (!found) { content.focus(); return; }
+      const target = found.matches('input, button, select, textarea') ? found :
+        found.querySelector('input, button, select, textarea') || found;
+      found.scrollIntoView({ block: 'center' });
+      target.focus({ preventScroll: true });
+    };
+    jump = new MutationObserver(focus);
+    jump.observe(content, { childList: true, subtree: true, attributes: true, attributeFilter: ['aria-busy'] });
+    focus();
+  };
+  const draw = () => {
+    const query = input.value.trim();
+    results.hidden = !query;
+    if (!query) return;
+    if (!entries) return;
+    const matches = entries.filter((entry) => referenceMatches(entry.search, query)).slice(0, 12);
+    state.textContent = matches.length ? '' : t('ui.settings.no_results');
+    results.replaceChildren(state, ...matches.map((entry) => h('button', { type: 'button', class: 'sb-set-tab',
+      onclick: () => go(entry) }, h('span', null, entry.title), h('small', { class: 'sb-hint' }, labels[entry.section]))));
+  };
+  input.addEventListener('input', draw);
+  input.addEventListener('keydown', (event) => {
+    if (event.key === 'Escape') { input.value = ''; draw(); }
+    if (event.key === 'ArrowDown') { event.preventDefault(); results.querySelector('button')?.focus(); }
+    if (event.key === 'Enter' && !results.hidden) results.querySelector('button')?.click();
+  });
+  document.addEventListener('pointerdown', closeOutside);
+  function closeOutside(event) { if (event.target !== input && !results.contains(event.target)) results.hidden = true; }
+  scope.add(() => { disposed = true; jump?.disconnect(); document.removeEventListener('pointerdown', closeOutside); });
+  referenceData().then(({ entries: raw }) => {
+    if (disposed) return;
+    entries = raw.filter((entry) => entry.kind === 'parameter').map((entry) => {
+      const direction = entry.id === 'strip[].in.buffer' ? 'group.strip.in' :
+        entry.id === 'bus[].out.buffer' ? 'group.bus.out' : '';
+      const title = direction ? `${paramLabel(entry.id)} · ${t(direction)}` : paramLabel(entry.id);
+      const section = findSettingCategory(entry.id, ctx);
+      const search = fold([title, entry.name, entry.id, entry.description, labels[section], ...(entry.aliases || [])].join(' '));
+      return { id: entry.id, title, section, search };
+    }).filter((entry) => entry.section);
+    const title = t('ui.checker.title');
+    entries.push({ id: 'device.check', title, section: 'devices', search: fold(`${title} device check test`) });
+    draw();
+  }).catch(() => {
+    if (disposed) return;
+    state.textContent = t('ui.reference.error');
+    results.replaceChildren(state);
+  });
+  try {
+    if (sessionStorage.getItem('sb-settings-target') === 'device.check') {
+      sessionStorage.removeItem('sb-settings-target');
+      requestAnimationFrame(() => { if (!disposed) go({ section: 'devices', id: 'device.check' }); });
+    }
+  } catch { /* storage unavailable */ }
+  return h('div', { class: 'sb-settings-search-wrap' }, input, results);
 }
 
 function network(scope, ctx) {
@@ -141,7 +279,8 @@ const MIDI_MODES = ['absolute', 'toggle', 'momentary', 'push_to_talk'];
 function midiGroup(scope, ctx, strips, buses) {
   const { conn, store } = ctx;
   const devSelect = (key) => {
-    const sel = h('select', { class: 'sb-sel', 'aria-label': paramLabel(key) }, h('option', { value: '' }, t('ui.settings.midi_none')));
+    const sel = h('select', { class: 'sb-sel', 'aria-label': paramLabel(key), 'data-setting': key },
+      h('option', { value: '' }, t('ui.settings.midi_none')));
     sel.addEventListener('change', () => store.set(key, sel.value));
     scope.add(store.watch(key, (v) => { sel.value = v || ''; }));
     return sel;
@@ -371,7 +510,7 @@ function deviceChecker(scope, ctx) {
     meters.replaceChildren();
     status.textContent = '';
   };
-  const run = h('button', { type: 'button', class: 'sb-btn', 'aria-pressed': 'false', onclick: async () => {
+  const run = h('button', { type: 'button', class: 'sb-btn', 'data-setting': 'device.check', 'aria-pressed': 'false', onclick: async () => {
     if (timer) { stop(); return; }
     const [dir, ...rest] = sel.value.split('|');
     const r = await conn.request('device_test', { action: 'start', dir, device: rest.join('|'), tone_hz: Number(tone.value) || 1000, level_db: -20 });
@@ -397,7 +536,7 @@ function deviceChecker(scope, ctx) {
 export function renderSettings(scope, ctx) {
   const { store } = ctx;
 
-  const lang = h('select', { class: 'sb-sel', 'aria-label': t('ui.settings.language') },
+  const lang = h('select', { class: 'sb-sel', 'aria-label': t('ui.settings.language'), 'data-setting': 'app.language' },
     h('option', { value: 'system' }, t('ui.settings.language_system')),
     availableLanguages().map((l) => h('option', { value: l.code }, l.native === l.name ? l.native : `${l.native} – ${l.name}`)));
   lang.addEventListener('change', () => store.set('app.language', lang.value));
@@ -414,11 +553,13 @@ export function renderSettings(scope, ctx) {
   scope.add(store.watch('ui.scale', (v) => { scale.value = String(v); }));
 
   const { strips, buses } = layoutInfo(store, ctx.counts);
+  accent.dataset.setting = 'ui.accent';
+  scale.dataset.setting = 'ui.scale';
   const devRows = (sc) => [
-    ...buses.filter((b) => b.type !== 'virtual').map((b) =>
+    ...buses.filter((b) => !b.removed).map((b) =>
       row(`${busName(store, b)}${b.index === 0 ? ' · ' + t('ui.settings.master_clock') : ''}`,
-        deviceSelect(sc, ctx, `bus[${b.index}].out.device`, 'out', { allowDefault: b.index === 0 }))),
-    ...strips.filter((s) => !s.virtual).map((s) =>
+        deviceSelect(sc, ctx, `bus[${b.index}].out.device`, 'out', { allowDefault: b.index === 0 || b.type === 'virtual' }))),
+    ...strips.filter((s) => !s.removed).map((s) =>
       row(stripName(store, s), deviceSelect(sc, ctx, `strip[${s.index}].in.device`, 'in'))),
   ];
 
@@ -449,16 +590,16 @@ export function renderSettings(scope, ctx) {
       h('section', { class: 'sb-set-group' }, h('h2', null, t('ui.settings.engine')),
         row(paramLabel('engine.sr_source'), enumSelect(sc, store, 'engine.sr_source', ['a1', 'preferred'])),
         row(paramLabel('engine.sr'), (() => {
-          const sel = h('select', { class: 'sb-sel', 'aria-label': paramLabel('engine.sr') },
+          const sel = h('select', { class: 'sb-sel', 'aria-label': paramLabel('engine.sr'), 'data-setting': 'engine.sr' },
             [32000, 44100, 48000, 88200, 96000, 176400, 192000].map((v) => h('option', { value: v }, v.toLocaleString() + ' Hz')));
           sel.addEventListener('change', () => store.set('engine.sr', Number(sel.value)));
           sc.add(store.watch('engine.sr', (v) => { sel.value = String(v); }));
           return sel;
         })())),
-      busesGroup(sc, ctx, buses), busToolsGroup(sc, ctx, buses),
-      group(paramLabel('engine.composite.post'), paramRows(sc, ctx, ['engine.composite'], { arrays: true }))],
+      busesGroup(sc, ctx, buses), busToolsGroup(sc, ctx, buses)],
+    advanced: (sc) => advancedGroup(sc, ctx, strips, buses),
     effects: (sc) => [effects(sc, ctx)],
-    recorder: (sc) => [recorderGroup(sc, ctx, strips, buses), hasApp(ctx, 'sb.replay') ? group(t('app.sb.replay'), paramRows(sc, ctx, ['replay'], { arrays: true })) : null],
+    recorder: (sc) => [recorderGroup(sc, ctx, strips), hasApp(ctx, 'sb.replay') ? group(t('app.sb.replay'), paramRows(sc, ctx, ['replay'], { arrays: true })) : null],
     network: (sc) => [network(sc, ctx), webRemote(sc, ctx), mqttGroup(sc, ctx)],
     control: (sc) => [midiGroup(sc, ctx, strips, buses), group(t('ui.settings.keys'), paramRows(sc, ctx, ['volkeys', 'macro.columns']))],
     updates: (sc) => [updatesGroup(sc, ctx)],
@@ -466,12 +607,12 @@ export function renderSettings(scope, ctx) {
   // Category names reuse existing, already translated titles where there is one.
   const labels = {
     general: t('ui.settings.general'), devices: t('ui.settings.devices'), engine: t('ui.settings.engine'), effects: t('ui.settings.effects'),
-    recorder: t('ui.settings.recorder'), network: t('ui.settings.cat_network'), control: t('ui.settings.cat_control'), updates: t('ui.update.title'),
+    advanced: t('ui.settings.advanced'), recorder: t('ui.settings.recorder'), network: t('ui.settings.cat_network'), control: t('ui.settings.cat_control'), updates: t('ui.update.title'),
   };
   let current = 'general';
   try { const saved = sessionStorage.getItem('sb-settings-tab'); if (saved && sections[saved]) current = saved; } catch { /* storage unavailable */ }
 
-  const content = h('div', { class: 'sb-set-content sb-scroll' });
+  const content = h('div', { class: 'sb-set-content sb-scroll', tabindex: -1 });
   const nav = h('nav', { class: 'sb-set-nav', 'aria-label': t('ui.nav.settings') });
   let tabScope = null;
   scope.add(() => { if (tabScope) tabScope.dispose(); });
@@ -491,5 +632,6 @@ export function renderSettings(scope, ctx) {
     nav.append(h('button', { type: 'button', class: 'sb-set-tab', 'data-key': key, onclick: () => show(key) }, labels[key]));
   }
   show(current);
-  return h('div', { class: 'sb-settings' }, nav, content);
+  return h('div', { class: 'sb-settings-page' }, settingsSearch(scope, ctx, labels, content, show),
+    h('div', { class: 'sb-settings' }, nav, content));
 }

@@ -75,8 +75,8 @@ function slider(field, { min, max, digits, unit = '', log = false }, commit) {
 export function renderEq(scope, ctx) {
   const { store, eqView } = ctx;
   const { strips, buses } = layoutInfo(store, ctx.counts);
-  const targets = [...strips.map((s) => ({ prefix: `strip[${s.index}].`, label: stripName(store, s) })),
-    ...buses.map((b) => ({ prefix: `bus[${b.index}].`, label: busName(store, b) }))];
+  const targets = [...strips.filter((s) => !s.removed).map((s) => ({ prefix: `strip[${s.index}].`, label: stripName(store, s) })),
+    ...buses.filter((b) => !b.removed).map((b) => ({ prefix: `bus[${b.index}].`, label: busName(store, b) }))];
   if (!targets.length) return h('div', { class: 'sb-empty' }, t('ui.console.no_device'));
   let current = Math.min(eqView.target || 0, targets.length - 1), selected = eqView.band ?? 1;
   const memories = eqView.memories ??= new Map();

@@ -23,6 +23,7 @@ std::unique_ptr<std::atomic<T>[]> atomics(std::size_t n, T v) {
 struct StripState {
     int channels = 2;
     std::atomic<float> gain_db{0.0f};
+    std::atomic<bool> removed{false};
     std::atomic<bool> mute{false}, solo{false}, mono{false};
     std::unique_ptr<std::atomic<bool>[]> route;       // per bus
     std::unique_ptr<std::atomic<float>[]> layer_db;   // per bus
@@ -39,6 +40,7 @@ struct StripState {
 struct BusState {
     int channels = 2;
     std::atomic<float> gain_db{0.0f};
+    std::atomic<bool> removed{false};
     std::atomic<bool> mute{false};
     std::atomic<int> mono{0};
     std::unique_ptr<PeakMeter[]> meters;
@@ -90,6 +92,7 @@ void Mixer::configure(const MixerLayout& layout) {
         if (old != nullptr && b < old->buses.size()) {
             const BusState& o = *old->buses[b];
             bs->gain_db.store(o.gain_db.load());
+            bs->removed.store(o.removed.load());
             bs->mute.store(o.mute.load());
             bs->mono.store(o.mono.load());
             bs->dsp.copy_from(o.dsp);
@@ -112,6 +115,7 @@ void Mixer::configure(const MixerLayout& layout) {
         if (old != nullptr && s < old->strips.size()) {
             const StripState& o = *old->strips[s];
             st->gain_db.store(o.gain_db.load());
+            st->removed.store(o.removed.load());
             st->mute.store(o.mute.load());
             st->solo.store(o.solo.load());
             st->mono.store(o.mono.load());
@@ -187,7 +191,7 @@ void Mixer::process(const float* const* strip_in, float* const* bus_out, int fra
     const int ovr = ramp_override_.load(std::memory_order_relaxed);
     const int ramp = ovr >= 0 ? ovr : p->ramp;  // a scene crossfade stretches all level changes
     bool any_solo = false;
-    for (const auto& s : p->strips) any_solo = any_solo || s->solo.load(std::memory_order_relaxed);
+    for (const auto& s : p->strips) any_solo = any_solo || (!s->removed.load(std::memory_order_relaxed) && s->solo.load(std::memory_order_relaxed));
 
     bool fx_used = false, ext_used = false;
     for (const auto& s : p->strips) {
@@ -211,6 +215,11 @@ void Mixer::process(const float* const* strip_in, float* const* bus_out, int fra
         for (std::size_t si = 0; si < p->strips.size(); ++si) {
             StripState& s = *p->strips[si];
             const int ch = s.channels;
+            if (s.removed.load(std::memory_order_relaxed)) {
+                std::fill_n(s.pre.data(), n * ch, 0.0f);
+                std::fill_n(s.post.data(), n * ch, 0.0f);
+                continue;
+            }
             const float* in = strip_in != nullptr ? strip_in[si] : nullptr;
             const bool audible = !s.mute.load(std::memory_order_relaxed) && (!any_solo || s.solo.load(std::memory_order_relaxed));
             s.fader.set_target(audible ? db_to_gain(s.gain_db.load(std::memory_order_relaxed)) : 0.0f, ramp);
@@ -317,6 +326,10 @@ void Mixer::process(const float* const* strip_in, float* const* bus_out, int fra
         for (std::size_t bi = 0; bi < nb; ++bi) {
             BusState& bus = *p->buses[bi];
             const int bch = bus.channels;
+            if (bus.removed.load(std::memory_order_relaxed)) {
+                if (bus_out && bus_out[bi]) std::fill_n(bus_out[bi] + static_cast<std::ptrdiff_t>(done) * bch, n * bch, 0.0f);
+                continue;
+            }
             if (fx_used) {
                 const float rr = bus.dsp.ret_reverb.load(std::memory_order_relaxed) / 10.0f;
                 const float rd = bus.dsp.ret_delay.load(std::memory_order_relaxed) / 10.0f;
@@ -380,6 +393,9 @@ void with_bus(Mixer::Program* p, int b, F f) {
     if (p != nullptr && b >= 0 && static_cast<std::size_t>(b) < p->buses.size()) f(*p->buses[static_cast<std::size_t>(b)]);
 }
 }  // namespace
+
+void Mixer::set_strip_removed(int s, bool removed) { with_strip(current(), s, [&](StripState& x) { x.removed.store(removed); }); }
+void Mixer::set_bus_removed(int b, bool removed) { if (b != 0) with_bus(current(), b, [&](BusState& x) { x.removed.store(removed); }); }
 
 void Mixer::set_strip_gain(int s, float db) { with_strip(current(), s, [&](StripState& x) { x.gain_db.store(db); }); }
 void Mixer::set_strip_mute(int s, bool on) { with_strip(current(), s, [&](StripState& x) { x.mute.store(on); }); }

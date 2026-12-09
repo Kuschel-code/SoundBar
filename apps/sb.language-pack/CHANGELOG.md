@@ -2,6 +2,10 @@
 
 Format: one section `## <version>` per release; the app workflow uses it as the release text.
 
+## 1.10.0
+
+- Added track actions, signal path diagnostics, settings search and recording file controls.
+
 ## 1.9.0
 
 - Added track creation and reordering labels in all 30 languages.

@@ -162,7 +162,7 @@ bool apply_bus_dsp(dsp::BusDspParams& d, const std::string& pattern, const std::
     return true;
 }
 
-const char* const kStripKeys[] = {"gain", "mute", "solo", "mono", "in.trim", "in.phase", "pan.x", "limit",
+const char* const kStripKeys[] = {"removed", "gain", "mute", "solo", "mono", "in.trim", "in.phase", "pan.x", "limit",
                                   "comp.amount", "comp.ratio", "comp.threshold", "comp.attack", "comp.release", "comp.knee",
                                   "comp.gain_in", "comp.gain_out", "comp.makeup", "gate.amount", "gate.threshold",
                                   "gate.damping", "gate.attack", "gate.hold", "gate.release", "eq.on", "eq.link",
@@ -178,7 +178,7 @@ const char* const kStripKeys[] = {"gain", "mute", "solo", "mono", "in.trim", "in
                                   "loudnorm.on", "loudnorm.target", "loudnorm.max_gain", "loudnorm.speed", "ai_denoise.on", "ai_denoise.amount"};
 const char* const kEqCellKeys[] = {"on", "type", "slope", "freq", "gain", "q"};
 const char* const kStripBusKeys[] = {"route", "layer", "layer_post"};
-const char* const kBusKeys[] = {"gain", "mute", "mono", "limit", "delay", "eq.on", "ret.reverb", "ret.delay", "mode", "ret.fx1", "ret.fx2",
+const char* const kBusKeys[] = {"removed", "gain", "mute", "mono", "limit", "delay", "eq.on", "ret.reverb", "ret.delay", "mode", "ret.fx1", "ret.fx2",
                                 "crossfeed.on", "crossfeed.level", "crossfeed.cutoff", "hrtf.on", "hrtf.room", "type", "shaker.lowpass", "shaker.slope",
                                 "shaker.comp", "shaker.delay", "autoeq.preamp"};
 
@@ -247,6 +247,8 @@ bool apply_to_mixer(Mixer& m, const std::string& key, const nlohmann::json& v) {
     if (idx.empty()) return false;
     const int a = idx[0];
     if (pattern == "engine.composite.ch[].source") m.set_composite_source(a, static_cast<int>(num(v)));
+    else if (pattern == "strip[].removed") m.set_strip_removed(a, flag(v));
+    else if (pattern == "bus[].removed") m.set_bus_removed(a, flag(v));
     else if (pattern == "strip[].gain") m.set_strip_gain(a, num(v));
     else if (pattern == "strip[].mute") m.set_strip_mute(a, flag(v));
     else if (pattern == "strip[].solo") m.set_strip_solo(a, flag(v));

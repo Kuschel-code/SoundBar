@@ -22,6 +22,8 @@ empty = "No reference entries match your search."
 error = "The reference could not be loaded."
 
 [ui.action]
+rename = "Rename"
+duplicate = "Duplicate"
 install = "Install"
 update = "Update"
 open = "Open"
@@ -89,6 +91,13 @@ updates_count = { one = "{n} update", other = "{n} updates" }
 missing_for_profile = { one = "{n} app is missing for “{profile}”", other = "{n} apps are missing for “{profile}”" }
 
 [ui.console]
+track_actions = "Track actions"
+change_device = "Change device"
+undo_remove = "Undo removal"
+duplicate_muted = "Track copied and muted. Choose its device to use it."
+signal_path = "Signal path"
+no_route = "No bus is assigned"
+no_output = "No active output"
 add_track = "Add track"
 reorder_track = "Reorder track (Alt + ↑/↓)"
 device_unavailable = "Device unavailable"
@@ -136,6 +145,10 @@ hint_default = "Double-click: default"
 hint_value = "Right-click: enter a value"
 
 [ui.recorder]
+open_folder = "Open recordings folder"
+saved_files = "Saved files"
+folder_error = "Could not open the recordings folder."
+system_playback = "Cassette playback uses the system audio output."
 position = "Playback position"
 saving = "Saving recording …"
 title = "Recorder"
@@ -166,6 +179,9 @@ title = "Scenes"
 crossfade = "Crossfade"
 
 [ui.settings]
+advanced = "Advanced"
+search = "Search settings"
+no_results = "No settings match your search."
 cat_network = "Network & remote"
 cat_control = "Controllers & keys"
 web_remote = "Web remote"

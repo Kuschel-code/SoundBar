@@ -24,7 +24,7 @@ const defaults = (key) => {
   if (/^bus\[(\d+)\]\.type$/.test(key)) return Number(RegExp.$1) < 5 ? 'hardware' : 'virtual';
   if (/\.(mute|solo|mono)$/.test(key) && key.startsWith('strip')) return false;
   if (/^bus\[\d+\]\.mono$/.test(key)) return 'off';
-  if (/\.mute$/.test(key)) return false;
+  if (/\.(mute|removed)$/.test(key) || key === 'recorder.loop') return false;
   if (/\.(gain|layer\[\d+\])$/.test(key)) return 0;
   if (/\.label$/.test(key) || /device$/.test(key)) return '';
   if (/\.(amount|x|trim)$/.test(key)) return 0;
@@ -42,12 +42,12 @@ const defaults = (key) => {
 const allKeys = () => {
   const keys = [];
   for (let s = 0; s < STRIPS; s++) {
-    for (const f of ['type', 'label', 'gain', 'mute', 'solo', 'mono', 'in.device', 'in.channels', 'in.trim', 'gate.amount', 'comp.amount', 'pan.x', 'limit', 'eq.on']) keys.push(`strip[${s}].${f}`);
+    for (const f of ['type', 'label', 'gain', 'removed', 'mute', 'solo', 'mono', 'in.device', 'in.channels', 'in.trim', 'gate.amount', 'comp.amount', 'pan.x', 'limit', 'eq.on']) keys.push(`strip[${s}].${f}`);
     for (let c = 0; c < 6; c++) keys.push(`strip[${s}].eq.ch[0].cell[${c}].gain`, `strip[${s}].eq.ch[0].cell[${c}].freq`);
     for (let b = 0; b < BUSES; b++) keys.push(`strip[${s}].route[${b}]`, `strip[${s}].layer[${b}]`);
   }
-  for (let b = 0; b < BUSES; b++) for (const f of ['type', 'label', 'gain', 'mute', 'mono', 'out.device']) keys.push(`bus[${b}].${f}`);
-  keys.push('recorder.bus', 'recorder.source', 'ui.track_order', 'ui.pinned_tracks', 'ui.console_design', 'ui.theme', 'ui.accent', 'ui.scale', 'ui.density', 'ui.welcome_done', 'app.language', 'engine.sr', 'engine.sr_source');
+  for (let b = 0; b < BUSES; b++) for (const f of ['type', 'label', 'gain', 'removed', 'mute', 'mono', 'out.device']) keys.push(`bus[${b}].${f}`);
+  keys.push('recorder.bus', 'recorder.source', 'recorder.loop', 'ui.track_order', 'ui.pinned_tracks', 'ui.console_design', 'ui.theme', 'ui.accent', 'ui.scale', 'ui.density', 'ui.welcome_done', 'app.language', 'engine.sr', 'engine.sr_source');
   return keys;
 };
 // Parameter model (build/generated/params.json from model/generate.py) for defaults and the schema op.
@@ -156,6 +156,21 @@ const profiles = new Map();
 const playingPads = new Set();
 let testDev = null;
 const rec = { on: false, t0: 0, take: 0, seconds: 0 };
+function audioPaths() {
+  const mockNames = new Map([
+    ['mock:in:0', 'Microphone (SM7B)'], ['mock:in:1', 'Line in 3/4'],
+    ['mock:cable:0', 'CABLE Input'], ['mock:cable:1', 'CABLE-A Input'], ['app:spotify.exe', 'Spotify'],
+  ]);
+  const endpoints = (kind, count, field) => Array.from({ length: count }, (_, index) => {
+    const key = `${kind}[${index}].`;
+    const id = get(key + field);
+    if (get(key + 'removed') || !id) return null;
+    return { index, id, name: mockNames.get(id) || id, active: true };
+  }).filter(Boolean);
+  return { inputs: endpoints('strip', STRIPS, 'in.device'),
+    outputs: [{ index: 0, name: 'Mock speakers', active: true }, ...endpoints('bus', BUSES, 'out.device')] };
+}
+
 function recorderState() {
   return { recording: rec.on, seconds: rec.on ? (Date.now() - rec.t0) / 1000 : rec.seconds,
     preview: rec.take && !rec.on ? `mock-${rec.take}` : '',
@@ -206,8 +221,29 @@ function handle(req, client) {
       return { ...r, applied };
     }
     case 'status': return { ...r, running: true, api: 'mock', sample_rate: 48000, strips: STRIPS, buses: BUSES, analyzer_buses: 16,
+      audio_paths: audioPaths(), asio: { available: true }, recorder_formats: ['wav', 'bwf', 'aiff', 'flac'],
       apps: [...appState].filter(([, a]) => a.state === 'installed' && a.enabled).map(([id]) => id),
       master: { device: 'Mock speakers', buffer: 480 }, recordings_dir: 'C:\\Program Files\\SoundBar\\Recordings' };
+    case 'track_edit': {
+      const prefix = `${req.kind}[${req.index}].`;
+      if (req.action === 'remove' || req.action === 'restore') {
+        set(prefix + 'removed', req.action === 'remove', 'ui');
+        return { ...r, kind: req.kind, index: req.index };
+      }
+      const isStrip = req.kind === 'strip';
+      const type = get(prefix + 'type');
+      const kind = isStrip ? type === 'virtual' ? 'virtual_input' : 'input' : type === 'virtual' ? 'virtual_output' : 'output';
+      const copy = handle({ ...req, op: 'track_add', kind, device: '' }, client);
+      const target = `${req.kind}[${copy.index}].`;
+      for (const [key, value] of [...values]) {
+        if (!key.startsWith(prefix) || /\.(label|in.device|out.device|removed|solo)$/.test(key)) continue;
+        set(target + key.slice(prefix.length), value, 'ui');
+      }
+      const label = get(prefix + 'label');
+      if (label) set(target + 'label', label + ' (2)', 'ui');
+      set(target + 'mute', true, 'ui');
+      return copy;
+    }
     case 'track_add': {
       const out = req.kind.endsWith('output');
       const group = out ? 'bus' : 'strip';
@@ -215,7 +251,7 @@ function handle(req, client) {
       const type = req.kind.startsWith('virtual') ? 'virtual' : req.kind === 'app' ? 'app' : 'hardware';
       const count = out ? BUSES : STRIPS;
       const pinned = get('ui.pinned_tracks');
-      const candidates = Array.from({ length: count }, (_, index) => index);
+      const candidates = Array.from({ length: count }, (_, index) => index).filter((i) => !get(`${group}[${i}].removed`));
       const used = candidates.find((i) => req.device && get(`${group}[${i}].${endpoint}`) === req.device);
       if (used !== undefined) return { ...r, kind: group, index: used };
       let index = candidates.find((i) => !(out && i === 0) && !pinned.split(',').includes(`${group}:${i}`) &&
@@ -226,7 +262,8 @@ function handle(req, client) {
       set('ui.pinned_tracks', pinned + `${group}:${index},`, 'ui');
       return { ...r, kind: group, index };
     }
-    case 'devices': return { ...r, master: { device: 'Mock speakers', buffer: 480 }, sample_rate: 48000, strips: STRIPS, buses: BUSES, devices: [
+    case 'devices': return { ...r, master: { device: 'Mock speakers', buffer: 480 }, sample_rate: 48000, strips: STRIPS, buses: BUSES,
+      audio_paths: audioPaths(), devices: [
       { id: 'mock:out:v', name: 'Voicemeeter VAIO3 Input', dir: 'out', default: true, api: 'wasapi', virtual: true, kind: 'line', bus: 'virtual' },
       { id: 'mock:out:0', name: 'Speakers (Realtek Audio)', dir: 'out', api: 'wasapi', kind: 'speakers', bus: 'onboard' },
       { id: 'mock:out:1', name: 'Headset (G733)', dir: 'out', api: 'wasapi', kind: 'headset', bus: 'usb' },
@@ -297,10 +334,11 @@ function handle(req, client) {
     case 'pair_start': return { ...r, pin: '482913', port };
     case 'midi': return { ...r, ...(req.action === 'devices' ? { inputs: ['Mock MIDI controller'], outputs: ['Mock MIDI controller'] } : { map: { bindings: [] }, learning: req.action === 'learn' }) };
     case 'recorder': {
+      if (req.action === 'open_folder') return r;
       if (req.action === 'start' && !rec.on) { rec.on = true; rec.t0 = Date.now(); rec.take++; }
       if (req.action === 'stop' && rec.on) { rec.seconds = (Date.now() - rec.t0) / 1000; rec.on = false; }
       const state = recorderState();
-      return { ...r, ...state, ...(state.preview ? { waveform: Array.from({ length: 96 }, (_, i) =>
+      return { ...r, ...state, ...(state.preview ? { files: [state.file, state.file.replace('.wav', '_Track1.wav')], waveform: Array.from({ length: 96 }, (_, i) =>
         Math.round(12 + 80 * Math.abs(Math.sin(i * 0.41) * Math.sin(i * 0.14)))) } : {}) };
     }
     case 'apps': return { ...r, ...apps() };

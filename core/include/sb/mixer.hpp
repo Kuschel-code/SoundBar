@@ -52,6 +52,8 @@ public:
     const float* ext_send(int slot) const { return slot >= 0 && slot < 2 ? ext_send_[static_cast<std::size_t>(slot)].data() : nullptr; }
 
     // Control thread setters (out-of-range indices are ignored).
+    void set_strip_removed(int s, bool removed);
+    void set_bus_removed(int b, bool removed);
     void set_strip_gain(int s, float db);
     void set_strip_mute(int s, bool on);
     void set_strip_solo(int s, bool on);

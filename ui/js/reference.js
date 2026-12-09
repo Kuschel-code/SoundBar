@@ -10,7 +10,7 @@ export function referenceData() {
   return index;
 }
 
-const fold = (text) => text.normalize('NFKD').replace(/[\u0300-\u036f]/g, '').toLocaleLowerCase();
+export const fold = (text) => text.normalize('NFKD').replace(/[\u0300-\u036f]/g, '').toLocaleLowerCase();
 const labels = { all: 'ui.apps.filter_all', parameter: 'ui.reference.parameters', feature: 'ui.apps.tab_features', app: 'ui.nav.apps' };
 
 export function referenceMatches(text, query) {

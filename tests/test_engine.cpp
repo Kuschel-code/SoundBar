@@ -493,3 +493,70 @@ TEST_CASE("Adding a track preserves existing mixer addresses after restart") {
     engine->stop();
     fs::remove_all(state);
 }
+
+TEST_CASE("Track removal preserves settings and duplicate starts muted and disconnected") {
+    sb::engine::EngineOptions options;
+    options.model_dir = model_dir;
+    options.api = "null";
+    sb::ControlClient client;
+    std::string err;
+    auto engine = std::make_unique<sb::engine::Engine>(options);
+    REQUIRE_MESSAGE(engine->start(err), err);
+    auto request = [&](const nlohmann::json& j) { return engine->handle(j, client); };
+    const auto set = [&](const std::string& path, const nlohmann::json& value) {
+        REQUIRE(request({{"op", "set"}, {"path", path}, {"value", value}})["ok"] == true);
+    };
+    set("strip[0].in.device", "null:in:0");
+    set("strip[0].label", "Microphone");
+    set("strip[0].gain", -9);
+    set("strip[0].route[1]", true);
+    const auto edit = [&](const char* action, const char* kind, int index) {
+        return request({{"op", "track_edit"}, {"action", action}, {"kind", kind}, {"index", index}});
+    };
+    const auto copy = edit("duplicate", "strip", 0);
+    REQUIRE(copy["ok"] == true);
+    CHECK(copy["index"] == 1);
+    const auto duplicate = request({{"op", "get"}, {"paths", {"strip[1]"}}})["values"];
+    CHECK(duplicate["strip[1].in.device"] == "");
+    CHECK(duplicate["strip[1].label"] == "Microphone (2)");
+    CHECK(duplicate["strip[1].mute"] == true);
+    CHECK(duplicate["strip[1].gain"] == -9);
+    CHECK(duplicate["strip[1].route[1]"] == true);
+
+    CHECK(edit("remove", "bus", 0)["ok"] == false);
+    REQUIRE(edit("remove", "strip", 0)["ok"] == true);
+    const auto removed = request({{"op", "get"}, {"paths", {"strip[0].removed", "strip[0].in.device"}}})["values"];
+    CHECK(removed["strip[0].removed"] == true);
+    CHECK(removed["strip[0].in.device"] == "null:in:0");
+    REQUIRE(edit("restore", "strip", 0)["ok"] == true);
+    const auto restored = request({{"op", "get"}, {"paths", {"strip[0].removed", "strip[0].route[1]"}}})["values"];
+    CHECK(restored["strip[0].removed"] == false);
+    CHECK(restored["strip[0].route[1]"] == true);
+}
+
+TEST_CASE("Removed mixer tracks stay silent without suppressing the remaining solo logic") {
+    sb::MixerLayout layout;
+    layout.smooth_ms = 0;
+    layout.strip_channels = {1, 1};
+    layout.bus_channels = {1, 1};
+    sb::Mixer mixer;
+    mixer.configure(layout);
+    for (int strip = 0; strip < 2; ++strip)
+        for (int bus = 0; bus < 2; ++bus) mixer.set_route(strip, bus, true);
+    mixer.set_strip_solo(0, true);
+    mixer.set_strip_removed(0, true);
+    mixer.set_bus_removed(1, true);
+    const float a[]{0.4f}, b[]{0.2f};
+    const float* input[]{a, b};
+    float master[]{0.0f}, secondary[]{1.0f};
+    float* output[]{master, secondary};
+    mixer.process(input, output, 1);
+    CHECK(master[0] == doctest::Approx(0.2));
+    CHECK(secondary[0] == 0.0f);
+
+    mixer.set_strip_removed(0, false);
+    mixer.set_bus_removed(1, false);
+    mixer.process(input, output, 1);
+    CHECK(master[0] == doctest::Approx(0.4));
+    CHECK(secondary[0] == doctest::Approx(0.4));
+}

@@ -169,6 +169,7 @@ label    = { type = "string", def = "", vm = "Label", name = "Name" }
 color    = { type = "color", def = "", name = "Channel color" }
 icon     = { type = "string", def = "", name = "Icon" }
 visible  = { type = "bool", def = true, name = "Visible" }
+removed  = { type = "bool", def = false, restart = "device", name = "Removed" }
 gain     = { type = "float", unit = "dB", def = 0, range = [-60, 12], hard = [-144, 48], step = 0.1, fine = 0.01, scale = "fader", smooth = 10, vm = "Gain", name = "Fader" }
 mute     = { type = "bool", def = false, vm = "Mute", name = "Mute" }
 solo     = { type = "bool", def = false, vm = "Solo", name = "Solo" }
@@ -384,6 +385,7 @@ type    = { type = "enum", values = { hardware = "Hardware (A)", virtual = "Virt
 label   = { type = "string", def = "", vm = "Label", name = "Name" }
 color   = { type = "color", def = "", name = "Color" }
 visible = { type = "bool", def = true, name = "Visible" }
+removed = { type = "bool", def = false, restart = "device", name = "Removed" }
 gain    = { type = "float", unit = "dB", def = 0, range = [-60, 12], hard = [-144, 48], step = 0.1, fine = 0.01, scale = "fader", smooth = 10, vm = "Gain", name = "Fader" }
 mute    = { type = "bool", def = false, vm = "Mute", name = "Mute" }
 mono    = { type = "enum", values = { off = "off", mono = "Mono", swap = "Stereo swapped" }, def = "off", vm = "Mono", name = "Mono button" }
