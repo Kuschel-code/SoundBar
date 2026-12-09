@@ -1074,7 +1074,7 @@ def render_docs(r: dict) -> dict[Path, str]:
         ("macOS universal app", "macOS-Apple_Silicon_%2B_Intel", f"SoundBar-{version}-macos-universal.zip"),
         ("Linux archive", "Linux-x64", f"SoundBar-{version}-linux-x64.tar.gz"),
     ]
-    links = chr(10).join(f"[![{label}](https://img.shields.io/badge/{badge}-2876c8)]({release}/{asset})"
+    links = " ".join(f"[![{label}](https://img.shields.io/badge/{badge}-2876c8)]({release}/{asset})"
                         for label, badge, asset in downloads)
     docs[readme] = re.sub(
         r"(?<=<!-- installer-download -->\n).*?(?=\n<!-- /installer-download -->)",
