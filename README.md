@@ -1,21 +1,44 @@
-# SoundBar
+<p align="center">
+  <img src="ui/icon.png" width="128" height="128" alt="SoundBar logo">
+</p>
+
+<h1 align="center">SoundBar</h1>
+
+<p align="center">A desktop audio mixer for Windows, macOS and Linux. Route audio, shape each track and record your mix.</p>
+
+<div align="center">
+
+[![SoundBar release](https://img.shields.io/github/v/release/Kuschel-code/SoundBar?include_prereleases&filter=v%2A&label=SoundBar&color=2876c8)](https://github.com/Kuschel-code/SoundBar/releases) [![GitHub release asset downloads](https://img.shields.io/github/downloads/Kuschel-code/SoundBar/total?label=Release%20downloads&color=2876c8)](https://github.com/Kuschel-code/SoundBar/releases) ![Claude Opus 5.5](https://img.shields.io/badge/Claude-Opus_5.5-b46744) ![ChatGPT Astra and OpenAI Codex](https://img.shields.io/badge/ChatGPT-Astra_%2F_Codex-257e70)
 
 <!-- installer-download -->
-[![Windows installer](https://img.shields.io/badge/Windows-x64-2876c8)](https://github.com/Kuschel-code/SoundBar/releases/download/v1.0.0-alpha.19/SoundBar-Setup-1.0.0-alpha.19.exe)
-[![macOS universal app](https://img.shields.io/badge/macOS-Apple_Silicon_%2B_Intel-2876c8)](https://github.com/Kuschel-code/SoundBar/releases/download/v1.0.0-alpha.19/SoundBar-1.0.0-alpha.19-macos-universal.zip)
-[![Linux archive](https://img.shields.io/badge/Linux-x64-2876c8)](https://github.com/Kuschel-code/SoundBar/releases/download/v1.0.0-alpha.19/SoundBar-1.0.0-alpha.19-linux-x64.tar.gz)
+[![Windows installer](https://img.shields.io/badge/Windows-x64-2876c8)](https://github.com/Kuschel-code/SoundBar/releases/download/v1.0.0-alpha.19/SoundBar-Setup-1.0.0-alpha.19.exe) [![macOS universal app](https://img.shields.io/badge/macOS-Apple_Silicon_%2B_Intel-2876c8)](https://github.com/Kuschel-code/SoundBar/releases/download/v1.0.0-alpha.19/SoundBar-1.0.0-alpha.19-macos-universal.zip) [![Linux archive](https://img.shields.io/badge/Linux-x64-2876c8)](https://github.com/Kuschel-code/SoundBar/releases/download/v1.0.0-alpha.19/SoundBar-1.0.0-alpha.19-linux-x64.tar.gz)
 <!-- /installer-download -->
-![Claude Opus 5.5](https://img.shields.io/badge/Claude-Opus_5.5-b46744)
-![ChatGPT Astra and OpenAI Codex](https://img.shields.io/badge/ChatGPT-Astra_%2F_Codex-257e70)
 
-SoundBar is an audio mixer for Windows, macOS and Linux. Route audio inputs, shape sound per track and record mixes with the built-in cassette.
+</div>
+
+## What you can do
+
+- **Build your mixer.** Use **Add track** to pick a microphone, an output or, on Windows, an app. Drag tracks into order and show each track’s controls in the right-hand panel.
+- **Shape the sound.** Adjust gain, mute, solo and routing from the console. Use the per-track and bus equalizer, compressor, gate and other built-in effects.
+- **Record with the cassette.** Record a mix with optional pre-roll and separate files for armed inputs. Play the latest take and seek through its waveform in the mixer.
+- **Connect other audio tools.** On Windows, map physical ASIO channels, connect DAWs through SoundBar Virtual ASIO or send separate mixes to apps through installed VB-CABLE devices.
 
 ## Get started
 
-- **Windows 10 2004+ and Windows 11 (x64)** — Run the installer and open SoundBar. The desktop interface uses WebView2. Windows 11 is the target for capturing individual apps.
-- **macOS 12+ (Apple Silicon and Intel)** — Extract the ZIP and open `SoundBar.app`. The mixer opens in its own window and uses Core Audio. This alpha build is ad-hoc signed.
-- **Linux (x64, glibc 2.35+)** — Extract the archive and run `./SoundBar` from the extracted folder. The mixer uses ALSA and opens in a native window with GJS, GTK 3 and WebKitGTK 4.1. On systems without those window libraries, it opens in the default browser via `xdg-open`.
+| Platform | Requirements | How to start |
+| --- | --- | --- |
+| **Windows** | Windows 10 version 2004+ or Windows 11 (x64), WebView2 | Run the installer and open SoundBar. Windows 11 is the target for capturing individual apps. |
+| **macOS** | macOS 12+ (Apple Silicon and Intel) | Extract the ZIP and open `SoundBar.app`. SoundBar uses Core Audio. The alpha app is ad-hoc signed. |
+| **Linux** | x64, glibc 2.35+, ALSA | Extract the archive and run `./SoundBar`. The native window uses GJS, GTK 3 and WebKitGTK 4.1. The default browser opens via `xdg-open` when the window libraries are unavailable. |
 
-Choose a language and confirm your audio devices on first start. Open **Reference** in SoundBar to search settings, features and add-ons. The new macOS and Linux editions cover hardware audio, mixing, EQ and cassette playback, and include the offline language pack. App capture, automatic updates and the downloadable App Manager catalog are available in the Windows edition. Python 3.11 or newer is a development dependency.
+On first launch, choose a language and confirm your audio devices. Open **Reference** in the mixer to search settings, features and add-ons. The bundled offline language pack adds 30 languages. The downloadable App Manager catalog and automatic updates are available on Windows.
 
-[Releases](https://github.com/Kuschel-code/SoundBar/releases) · [Settings reference](docs/parameters.md) · [Add-on catalog](docs/app-catalog.md) · [Development](docs/development.md)
+## Alpha status
+
+The CI builds packages for all three platforms. Hands-on testing with Windows audio interfaces, ASIO hardware and virtual cable setups is still open. See the [Windows test checklist](docs/windows-session-prompt.md) for what to verify.
+
+## Documentation
+
+[Settings reference](docs/parameters.md) · [Add-on catalog](docs/app-catalog.md) · [Development and local preview](docs/development.md) · [Releases](https://github.com/Kuschel-code/SoundBar/releases)
+
+Development requires Python 3.11+, CMake and a C++20 compiler.
