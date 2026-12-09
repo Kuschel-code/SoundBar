@@ -97,7 +97,7 @@ if(SB_BUILD_TESTS)
   add_subdirectory(tests)
 endif()
 
-install(FILES version.json DESTINATION .)
+install(FILES LICENSE version.json DESTINATION .)
 # English base strings; other languages come from the language pack app (docs/i18n.md)
 install(FILES i18n/en.json DESTINATION lang)
 install(FILES keys/soundbar-release.pub DESTINATION keys OPTIONAL)

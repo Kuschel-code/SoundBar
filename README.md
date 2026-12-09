@@ -8,7 +8,7 @@
 
 <div align="center">
 
-[![SoundBar release](https://img.shields.io/github/v/release/Kuschel-code/SoundBar?include_prereleases&filter=v%2A&label=SoundBar&color=2876c8)](https://github.com/Kuschel-code/SoundBar/releases) [![GitHub release asset downloads](https://img.shields.io/github/downloads/Kuschel-code/SoundBar/total?label=Release%20downloads&color=2876c8)](https://github.com/Kuschel-code/SoundBar/releases) ![Claude Opus 5.5](https://img.shields.io/badge/Claude-Opus_5.5-b46744) ![ChatGPT Astra and OpenAI Codex](https://img.shields.io/badge/ChatGPT-Astra_%2F_Codex-257e70)
+[![SoundBar release](https://img.shields.io/github/v/release/Kuschel-code/SoundBar?include_prereleases&filter=v%2A&label=SoundBar&color=2876c8)](https://github.com/Kuschel-code/SoundBar/releases) [![GitHub release asset downloads](https://img.shields.io/github/downloads/Kuschel-code/SoundBar/total?label=Release%20downloads&color=2876c8)](https://github.com/Kuschel-code/SoundBar/releases) [![MIT license](https://img.shields.io/badge/License-MIT-257e70)](LICENSE) ![Claude Opus 5.5](https://img.shields.io/badge/Claude-Opus_5.5-b46744) ![ChatGPT Astra and OpenAI Codex](https://img.shields.io/badge/ChatGPT-Astra_%2F_Codex-257e70)
 
 <!-- installer-download -->
 [![Windows installer](https://img.shields.io/badge/Windows-x64-2876c8)](https://github.com/Kuschel-code/SoundBar/releases/download/v1.0.0-alpha.19/SoundBar-Setup-1.0.0-alpha.19.exe) [![macOS universal app](https://img.shields.io/badge/macOS-Apple_Silicon_%2B_Intel-2876c8)](https://github.com/Kuschel-code/SoundBar/releases/download/v1.0.0-alpha.19/SoundBar-1.0.0-alpha.19-macos-universal.zip) [![Linux archive](https://img.shields.io/badge/Linux-x64-2876c8)](https://github.com/Kuschel-code/SoundBar/releases/download/v1.0.0-alpha.19/SoundBar-1.0.0-alpha.19-linux-x64.tar.gz)
@@ -42,3 +42,7 @@ The CI builds packages for all three platforms. Hands-on testing with Windows au
 [Settings reference](docs/parameters.md) · [Add-on catalog](docs/app-catalog.md) · [Development and local preview](docs/development.md) · [Releases](https://github.com/Kuschel-code/SoundBar/releases)
 
 Development requires Python 3.11+, CMake and a C++20 compiler.
+
+## License
+
+SoundBar is licensed under the [MIT License](LICENSE). Third-party components are distributed under their respective licenses.
