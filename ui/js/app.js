@@ -279,6 +279,7 @@ function updateDevices(reply) {
   if (renderedPage && !ctx.console.adding && reply.strips && reply.buses && (ctx.counts.strips !== reply.strips || ctx.counts.buses !== reply.buses))
     loadAll();
   const pathsChanged = reply.audio_paths && JSON.stringify(reply.audio_paths) !== JSON.stringify(ctx.status.audio_paths);
+  const rateChanged = reply.sample_rate && reply.sample_rate !== ctx.status.sample_rate;
   if (pathsChanged) ctx.status.audio_paths = reply.audio_paths;
   if ('master' in reply) {
     ctx.status.master = reply.master;
@@ -287,7 +288,7 @@ function updateDevices(reply) {
     showConnection();
   }
   const devicesChanged = JSON.stringify(reply.devices) !== JSON.stringify(ctx.devices);
-  if (!devicesChanged && !pathsChanged) return;
+  if (!devicesChanged && !pathsChanged && !rateChanged) return;
   if (devicesChanged) ctx.devices.splice(0, ctx.devices.length, ...reply.devices);
   for (const device of ctx.devices) ctx.deviceNames.set(`${device.dir}:${device.id}`, device.name);
   for (const listener of deviceListeners) listener();

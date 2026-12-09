@@ -411,7 +411,7 @@ export function moveTrack(order, from, to, after) {
   return next;
 }
 
-function trackPicker(scope, ctx) {
+function trackPicker(scope, ctx, setBusy) {
   const { conn } = ctx;
   const title = t('ui.console.add_track');
   const dialog = h('dialog', { class: 'sb-track-dialog', role: 'dialog', 'aria-modal': 'true', 'aria-label': title });
@@ -476,7 +476,7 @@ function trackPicker(scope, ctx) {
   form.addEventListener('submit', async (event) => {
     event.preventDefault();
     add.disabled = true;
-    ctx.console.adding = true;
+    setBusy(true);
     try {
       const reply = await conn.request('track_add', { kind: kind.value, device: endpoints.value });
       if (!dialog.isConnected) return;
@@ -484,7 +484,7 @@ function trackPicker(scope, ctx) {
       ctx.console.selected = { kind: reply.kind, index: reply.index };
       close();
       await ctx.refreshLayout();
-    } finally { ctx.console.adding = false; }
+    } finally { setBusy(false); }
   });
   return { button, backdrop, dialog };
 }
@@ -496,47 +496,45 @@ function signalPath(scope, ctx, kind, item) {
   const route = h('div', { class: 'sb-signal-steps' });
   const state = h('div', { class: 'sb-hint', role: 'status' });
   const check = h('a', { href: '#settings', class: 'sb-text-link', onclick: () => {
-    try { sessionStorage.setItem('sb-settings-tab', 'devices'); } catch { /* storage unavailable */ }
+    try { sessionStorage.setItem('sb-settings-target', 'device.check'); } catch { /* storage unavailable */ }
   } }, t('ui.checker.title'));
   let peak = -144, lastRoute = '';
   const draw = () => {
     const paths = ctx.status.audio_paths || {};
-    const endpoints = isInput ? paths.inputs : paths.outputs;
-    const isActive = (device) => device.active && device.api !== 'null';
-    const endpoint = endpoints?.find((device) => device.index === item.index && isActive(device));
-    const asio = item.index === (isInput ? paths.asio_input : paths.asio_output);
+    const activeName = (direction, index) => {
+      const endpoints = direction === 'input' ? paths.inputs : paths.outputs;
+      const endpoint = endpoints?.find((device) => device.index === index && device.active && device.api !== 'null');
+      return endpoint?.name || (paths['asio_' + direction] === index ? 'SoundBar Virtual ASIO' : '');
+    };
+    const endpoint = activeName(isInput ? 'input' : 'output', item.index);
     const assigned = store.get(key + (isInput ? '.in.device' : '.out.device'), '');
     const peers = isInput
       ? ctx.allBuses.filter((bus) => !bus.removed && store.get(`strip[${item.index}].route[${bus.index}]`))
       : ctx.allStrips.filter((strip) => !strip.removed && store.get(`strip[${strip.index}].route[${item.index}]`));
-    const destination = endpoint?.name || (asio ? 'SoundBar Virtual ASIO' : '');
+    const outputs = isInput ? peers.map((bus) => ({ bus, device: activeName('output', bus.index) })) : [];
     const parts = isInput
-      ? [destination || (assigned && ctx.deviceNames.get('in:' + assigned)) || t('ui.console.no_device'),
-         stripName(store, item), ...peers.map((bus) => {
-           const out = paths.outputs?.find((device) => device.index === bus.index && isActive(device));
-           return out ? `${bus.short} · ${out.name}` : busName(store, bus);
-         })]
-      : [...peers.map((strip) => stripName(store, strip)), busName(store, item),
-         destination || t('ui.console.no_device')];
-    const label = parts.join(' → ');
+      ? [endpoint || ctx.deviceNames.get('in:' + assigned) || t('ui.console.no_device'), stripName(store, item),
+         outputs.map(({ bus, device }) => `${busName(store, bus)} · ${device || t('ui.console.no_output')}`).join(' / ')]
+      : [peers.map((strip) => stripName(store, strip)).join(' + '), busName(store, item),
+         endpoint || t('ui.console.no_device')];
+    const label = parts.filter(Boolean).join(' → ');
     if (lastRoute !== label) {
       route.textContent = label;
       lastRoute = label;
     }
     const muted = store.get(key + '.mute') || (isInput && !store.get(key + '.solo') &&
       ctx.allStrips.some((strip) => !strip.removed && store.get(`strip[${strip.index}].solo`)));
-    const hasOutput = isInput ? peers.some((bus) => paths.outputs?.some((d) => d.index === bus.index && isActive(d)) ||
-      paths.asio_output === bus.index) : endpoint || asio;
-    const sourceMissing = isInput && assigned && !endpoint && !asio;
+    const hasOutput = isInput ? outputs.some(({ device }) => device) : !!endpoint;
+    const sourceMissing = isInput && assigned && !endpoint;
     const keyStatus = conn.state !== 'open' ? 'ui.status.disconnected' : muted ? 'ui.console.mute'
       : sourceMissing ? 'ui.console.device_unavailable' : isInput && !peers.length ? 'ui.console.no_route'
-      : peak < -90 ? 'ui.console.no_signal' : !hasOutput ? 'ui.console.no_output' : '';
+      : !hasOutput ? 'ui.console.no_output' : peak < -90 ? 'ui.console.no_signal' : '';
     const status = keyStatus ? t(keyStatus) : '';
     if (status !== state.textContent) state.textContent = status;
     check.hidden = !keyStatus;
   };
   scope.add(ctx.onDevices(draw));
-  scope.add(store.watchAll((_, name) => { if (/^(strip|bus)\[\d+\]\.(route|mute|solo|in\.device|out\.device)/.test(name)) draw(); }));
+  scope.add(store.watchAll((_, name) => { if (/^(strip|bus)\[\d+\]\.(route|mute|solo|label|in\.device|out\.device)/.test(name)) draw(); }));
   scope.add(hub.onData((data) => {
     const levels = (isInput ? data.strips : data.buses)?.[item.index] || [];
     const next = Math.max(-144, ...levels);
@@ -621,22 +619,36 @@ function designTracks(scope, ctx) {
   };
 
   const tracks = h('div', { class: 'sb-tracks' });
-  const picker = trackPicker(scope, ctx);
+  const setBusy = (busy) => {
+    ctx.console.adding = busy;
+    tracks.inert = busy;
+    picker.button.disabled = busy;
+    undo.disabled = busy;
+  };
+  const picker = trackPicker(scope, ctx, setBusy);
   const announcement = h('span', { class: 'sb-hint', role: 'status' }, ctx.console.notice || '');
-  const pendingRemovals = ctx.console.undoTracks ||= [];
+  const removed = new Map([
+    ...ctx.allStrips.filter((item) => item.removed).map((item) => [`strip:${item.index}`, { kind: 'strip', item }]),
+    ...ctx.allBuses.filter((item) => item.removed).map((item) => [`bus:${item.index}`, { kind: 'bus', item }]),
+  ]);
+  const orderedRemovals = (ctx.console.undoTracks || []).filter((id) => removed.has(id));
+  const pendingRemovals = ctx.console.undoTracks = [
+    ...[...removed.keys()].filter((id) => !orderedRemovals.includes(id)), ...orderedRemovals,
+  ];
+  const last = removed.get(pendingRemovals.at(-1));
+  const undoTitle = last && (last.kind === 'strip' ? stripName(store, last.item) : busName(store, last.item));
   const undo = h('button', { type: 'button', class: 'sb-btn', hidden: !pendingRemovals.length, onclick: () => {
-    const removed = pendingRemovals.at(-1);
-    if (removed) edit('restore', removed.kind, removed.index);
-  } }, t('ui.console.undo_remove'));
+    if (last) edit('restore', last.kind, last.item.index);
+  }, title: undoTitle }, t('ui.console.undo_remove'));
   const edit = async (action, kind, index, label) => {
     if (ctx.console.adding) return;
-    ctx.console.adding = true;
+    setBusy(true);
     try {
       const reply = action === 'rename'
-        ? await ctx.store.set(`${kind}[${index}].label`, label)
+        ? await ctx.conn.request('set', { path: `${kind}[${index}].label`, value: label })
         : await ctx.conn.request('track_edit', { action, kind, index });
       if (!reply.ok) { announcement.textContent = reply.error || t('ui.status.disconnected'); return; }
-      if (action === 'remove') pendingRemovals.push({ kind, index });
+      if (action === 'remove') pendingRemovals.push(`${kind}:${index}`);
       if (action === 'restore') pendingRemovals.pop();
       if (action === 'remove' && ctx.console.selected?.kind === kind && ctx.console.selected.index === index)
         ctx.console.selected = null;
@@ -644,7 +656,7 @@ function designTracks(scope, ctx) {
       ctx.console.notice = action === 'duplicate' ? t('ui.console.duplicate_muted') : '';
       await ctx.refreshLayout();
       if (action === 'remove') document.querySelector('.sb-track-undo')?.focus();
-    } finally { ctx.console.adding = false; }
+    } finally { setBusy(false); }
   };
   undo.classList.add('sb-track-undo');
   const closeMenu = (event) => {

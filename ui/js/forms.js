@@ -116,7 +116,7 @@ export function paramRows(scope, ctx, patterns, { exclude = [], arrays = false, 
 }
 
 // Table for an array group, e.g. "vban.in[*]": one row per index, one column per field.
-export function paramTable(scope, ctx, pattern, { rowLabel = (i) => String(i + 1), fields = null } = {}) {
+export function paramTable(scope, ctx, pattern, { rowLabel = (i) => String(i + 1), fields = null, includeRow = () => true } = {}) {
   const box = h('div', { class: 'sb-table-wrap sb-scroll', 'aria-busy': 'true' });
   const base = pattern.replace(/\[\*\]$/, '');
   schemaFor(ctx.conn, pattern).then(async (schema) => {
@@ -135,7 +135,7 @@ export function paramTable(scope, ctx, pattern, { rowLabel = (i) => String(i + 1
     const unitOf = (c) => byIndex.values().next().value?.get(c)?.[1]?.unit;
     const head = h('tr', null, h('th', { scope: 'col' }, '#'),
       cols.map((c) => h('th', { scope: 'col' }, paramLabel(`${base}[0].${c}`), unitOf(c) ? h('span', { class: 'sb-unit' }, ` (${unitOf(c)})`) : null)));
-    const body = [...byIndex.keys()].sort((a, b) => a - b).map((i) => h('tr', null,
+    const body = [...byIndex.keys()].filter(includeRow).sort((a, b) => a - b).map((i) => h('tr', null,
       h('th', { scope: 'row' }, rowLabel(i)),
       cols.map((c) => {
         const cell = byIndex.get(i).get(c);

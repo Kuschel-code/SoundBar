@@ -94,15 +94,23 @@ Important rules: never touch or print the private release key; no downloads with
 - Add a microphone, an application, a hardware output and a virtual output with **Add track**. With the pointer
   handle or Alt+Up/Down, move an output above an input. Restart SoundBar and check that the order and existing
   device and bus assignments are restored. An added track keeps its ID when it moves.
+- In a track's **⋯** menu, rename it, change its device and duplicate it. The duplicate starts muted. Remove
+  the original, verify it no longer sends audio, restart SoundBar, then use **Undo removal** and verify its
+  original device and routes are restored.
+- Select an input that feeds several outputs. Check that the **Signal path** shows each destination and flags a
+  disconnected one. Click the **Device checker** link from the signal path and verify it focuses the test button.
 - Assign two different installed virtual audio cables to separate B buses. Send audio to one bus at a time and
   verify that Discord and OBS receive only their assigned mixes. Disconnect and reconnect a cable and check the
   other bus keeps its assignment. Use the already-installed signed cables for this check.
 - On a physical ASIO interface, patch a strip to a different hardware input, and send A1 and A2 to different
   output channel pairs. Check that the selected channels are audible and the unselected channels are silent.
-  In **Settings → Engine**, edit the Composite patch and check each mapped channel on a bus set to Composite.
+  Search Settings for “Composite”, verify the corresponding control is focused in **Advanced**, then edit the
+  patch and check each mapped channel on a bus set to Composite.
 - Open SoundBar Virtual ASIO from multiple DAWs. Verify that each receives B1 and the first virtual input carries
   each DAW's output. Enable **Patch insert** on a strip, choose SoundBar Insert ASIO in a DAW, and route the
   corresponding input/output channel pair through an effect. Check the pre- and post-FX taps and bypass on close.
 - In **Settings → Recorder**, arm two inputs, enable **Multitrack** and **Pre-recording**, then wait for the buffer
   to fill. Record and stop. Check that the cassette plays the selected mix, and that both Track files begin at
-  the same time and contain only their respective inputs. Repeat with the same filename pattern.
+  the same time and contain only their respective inputs. Check the names under **Saved files**, use
+  **Open recordings folder** and confirm the files are there. Compare the recorder's displayed sample rate
+  with the engine rate. Enable looping, play the saved take again and record another take with the same filename pattern.

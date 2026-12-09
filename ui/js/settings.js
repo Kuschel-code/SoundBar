@@ -70,7 +70,8 @@ function busesGroup(scope, ctx, buses) {
   const fields = ['mode', 'mono', 'limit', 'delay'];
   if (hasApp(ctx, 'sb.bass-shaker')) fields.unshift('type');
   return group(t('ui.settings.buses'),
-    paramTable(scope, ctx, 'bus[*]', { fields, rowLabel: (i) => busName(ctx.store, buses[i] || { index: i }) }));
+    paramTable(scope, ctx, 'bus[*]', { fields, includeRow: (i) => !buses[i]?.removed,
+      rowLabel: (i) => busName(ctx.store, buses[i] || { index: i }) }));
 }
 
 // Headphone crossfeed + AutoEQ (Headphones app) and the bass shaker bus type (Bass Shaker app).
@@ -79,7 +80,7 @@ function busToolsGroup(scope, ctx, buses) {
   const phones = hasApp(ctx, 'sb.headphones'), shaker = hasApp(ctx, 'sb.bass-shaker');
   if (!phones && !shaker) return null;
   const blocks = [];
-  for (const b of buses.filter((x) => x.type !== 'virtual')) {
+  for (const b of buses.filter((x) => x.type !== 'virtual' && !x.removed)) {
     const k = (p) => `bus[${b.index}].${p}`;
     const status = h('span', { class: 'sb-hint', role: 'status' });
     blocks.push(h('h3', null, busName(store, b)));
@@ -212,6 +213,12 @@ function settingsSearch(scope, ctx, labels, content, show) {
     state.textContent = t('ui.reference.error');
     results.replaceChildren(state);
   });
+  try {
+    if (sessionStorage.getItem('sb-settings-target') === 'device.check') {
+      sessionStorage.removeItem('sb-settings-target');
+      requestAnimationFrame(() => { if (!disposed) go({ section: 'devices', id: 'device.check' }); });
+    }
+  } catch { /* storage unavailable */ }
   return h('div', { class: 'sb-settings-search-wrap' }, input, results);
 }
 
