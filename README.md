@@ -11,7 +11,7 @@
 [![SoundBar release](https://img.shields.io/github/v/release/Kuschel-code/SoundBar?include_prereleases&filter=v%2A&label=SoundBar&color=2876c8)](https://github.com/Kuschel-code/SoundBar/releases) [![GitHub release asset downloads](https://img.shields.io/github/downloads/Kuschel-code/SoundBar/total?label=Release%20downloads&color=2876c8)](https://github.com/Kuschel-code/SoundBar/releases) [![MIT license](https://img.shields.io/badge/License-MIT-257e70)](LICENSE) ![Claude Opus 5.5](https://img.shields.io/badge/Claude-Opus_5.5-b46744) ![ChatGPT Astra and OpenAI Codex](https://img.shields.io/badge/ChatGPT-Astra_%2F_Codex-257e70)
 
 <!-- installer-download -->
-[![Windows installer](https://img.shields.io/badge/Windows-x64-2876c8)](https://github.com/Kuschel-code/SoundBar/releases/download/v1.0.0-alpha.21/SoundBar-Setup-1.0.0-alpha.21.exe) [![macOS universal app](https://img.shields.io/badge/macOS-Apple_Silicon_%2B_Intel-2876c8)](https://github.com/Kuschel-code/SoundBar/releases/download/v1.0.0-alpha.21/SoundBar-1.0.0-alpha.21-macos-universal.zip) [![Linux archive](https://img.shields.io/badge/Linux-x64-2876c8)](https://github.com/Kuschel-code/SoundBar/releases/download/v1.0.0-alpha.21/SoundBar-1.0.0-alpha.21-linux-x64.tar.gz)
+[![Windows installer](https://img.shields.io/badge/Windows-x64-2876c8)](https://github.com/Kuschel-code/SoundBar/releases) [![macOS universal app](https://img.shields.io/badge/macOS-Apple_Silicon_%2B_Intel-2876c8)](https://github.com/Kuschel-code/SoundBar/releases) [![Linux archive](https://img.shields.io/badge/Linux-x64-2876c8)](https://github.com/Kuschel-code/SoundBar/releases)
 <!-- /installer-download -->
 
 </div>
@@ -39,6 +39,8 @@ On first launch, choose a language and confirm your audio devices. Open **Refere
 The CI builds packages for all three platforms. Hands-on testing with Windows audio interfaces, ASIO hardware and virtual cable setups is still open. See the [Windows test checklist](docs/windows-session-prompt.md) for what to verify.
 
 ## Documentation
+
+[SoundBar website](https://kuschel-code.github.io/SoundBar/)
 
 [Settings reference](docs/parameters.md) · [Add-on catalog](docs/app-catalog.md) · [Development and local preview](docs/development.md) · [Releases](https://github.com/Kuschel-code/SoundBar/releases)
 
