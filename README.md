@@ -11,7 +11,7 @@
 [![SoundBar release](https://img.shields.io/github/v/release/Kuschel-code/SoundBar?include_prereleases&filter=v%2A&label=SoundBar&color=2876c8)](https://github.com/Kuschel-code/SoundBar/releases) [![GitHub release asset downloads](https://img.shields.io/github/downloads/Kuschel-code/SoundBar/total?label=Release%20downloads&color=2876c8)](https://github.com/Kuschel-code/SoundBar/releases) [![MIT license](https://img.shields.io/badge/License-MIT-257e70)](LICENSE) ![Claude Opus 5.5](https://img.shields.io/badge/Claude-Opus_5.5-b46744) ![ChatGPT Astra and OpenAI Codex](https://img.shields.io/badge/ChatGPT-Astra_%2F_Codex-257e70)
 
 <!-- installer-download -->
-[![Windows installer](https://img.shields.io/badge/Windows-x64-2876c8)](https://github.com/Kuschel-code/SoundBar/releases/download/v1.0.0-alpha.20/SoundBar-Setup-1.0.0-alpha.20.exe) [![macOS universal app](https://img.shields.io/badge/macOS-Apple_Silicon_%2B_Intel-2876c8)](https://github.com/Kuschel-code/SoundBar/releases/download/v1.0.0-alpha.20/SoundBar-1.0.0-alpha.20-macos-universal.zip) [![Linux archive](https://img.shields.io/badge/Linux-x64-2876c8)](https://github.com/Kuschel-code/SoundBar/releases/download/v1.0.0-alpha.20/SoundBar-1.0.0-alpha.20-linux-x64.tar.gz)
+[![Windows installer](https://img.shields.io/badge/Windows-x64-2876c8)](https://github.com/Kuschel-code/SoundBar/releases/download/v1.0.0-alpha.21/SoundBar-Setup-1.0.0-alpha.21.exe) [![macOS universal app](https://img.shields.io/badge/macOS-Apple_Silicon_%2B_Intel-2876c8)](https://github.com/Kuschel-code/SoundBar/releases/download/v1.0.0-alpha.21/SoundBar-1.0.0-alpha.21-macos-universal.zip) [![Linux archive](https://img.shields.io/badge/Linux-x64-2876c8)](https://github.com/Kuschel-code/SoundBar/releases/download/v1.0.0-alpha.21/SoundBar-1.0.0-alpha.21-linux-x64.tar.gz)
 <!-- /installer-download -->
 
 </div>
@@ -21,6 +21,7 @@
 - **Build your mixer.** Use **Add track** to pick a microphone, an output or, on Windows, an app. Drag tracks into order and show each track’s controls in the right-hand panel.
 - **Shape the sound.** Adjust gain, mute, solo and routing from the console. Use the per-track and bus equalizer, compressor, gate and other built-in effects.
 - **Record with the cassette.** Record a mix with optional pre-roll and separate files for armed inputs. Play the latest take and seek through its waveform in the mixer.
+- **Mix two songs.** Install [DJ Decks](apps/sb.dj/README.md) in the App Manager on SoundBar alpha.21 or later. Play local files and route the mix to an output bus.
 - **Connect other audio tools.** On Windows, map physical ASIO channels, connect DAWs through SoundBar Virtual ASIO or send separate mixes to apps through installed VB-CABLE devices.
 
 ## Get started

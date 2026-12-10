@@ -2,6 +2,10 @@
 
 Format: one section `## <version>` per release; the app workflow uses it as the release text.
 
+## 1.13.0
+
+- Translate DJ Decks controls, status messages, and App Manager information.
+
 ## 1.12.0
 
 - Filled out the parameter and feature labels in all 30 languages and localized the parameter notes in Reference and Settings search. The new translations are ready for native-speaker review.

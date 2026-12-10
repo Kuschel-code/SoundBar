@@ -5,7 +5,7 @@ import { Connection } from './conn.js';
 import { ParamStore } from './store.js';
 import { setCatalog, t } from './i18n.js';
 import { h, Scope, icons } from './dom.js';
-import { renderConsole, layoutInfo, MeterHub } from './console.js';
+import { renderConsole, layoutInfo, MeterHub, busName } from './console.js';
 import { renderSettings } from './settings.js';
 import { renderApps } from './apps.js';
 import { renderMacros } from './macros.js';
@@ -46,9 +46,10 @@ const ctx = { conn, store, hub, counts: { strips: 0, buses: 0 }, devices: [], st
   } };
 
 const root = document.getElementById('app');
-const pages = ['console', 'eq', 'analyzer', 'soundboard', 'macros', 'apps', 'reference', 'settings'];
-const pageApp = { analyzer: 'sb.analyzer', soundboard: 'sb.soundboard' };
-const visiblePages = () => pages.filter((p) => !pageApp[p] || hasApp(ctx, pageApp[p]));
+const local = ['localhost', '127.0.0.1', '[::1]'].includes(location.hostname);
+const pages = ['console', 'eq', 'dj', 'analyzer', 'soundboard', 'macros', 'apps', 'reference', 'settings'];
+const pageApp = { dj: 'sb.dj', analyzer: 'sb.analyzer', soundboard: 'sb.soundboard' };
+const visiblePages = () => pages.filter((p) => (!pageApp[p] || hasApp(ctx, pageApp[p])) && (p !== 'dj' || local));
 let page = pages.includes(location.hash.slice(1)) ? location.hash.slice(1) : 'console';
 let scope = new Scope();
 let renderedPage;
@@ -92,7 +93,7 @@ function updateNavigation() {
   for (const p of visiblePages()) {
     const link = links.get(p) || h('a', { class: 'sb-nav', href: '#' + p });
     links.delete(p);
-    const label = pageApp[p] ? t('app.' + pageApp[p]) : t('ui.nav.' + p);
+    const label = p === 'dj' ? 'DJ' : pageApp[p] ? t('app.' + pageApp[p]) : t('ui.nav.' + p);
     if (link.textContent !== label) link.textContent = label;
     if (p === page) link.setAttribute('aria-current', 'page');
     else link.removeAttribute('aria-current');
@@ -158,6 +159,7 @@ function render() {
   else if (page === 'reference') body = renderReference(scope, ctx);
   else if (page === 'macros') body = renderMacros(scope, ctx);
   else if (page === 'eq') body = renderEq(scope, ctx);
+  else if (page === 'dj' && local && hasApp(ctx, 'sb.dj')) body = djPage(scope);
   else if (page === 'analyzer' && hasApp(ctx, 'sb.analyzer')) body = renderAnalyzer(scope, ctx);
   else if (page === 'soundboard' && hasApp(ctx, 'sb.soundboard')) body = renderSoundboard(scope, ctx);
   else body = renderConsole(scope, ctx);
@@ -175,6 +177,26 @@ function render() {
     (exact || equivalent || main).focus({ preventScroll: true });
   }
   if (changed) reveal(body);
+}
+
+function djPage(scope) {
+  const view = h('div', { class: 'sb-dj-host sb-scroll', 'aria-busy': 'true' });
+  let closed = false;
+  scope.add(() => { closed = true; });
+  const token = new URL(conn.url).searchParams.get('token') || '';
+  const revision = new URLSearchParams({ token, version: ctx.appView.djVersion || '' });
+  import('/dj-addon.js?' + revision).then(({ mount }) => {
+    if (closed) return;
+    const outputs = layoutInfo(store, ctx.counts).buses.filter((bus) => !bus.removed)
+      .map((bus) => ({ index: bus.index, label: busName(store, bus) }));
+    scope.add(mount(view, { h, t, outputs, request: (params) => conn.request('dj', params) }));
+    view.removeAttribute('aria-busy');
+  }).catch(() => {
+    if (closed) return;
+    view.removeAttribute('aria-busy');
+    view.textContent = t('ui.dj.app_required');
+  });
+  return view;
 }
 
 let layoutRequest;
@@ -241,7 +263,7 @@ store.watchAll((v, key) => {
   if (['ui.theme', 'ui.accent', 'ui.scale', 'ui.density', 'ui.console_design', 'ui.animations'].includes(key)) applyTheme(store);
   if (key === 'ui.console_design' && page === 'console') render();
   if (key === 'app.language') reloadLanguage();
-  if (/^(strip|bus)\[\d+\]\.(type|label|removed)$/.test(key)) {
+  if (/^(strip|bus)\[\d+\]\.(type|label|removed|in\.source)$/.test(key)) {
     const info = layoutInfo(store, ctx.counts);
     ctx.strips = info.strips;
     ctx.buses = info.buses;

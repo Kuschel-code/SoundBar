@@ -74,7 +74,7 @@ class ModelIsValid(unittest.TestCase):
         self.assertEqual(rep.errors, [])
         self.assertEqual(rep.warnings, [])
         self.assertGreater(len(r["params"]), 400)
-        self.assertEqual(len(r["apps"]), 22)
+        self.assertEqual(len(r["apps"]), 23)
         self.assertGreaterEqual(len(r["languages"]), 31)
 
     def test_docs_are_up_to_date(self):

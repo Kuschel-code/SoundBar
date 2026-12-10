@@ -9,6 +9,7 @@
 #include <cctype>
 #include <fstream>
 #include <iterator>
+#include <new>
 
 #ifdef _WIN32
 #include <windows.h>
@@ -285,6 +286,7 @@ void Engine::stop() {
     recorder_.stop();
     if (apps_) apps_->stop();
     std::lock_guard<std::recursive_mutex> lock(lock_);
+    dj_.clear();
     if (dirty_.load()) save_state();
 }
 
@@ -341,6 +343,10 @@ bool Engine::open_devices(std::string& error) {
     bus_port_.assign(static_cast<std::size_t>(nb), nullptr);
     for (int s = 0; s < ns; ++s)
         strip_buf_[static_cast<std::size_t>(s)].assign(static_cast<std::size_t>(max_block_ * layout.strip_channels[static_cast<std::size_t>(s)]), 0.0f);
+    dj_strip_ = configured_dj_strip();
+    if (dj_strip_ >= 0 && !track_removed(false, dj_strip_))
+        strip_ptr_[static_cast<std::size_t>(dj_strip_)] = strip_buf_[static_cast<std::size_t>(dj_strip_)].data();
+    else dj_strip_ = -1;
     for (int b = 0; b < nb; ++b) {
         bus_buf_[static_cast<std::size_t>(b)].assign(static_cast<std::size_t>(max_block_ * layout.bus_channels[static_cast<std::size_t>(b)]), 0.0f);
         bus_ptr_[static_cast<std::size_t>(b)] = bus_buf_[static_cast<std::size_t>(b)].data();
@@ -386,6 +392,7 @@ bool Engine::open_devices(std::string& error) {
 
     // Inputs: every strip with a device.
     for (int s = 0; s < ns; ++s) {
+        if (s == dj_strip_) continue;
         const std::string base = "strip[" + std::to_string(s) + "].in.";
         DeviceConfig ic;
         ic.id = as_str(store_->get(base + "device"));
@@ -766,6 +773,12 @@ void Engine::mix_cycle(float* master_out, int frames, int channels) {
         const int n = std::min(frames - done, max_block_);
         for (std::size_t s = 0; s < strip_port_.size(); ++s)
             if (strip_port_[s] != nullptr) strip_port_[s]->pull(strip_buf_[s].data(), n, layout.strip_channels[s]);
+        if (dj_strip_ >= 0) {
+            const auto s = static_cast<std::size_t>(dj_strip_);
+            const int count = layout.strip_channels[s];
+            std::fill_n(strip_buf_[s].data(), n * count, 0.0f);
+            dj_.render(strip_buf_[s].data(), n, count, engine_rate_);
+        }
         if (vasio_.is_open() && vasio_strip_ >= 0) {
             const auto vs = static_cast<std::size_t>(vasio_strip_);
             if (strip_port_[vs] == nullptr) std::fill(strip_buf_[vs].begin(), strip_buf_[vs].begin() + n * layout.strip_channels[vs], 0.0f);
@@ -927,6 +940,7 @@ nlohmann::json Engine::edit_track(const nlohmann::json& request, const std::stri
         return {{"ok", true}, {"kind", kind}, {"index", index}};
     }
     if (action != "duplicate" || track_removed(output, index)) return {{"ok", false}, {"error", "unknown track edit"}};
+    if (!output && index == configured_dj_strip()) return {{"ok", false}, {"error", "the DJ source cannot be duplicated"}};
 
     const auto type = as_str(store_->get(prefix + "type"));
     const std::string destination_kind = output ? (type == "virtual" ? "virtual_output" : "output") :
@@ -1042,6 +1056,59 @@ nlohmann::json Engine::add_track(const nlohmann::json& request, const std::strin
     return {{"ok", true}, {"kind", output ? "bus" : "strip"}, {"index", index}};
 }
 
+int Engine::configured_dj_strip() const {
+    for (int i = 0; i < store_->counts().strips; ++i)
+        if (as_str(store_->get("strip[" + std::to_string(i) + "].in.source")) == "soundbar:dj") return i;
+    return -1;
+}
+
+std::optional<std::string> Engine::dj_view() {
+    std::lock_guard<std::recursive_mutex> lock(lock_);
+    return apps_ ? apps_->ui_script("sb.dj") : std::nullopt;
+}
+
+nlohmann::json Engine::dj(const nlohmann::json& req, const std::string& client) {
+    if (!apps_ || !apps_->running("sb.dj")) return {{"ok", false}, {"error", "app_required"}};
+    const auto action = req.value("action", std::string("status"));
+    int strip = configured_dj_strip();
+    int bus = -1;
+    const auto counts = store_->counts();
+    if (strip >= 0 && !track_removed(false, strip)) {
+        const auto prefix = "strip[" + std::to_string(strip) + "].route[";
+        for (int b = 0; b < counts.buses && bus < 0; ++b)
+            if (!track_removed(true, b) && as_bool(store_->get(prefix + std::to_string(b) + "]"), false)) bus = b;
+    }
+
+    const bool missing_track = strip < 0 || track_removed(false, strip);
+    if (action == "route" || (action == "begin" && missing_track)) {
+        bus = req.value("bus", bus < 0 ? 0 : bus);
+        if (bus < 0 || bus >= counts.buses || track_removed(true, bus)) return {{"ok", false}, {"error", "output_unavailable"}};
+        if (missing_track && recorder_.recording()) return {{"ok", false}, {"error", "recording_active"}};
+        if (strip < 0) {
+            const auto created = add_track({{"kind", "input"}, {"device", ""}}, client);
+            if (!created.value("ok", false)) return {{"ok", false}, {"error", "track_limit"}};
+            strip = created.at("index").get<int>();
+            const auto base = "strip[" + std::to_string(strip) + "].";
+            control_->set(base + "type", "player", client);
+            control_->set(base + "label", "DJ", client);
+            control_->set(base + "in.source", "soundbar:dj", client);
+        }
+        const auto base = "strip[" + std::to_string(strip) + "].";
+        control_->set(base + "removed", false, client);
+        for (int b = 0; b < counts.buses; ++b)
+            control_->set(base + "route[" + std::to_string(b) + "]", b == bus, client);
+    }
+
+    try {
+        auto reply = action == "route" ? dj_.status() : dj_.command(req);
+        reply["strip"] = strip;
+        reply["bus"] = bus;
+        return reply;
+    } catch (const std::bad_alloc&) {
+        return {{"ok", false}, {"error", "file_limit"}};
+    }
+}
+
 bool Engine::extra_op(const nlohmann::json& req, nlohmann::json& reply, ControlClient& client) {
     const std::string op = req.value("op", std::string());
     nlohmann::json r;
@@ -1049,6 +1116,7 @@ bool Engine::extra_op(const nlohmann::json& req, nlohmann::json& reply, ControlC
     else if (op == "devices") r = devices();
     else if (op == "track_add") r = add_track(req, client.name);
     else if (op == "track_edit") r = edit_track(req, client.name);
+    else if (op == "dj") r = dj(req, client.name);
     else if (op == "app_icon") r = {{"ok", true}, {"icon", capture_app_icon(req.value("device", std::string()))}};
     else if (op == "autoeq") r = autoeq(req);
     else if (op == "spectrum") r = spectrum(req);
@@ -1102,6 +1170,12 @@ bool Engine::extra_op(const nlohmann::json& req, nlohmann::json& reply, ControlC
                 if (id == "sb.soundboard") soundboard_.stop_all();
                 if (id == "sb.scenes") scene_cancel_.store(true);
                 if (id == "sb.auto-latency") latency_cancel_.store(true);
+                if (id == "sb.dj") {
+                    dj_.clear();
+                    const int strip = configured_dj_strip();
+                    if (strip >= 0)
+                        control_->set("strip[" + std::to_string(strip) + "].removed", true, "app-disable");
+                }
                 if (op == "app_remove" && !keep_settings) {
                     std::vector<std::pair<std::string, nlohmann::json>> defaults;
                     for (const auto& [key, value] : store_->values()) {
@@ -1165,10 +1239,15 @@ nlohmann::json Engine::meters() {
     nlohmann::json ls = nlohmann::json::array(), lb = nlohmann::json::array();
     for (int s = 0; s < mixer_.strips(); ++s) ls.push_back(round1(mixer_.strip_lufs(s, false)));
     for (int b = 0; b < mixer_.buses(); ++b) lb.push_back(round1(mixer_.bus_lufs(b, false)));
-    return {{"ok", true}, {"strips", strips}, {"buses", buses}, {"input_peaks", inputs}, {"pre_fader_peaks", pre_fader},
-            {"gain_reduction", comp}, {"lufs", {{"strips", ls}, {"buses", lb}}},
-            {"recorder", {{"recording", recorder_.recording()}, {"seconds", round1(recorder_.primary().seconds())},
-                          {"preview", recording_preview_ && recording_preview_->ready.load() ? recording_preview_->id : ""}}}};
+    nlohmann::json reply = {{"ok", true}, {"strips", strips}, {"buses", buses}, {"input_peaks", inputs}, {"pre_fader_peaks", pre_fader},
+                            {"gain_reduction", comp}, {"lufs", {{"strips", ls}, {"buses", lb}}},
+                            {"recorder", {{"recording", recorder_.recording()}, {"seconds", round1(recorder_.primary().seconds())},
+                                          {"preview", recording_preview_ && recording_preview_->ready.load() ? recording_preview_->id : ""}}}};
+    if (dj_strip_ >= 0) {
+        reply["dj"] = dj_.status();
+        reply["dj"]["strip"] = dj_strip_;
+    }
+    return reply;
 }
 
 std::filesystem::path default_recordings_dir(const std::filesystem::path& install_dir) {
@@ -1463,6 +1542,8 @@ nlohmann::json Engine::audio_paths() const {
                               {"api", dev.info().api}, {"sample_rate", dev.sample_rate()}, {"channels", dev.channels()}};
     };
     for (const auto& input : inputs_) inputs.push_back(endpoint(input.strip, *input.dev));
+    if (dj_strip_ >= 0) inputs.push_back({{"index", dj_strip_}, {"name", "DJ"}, {"active", true}, {"api", "internal"},
+                                         {"sample_rate", engine_rate_}, {"channels", 2}});
     if (master_) outputs.push_back(endpoint(0, *master_));
     for (const auto& output : outputs_) outputs.push_back(endpoint(output.bus, *output.dev));
     return {{"inputs", std::move(inputs)}, {"outputs", std::move(outputs)},

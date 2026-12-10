@@ -1,0 +1,19 @@
+id          = "sb.dj"
+name        = "DJ Decks"
+summary     = "Mix local songs on two decks with waveforms, BPM, tempo controls and a selectable mixer output."
+category    = "media"
+publisher   = "SoundBar"
+license     = "MIT"
+homepage    = "https://github.com/Kuschel-code/SoundBar/tree/main/apps/sb.dj"
+permissions = ["control.read", "control.write"]
+features    = ["rec.dj"]
+depends     = []
+
+[requires]
+soundbar         = ">=1.0.0-alpha.21 <2.0.0"
+module_abi       = 0
+control_protocol = 1
+
+[components.ui]
+entry = "ui/index.mjs"
+settings_page = false

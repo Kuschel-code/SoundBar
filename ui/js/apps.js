@@ -187,6 +187,7 @@ export function renderApps(scope, ctx, updateNav) {
     if (closed || reading !== request) return;
     if (r.ok) {
       setInstalledApps(ctx, r.apps);
+      appView.djVersion = r.apps.find((app) => app.id === 'sb.dj')?.installed || '';
       updateNav();
       const pack = r.apps.find((a) => a.id === 'sb.language-pack');
       const localeVersion = pack?.enabled ? pack.installed : '';

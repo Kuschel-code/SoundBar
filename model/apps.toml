@@ -199,6 +199,16 @@ features    = ["rec.soundboard"]
 phase       = 6
 
 [[app]]
+id          = "sb.dj"
+name        = "DJ Decks"
+summary     = "Mix local songs on two decks with waveforms, BPM, tempo controls and a selectable mixer output."
+category    = "media"
+components  = ["ui"]
+permissions = ["control.read", "control.write"]
+features    = ["rec.dj"]
+phase       = 6
+
+[[app]]
 id          = "sb.web-remote"
 name        = "Web Remote"
 summary     = "The console in a phone browser on the Wi-Fi, paired with a PIN."
