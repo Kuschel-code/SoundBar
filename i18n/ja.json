@@ -1541,6 +1541,12 @@
   "ui.dj.set_cue": "キューポイントを設定する",
   "ui.dj.tempo": "テンポ",
   "ui.dj.track_limit": "ミキサーは別のトラックを追加できません。",
-  "ui.dj.upload_expired": "トラックを再度ロードして転送を完了します。"
+  "ui.dj.upload_expired": "トラックを再度ロードして転送を完了します。",
+  "ui.matrix.empty": "フィルターに一致する入力または出力がありません。",
+  "ui.matrix.filter_inputs": "フィルター入力",
+  "ui.matrix.filter_outputs": "フィルター出力",
+  "ui.matrix.input_output": "入力/出力",
+  "ui.matrix.next": "次のページ",
+  "ui.matrix.previous": "前のページへ"
  }
 }

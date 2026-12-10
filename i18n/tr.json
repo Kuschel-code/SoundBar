@@ -1543,6 +1543,12 @@
   "ui.dj.set_cue": "İşaret noktasını ayarla",
   "ui.dj.tempo": "Tempo",
   "ui.dj.track_limit": "Mikser başka bir parça ekleyemez.",
-  "ui.dj.upload_expired": "Aktarımı tamamlamak için parçayı tekrar yükleyin."
+  "ui.dj.upload_expired": "Aktarımı tamamlamak için parçayı tekrar yükleyin.",
+  "ui.matrix.empty": "Filtrelerle eşleşen giriş veya çıkış yok.",
+  "ui.matrix.filter_inputs": "Girişleri filtrele",
+  "ui.matrix.filter_outputs": "Çıkışları filtrele",
+  "ui.matrix.input_output": "Giriş / Çıkış",
+  "ui.matrix.next": "Sonraki sayfa",
+  "ui.matrix.previous": "Önceki sayfa"
  }
 }

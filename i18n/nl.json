@@ -1543,6 +1543,12 @@
   "ui.dj.set_cue": "Stel het cue-punt in",
   "ui.dj.tempo": "Tempo",
   "ui.dj.track_limit": "De mixer kan geen ander nummer toevoegen.",
-  "ui.dj.upload_expired": "Laad de track opnieuw om de overdracht te voltooien."
+  "ui.dj.upload_expired": "Laad de track opnieuw om de overdracht te voltooien.",
+  "ui.matrix.empty": "Er zijn geen in- of uitgangen die overeenkomen met de filters.",
+  "ui.matrix.filter_inputs": "Ingangen filteren",
+  "ui.matrix.filter_outputs": "Uitgangen filteren",
+  "ui.matrix.input_output": "Ingang / Uitgang",
+  "ui.matrix.next": "Volgende pagina",
+  "ui.matrix.previous": "Vorige pagina"
  }
 }

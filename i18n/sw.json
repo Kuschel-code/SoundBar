@@ -1543,6 +1543,12 @@
   "ui.dj.set_cue": "Weka alama ya alama",
   "ui.dj.tempo": "Tempo",
   "ui.dj.track_limit": "Kichanganyaji hakiwezi kuongeza wimbo mwingine.",
-  "ui.dj.upload_expired": "Pakia wimbo tena ili ukamilishe uhamishaji."
+  "ui.dj.upload_expired": "Pakia wimbo tena ili ukamilishe uhamishaji.",
+  "ui.matrix.empty": "Hakuna ingizo au matokeo yanayolingana na vichujio.",
+  "ui.matrix.filter_inputs": "Ingizo za kichujio",
+  "ui.matrix.filter_outputs": "Vichujio vya matokeo",
+  "ui.matrix.input_output": "Ingizo / Pato",
+  "ui.matrix.next": "Ukurasa unaofuata",
+  "ui.matrix.previous": "Ukurasa uliotangulia"
  }
 }

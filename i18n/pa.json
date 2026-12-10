@@ -1543,6 +1543,12 @@
   "ui.dj.set_cue": "ਕਿਊ ਪੁਆਇੰਟ ਸੈੱਟ ਕਰੋ",
   "ui.dj.tempo": "ਟੈਂਪੋ",
   "ui.dj.track_limit": "ਮਿਕਸਰ ਕੋਈ ਹੋਰ ਟਰੈਕ ਨਹੀਂ ਜੋੜ ਸਕਦਾ।",
-  "ui.dj.upload_expired": "ਟ੍ਰਾਂਸਫਰ ਨੂੰ ਪੂਰਾ ਕਰਨ ਲਈ ਟਰੈਕ ਨੂੰ ਦੁਬਾਰਾ ਲੋਡ ਕਰੋ।"
+  "ui.dj.upload_expired": "ਟ੍ਰਾਂਸਫਰ ਨੂੰ ਪੂਰਾ ਕਰਨ ਲਈ ਟਰੈਕ ਨੂੰ ਦੁਬਾਰਾ ਲੋਡ ਕਰੋ।",
+  "ui.matrix.empty": "ਕੋਈ ਵੀ ਇਨਪੁਟਸ ਜਾਂ ਆਉਟਪੁੱਟ ਫਿਲਟਰਾਂ ਨਾਲ ਮੇਲ ਨਹੀਂ ਖਾਂਦੇ।",
+  "ui.matrix.filter_inputs": "ਫਿਲਟਰ ਇਨਪੁਟਸ",
+  "ui.matrix.filter_outputs": "ਫਿਲਟਰ ਆਉਟਪੁੱਟ",
+  "ui.matrix.input_output": "ਇਨਪੁਟ/ਆਊਟਪੁੱਟ",
+  "ui.matrix.next": "ਅਗਲਾ ਪੰਨਾ",
+  "ui.matrix.previous": "ਪਿਛਲਾ ਪੰਨਾ"
  }
 }

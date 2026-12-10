@@ -1543,6 +1543,12 @@
   "ui.dj.set_cue": "ક્યુ પોઈન્ટ સેટ કરો",
   "ui.dj.tempo": "ટેમ્પો",
   "ui.dj.track_limit": "મિક્સર અન્ય ટ્રેક ઉમેરી શકતું નથી.",
-  "ui.dj.upload_expired": "ટ્રાન્સફર સમાપ્ત કરવા માટે ફરીથી ટ્રેક લોડ કરો."
+  "ui.dj.upload_expired": "ટ્રાન્સફર સમાપ્ત કરવા માટે ફરીથી ટ્રેક લોડ કરો.",
+  "ui.matrix.empty": "કોઈ ઇનપુટ અથવા આઉટપુટ ફિલ્ટર્સ સાથે મેળ ખાતા નથી.",
+  "ui.matrix.filter_inputs": "ફિલ્ટર ઇનપુટ્સ",
+  "ui.matrix.filter_outputs": "ફિલ્ટર આઉટપુટ",
+  "ui.matrix.input_output": "ઇનપુટ / આઉટપુટ",
+  "ui.matrix.next": "આગલું પૃષ્ઠ",
+  "ui.matrix.previous": "પાછલું પૃષ્ઠ"
  }
 }

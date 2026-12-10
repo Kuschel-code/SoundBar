@@ -378,3 +378,11 @@ recording_active = "Stop recording before adding the DJ track."
 output_unavailable = "The selected output bus is unavailable."
 track_limit = "The mixer cannot add another track."
 upload_expired = "Load the track again to finish the transfer."
+
+[ui.matrix]
+filter_inputs = "Filter inputs"
+filter_outputs = "Filter outputs"
+previous = "Previous page"
+next = "Next page"
+input_output = "Input / Output"
+empty = "No inputs or outputs match the filters."

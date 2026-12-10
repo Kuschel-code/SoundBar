@@ -1543,6 +1543,12 @@
   "ui.dj.set_cue": "Cue-Punkt setzen",
   "ui.dj.tempo": "Tempo",
   "ui.dj.track_limit": "Das Mischpult kann keine weitere Spur hinzufügen.",
-  "ui.dj.upload_expired": "Lade den Titel erneut, um die Übertragung abzuschließen."
+  "ui.dj.upload_expired": "Lade den Titel erneut, um die Übertragung abzuschließen.",
+  "ui.matrix.empty": "Keine passenden Eingänge oder Ausgänge gefunden.",
+  "ui.matrix.filter_inputs": "Eingänge filtern",
+  "ui.matrix.filter_outputs": "Ausgänge filtern",
+  "ui.matrix.input_output": "Eingang / Ausgang",
+  "ui.matrix.next": "Nächste Seite",
+  "ui.matrix.previous": "Vorherige Seite"
  }
 }

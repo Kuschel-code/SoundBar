@@ -1541,6 +1541,12 @@
   "ui.dj.set_cue": "큐 포인트 설정",
   "ui.dj.tempo": "속도",
   "ui.dj.track_limit": "믹서는 다른 트랙을 추가할 수 없습니다.",
-  "ui.dj.upload_expired": "전송을 완료하려면 트랙을 다시 로드하세요."
+  "ui.dj.upload_expired": "전송을 완료하려면 트랙을 다시 로드하세요.",
+  "ui.matrix.empty": "필터와 일치하는 입력 또는 출력이 없습니다.",
+  "ui.matrix.filter_inputs": "입력 필터링",
+  "ui.matrix.filter_outputs": "출력 필터링",
+  "ui.matrix.input_output": "입력 / 출력",
+  "ui.matrix.next": "다음 페이지",
+  "ui.matrix.previous": "이전 페이지"
  }
 }

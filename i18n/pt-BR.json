@@ -1543,6 +1543,12 @@
   "ui.dj.set_cue": "Definir ponto de sinalização",
   "ui.dj.tempo": "Tempo",
   "ui.dj.track_limit": "O mixer não pode adicionar outra trilha.",
-  "ui.dj.upload_expired": "Carregue a faixa novamente para finalizar a transferência."
+  "ui.dj.upload_expired": "Carregue a faixa novamente para finalizar a transferência.",
+  "ui.matrix.empty": "Nenhuma entrada ou saída corresponde aos filtros.",
+  "ui.matrix.filter_inputs": "Filtrar entradas",
+  "ui.matrix.filter_outputs": "Filtrar saídas",
+  "ui.matrix.input_output": "Entrada/Saída",
+  "ui.matrix.next": "Próxima página",
+  "ui.matrix.previous": "Página anterior"
  }
 }

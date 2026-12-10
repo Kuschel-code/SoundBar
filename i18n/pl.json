@@ -1547,6 +1547,12 @@
   "ui.dj.set_cue": "Ustaw punkt sygnalizacji",
   "ui.dj.tempo": "Tempo",
   "ui.dj.track_limit": "Mikser nie może dodać kolejnego utworu.",
-  "ui.dj.upload_expired": "Załaduj utwór ponownie, aby zakończyć przesyłanie."
+  "ui.dj.upload_expired": "Załaduj utwór ponownie, aby zakończyć przesyłanie.",
+  "ui.matrix.empty": "Żadne wejścia ani wyjścia nie pasują do filtrów.",
+  "ui.matrix.filter_inputs": "Filtruj wejścia",
+  "ui.matrix.filter_outputs": "Wyjścia filtrów",
+  "ui.matrix.input_output": "Wejście/Wyjście",
+  "ui.matrix.next": "Następna strona",
+  "ui.matrix.previous": "Poprzednia strona"
  }
 }

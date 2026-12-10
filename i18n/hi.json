@@ -1543,6 +1543,12 @@
   "ui.dj.set_cue": "संकेत बिंदु सेट करें",
   "ui.dj.tempo": "गति",
   "ui.dj.track_limit": "मिक्सर दूसरा ट्रैक नहीं जोड़ सकता.",
-  "ui.dj.upload_expired": "स्थानांतरण समाप्त करने के लिए ट्रैक को फिर से लोड करें।"
+  "ui.dj.upload_expired": "स्थानांतरण समाप्त करने के लिए ट्रैक को फिर से लोड करें।",
+  "ui.matrix.empty": "कोई भी इनपुट या आउटपुट फ़िल्टर से मेल नहीं खाता।",
+  "ui.matrix.filter_inputs": "इनपुट फ़िल्टर करें",
+  "ui.matrix.filter_outputs": "फ़िल्टर आउटपुट",
+  "ui.matrix.input_output": "इनपुट आउटपुट",
+  "ui.matrix.next": "अगला पृष्ठ",
+  "ui.matrix.previous": "पिछला पृष्ठ"
  }
 }

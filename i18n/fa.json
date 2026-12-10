@@ -1543,6 +1543,12 @@
   "ui.dj.set_cue": "نقطه نشانه را تنظیم کنید",
   "ui.dj.tempo": "تمپو",
   "ui.dj.track_limit": "میکسر نمی تواند آهنگ دیگری اضافه کند.",
-  "ui.dj.upload_expired": "آهنگ را دوباره بارگیری کنید تا انتقال تمام شود."
+  "ui.dj.upload_expired": "آهنگ را دوباره بارگیری کنید تا انتقال تمام شود.",
+  "ui.matrix.empty": "هیچ ورودی یا خروجی با فیلترها مطابقت ندارد.",
+  "ui.matrix.filter_inputs": "فیلتر ورودی ها",
+  "ui.matrix.filter_outputs": "خروجی های فیلتر",
+  "ui.matrix.input_output": "ورودی / خروجی",
+  "ui.matrix.next": "صفحه بعدی",
+  "ui.matrix.previous": "صفحه قبلی"
  }
 }

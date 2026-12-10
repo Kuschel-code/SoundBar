@@ -1541,6 +1541,12 @@
   "ui.dj.set_cue": "กำหนดจุดเริ่มโฆษณา",
   "ui.dj.tempo": "จังหวะ",
   "ui.dj.track_limit": "มิกเซอร์ไม่สามารถเพิ่มแทร็กอื่นได้",
-  "ui.dj.upload_expired": "โหลดแทร็กอีกครั้งเพื่อสิ้นสุดการถ่ายโอน"
+  "ui.dj.upload_expired": "โหลดแทร็กอีกครั้งเพื่อสิ้นสุดการถ่ายโอน",
+  "ui.matrix.empty": "ไม่มีอินพุตหรือเอาต์พุตที่ตรงกับตัวกรอง",
+  "ui.matrix.filter_inputs": "อินพุตตัวกรอง",
+  "ui.matrix.filter_outputs": "กรองเอาท์พุท",
+  "ui.matrix.input_output": "อินพุต / เอาท์พุต",
+  "ui.matrix.next": "หน้าถัดไป",
+  "ui.matrix.previous": "หน้าก่อน"
  }
 }

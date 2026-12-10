@@ -1543,6 +1543,12 @@
   "ui.dj.set_cue": "Establecer punto de referencia",
   "ui.dj.tempo": "Tempo",
   "ui.dj.track_limit": "El mezclador no puede agregar otra pista.",
-  "ui.dj.upload_expired": "Cargue la pista nuevamente para finalizar la transferencia."
+  "ui.dj.upload_expired": "Cargue la pista nuevamente para finalizar la transferencia.",
+  "ui.matrix.empty": "Ninguna entrada o salida coincide con los filtros.",
+  "ui.matrix.filter_inputs": "Filtrar entradas",
+  "ui.matrix.filter_outputs": "Filtrar salidas",
+  "ui.matrix.input_output": "Entrada/Salida",
+  "ui.matrix.next": "Página siguiente",
+  "ui.matrix.previous": "Pagina anterior"
  }
 }

@@ -1543,6 +1543,12 @@
   "ui.dj.set_cue": "কিউ পয়েন্ট সেট করুন",
   "ui.dj.tempo": "টেম্পো",
   "ui.dj.track_limit": "মিক্সার অন্য ট্র্যাক যোগ করতে পারে না.",
-  "ui.dj.upload_expired": "স্থানান্তর শেষ করতে আবার ট্র্যাক লোড করুন।"
+  "ui.dj.upload_expired": "স্থানান্তর শেষ করতে আবার ট্র্যাক লোড করুন।",
+  "ui.matrix.empty": "ফিল্টারগুলির সাথে কোন ইনপুট বা আউটপুট মেলে না।",
+  "ui.matrix.filter_inputs": "ফিল্টার ইনপুট",
+  "ui.matrix.filter_outputs": "ফিল্টার আউটপুট",
+  "ui.matrix.input_output": "ইনপুট/আউটপুট",
+  "ui.matrix.next": "পরবর্তী পৃষ্ঠা",
+  "ui.matrix.previous": "আগের পৃষ্ঠা"
  }
 }

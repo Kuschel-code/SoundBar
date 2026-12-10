@@ -1541,6 +1541,12 @@
   "ui.dj.set_cue": "设置提示点",
   "ui.dj.tempo": "速度",
   "ui.dj.track_limit": "混音器无法添加其他轨道。",
-  "ui.dj.upload_expired": "再次加载曲目以完成传输。"
+  "ui.dj.upload_expired": "再次加载曲目以完成传输。",
+  "ui.matrix.empty": "没有输入或输出与过滤器匹配。",
+  "ui.matrix.filter_inputs": "过滤输入",
+  "ui.matrix.filter_outputs": "滤波器输出",
+  "ui.matrix.input_output": "输入/输出",
+  "ui.matrix.next": "下一页",
+  "ui.matrix.previous": "上一页"
  }
 }
