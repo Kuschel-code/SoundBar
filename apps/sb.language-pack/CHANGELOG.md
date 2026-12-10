@@ -4,7 +4,7 @@ Format: one section `## <version>` per release; the app workflow uses it as the 
 
 ## 1.12.0
 
-- Filled out the parameter, feature and reference labels in all 30 languages. The new translations are ready for native-speaker review.
+- Filled out the parameter and feature labels in all 30 languages and localized the parameter notes in Reference and Settings search. The new translations are ready for native-speaker review.
 
 ## 1.11.0
 

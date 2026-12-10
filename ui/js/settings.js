@@ -7,7 +7,7 @@ import { deviceSelect, layoutInfo, stripName, busName } from './console.js';
 import { paramRows, paramTable, boolChips, schemaFor } from './forms.js';
 import { hasApp } from './features.js';
 import { vmImportGroup } from './vmimport.js';
-import { fold, referenceData, referenceMatches } from './reference.js';
+import { fold, parameterNote, referenceData, referenceMatches } from './reference.js';
 
 function enumSelect(scope, store, key, values) {
   const sel = h('select', { class: 'sb-sel', 'aria-label': paramLabel(key), 'data-setting': key }, values.map((v) => h('option', { value: v }, enumLabel(key, v))));
@@ -220,7 +220,7 @@ function settingsSearch(scope, ctx, labels, content, show) {
         entry.id === 'bus[].out.buffer' ? 'group.bus.out' : '';
       const title = direction ? `${paramLabel(entry.id)} · ${t(direction)}` : paramLabel(entry.id);
       const section = findSettingCategory(entry.id, ctx);
-      const search = fold([title, entry.name, entry.id, entry.description, labels[section], ...(entry.aliases || [])].join(' '));
+      const search = fold([title, entry.name, entry.id, parameterNote(entry), entry.description, labels[section], ...(entry.aliases || [])].join(' '));
       return { id: entry.id, title, section, search };
     }).filter((entry) => entry.section);
     const title = t('ui.checker.title');
