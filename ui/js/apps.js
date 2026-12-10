@@ -199,7 +199,7 @@ export function renderApps(scope, ctx, updateNav) {
       data.error = r.error || t('ui.status.disconnected');
     }
     draw();
-    if (data.apps.some((a) => a.busy)) timer = setTimeout(load, 650);
+    if (data.apps.some((a) => a.busy) || pending.size) timer = setTimeout(load, 650);
     else if (r.ok && !r.signed && !r.catalog_error && catalogWaits++ < 10) timer = setTimeout(load, 1200);
   };
 
