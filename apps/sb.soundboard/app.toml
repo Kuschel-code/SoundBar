@@ -10,7 +10,7 @@ category    = "media"
 publisher   = "SoundBar"
 license     = "see repository"
 homepage    = "https://github.com/Kuschel-code/SoundBar/tree/main/apps/sb.soundboard"
-permissions = ["files.user"]
+permissions = ["files.user", "input.hotkeys"]
 features    = ["rec.soundboard"]
 depends     = []
 

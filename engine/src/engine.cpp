@@ -1175,7 +1175,12 @@ bool Engine::extra_op(const nlohmann::json& req, nlohmann::json& reply, ControlC
             if (err.empty() && (op == "app_remove" || (op == "app_enable" && !req.value("enabled", true)))) {
                 if (id == "sb.replay") replay_on_.store(false);
                 if (id == "sb.soundboard") {
-                    soundboard_.stop_all();
+                    if (op == "app_remove") {
+                        soundboard_.forget_pads();
+                        pad_loaded_.fill({});
+                    } else {
+                        soundboard_.stop_all();
+                    }
                     pad_upload_.reset();
                 }
                 if (id == "sb.scenes") scene_cancel_.store(true);

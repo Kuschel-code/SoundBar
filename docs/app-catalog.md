@@ -173,7 +173,7 @@ Play audio from pads with fades, playback modes, preview and Windows hotkeys.
 - **Category:** Recording & playback · **Phase:** 6
 - **Components:** UI part
 - **Features:** Soundboard (`rec.soundboard`)
-- **Permissions:** Read and write files in Documents/Recordings
+- **Permissions:** Read and write files in Documents/Recordings; Global hotkeys
 - **Parameter scopes:** `soundboard`, `soundboard.page[]`, `soundboard.page[].pad[]`
 - **Needs:** –
 

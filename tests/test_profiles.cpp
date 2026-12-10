@@ -21,6 +21,7 @@ TEST_CASE("Hotkey parsing") {
     REQUIRE(a);
     CHECK(a->mods == 3u);
     CHECK(a->vk == 0x70u);
+    CHECK(Hotkeys::parse("Strg+Alt+F1") == a);
     const auto b = Hotkeys::parse("shift + num5");
     REQUIRE(b);
     CHECK(b->mods == 4u);

@@ -180,6 +180,16 @@ void Soundboard::stop_all() {
     queue_.push_back({Command::stop_all, -1});
 }
 
+void Soundboard::forget_pads() {
+    // Drop cached clips on the control thread. Any active voice keeps its own
+    // reference until it completes the existing stop fade.
+    std::array<std::shared_ptr<const PadSound>, kPads> clips;
+    std::lock_guard<std::mutex> lk(mutex_);
+    clips.swap(sounds_);
+    queue_.clear();
+    queue_.push_back({Command::stop_all, -1});
+}
+
 nlohmann::json Soundboard::status() {
     nlohmann::json playing = nlohmann::json::array();
     for (int i = 0; i < kPads; ++i)

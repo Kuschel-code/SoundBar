@@ -194,7 +194,7 @@ name        = "Soundboard"
 summary     = "Play audio from pads with fades, playback modes, preview and Windows hotkeys."
 category    = "media"
 components  = ["ui"]
-permissions = ["files.user"]
+permissions = ["files.user", "input.hotkeys"]
 features    = ["rec.soundboard"]
 phase       = 6
 

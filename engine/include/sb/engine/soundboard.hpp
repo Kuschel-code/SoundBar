@@ -68,6 +68,7 @@ public:
     void play(int pad);
     void stop(int pad);
     void stop_all();
+    void forget_pads();
     void set_master_db(float db) { master_.store(std::pow(10.0f, db / 20.0f)); }
     void set_max_voices(int n) { max_voices_.store(std::clamp(n, 1, kMaxVoices)); }
     nlohmann::json status();
