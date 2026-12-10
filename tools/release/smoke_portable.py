@@ -101,6 +101,7 @@ def main() -> None:
                     assert request('app_install', app='sb.language-pack')['ok']
                     assert request('i18n', language='de')['language'] == 'de'
                     check_dj(connection, request, scratch)
+                    check_soundboard(connection, request, scratch)
                     assert request('command', name='shutdown')['ok']
             assert process.wait(timeout=10) == 0
         finally:
@@ -177,6 +178,38 @@ def check_dj(connection, request, scratch):
     fetch(404)
     assert request('app_install', app='sb.dj')['ok']
     fetch(200)
+
+
+def check_soundboard(connection, request, scratch):
+    assert request('app_install', app='sb.soundboard')['ok']
+    transfer = request('soundboard_import', action='begin', pad=0, frames=2000, sample_rate=8000, title='Demo.mp3')
+    assert transfer['ok'], transfer
+    ticket = transfer['ticket']
+    pcm = base64.b64encode(b'\x00\x20' * 4000).decode('ascii')
+    assert not request('soundboard_import', action='commit', ticket=ticket)['ok']
+    assert request('soundboard_import', action='chunk', ticket=ticket, offset=0, pcm=pcm)['ok']
+    assert request('soundboard_import', action='commit', ticket=ticket)['ok']
+    base = 'soundboard.page[0].pad[0].'
+    fields = request('get', paths=[base + 'file', base + 'label'])['values']
+    wav = Path(fields[base + 'file'])
+    assert wav.is_file() and wav.parent == scratch / 'apps/sb.soundboard/clips', wav
+    assert fields[base + 'label'] == 'Demo.mp3'
+    preview = f'http://127.0.0.1:{connection["port"]}/soundboard-preview?pad=0'
+    try:
+        urllib.request.urlopen(preview, timeout=4)
+    except urllib.error.HTTPError as error:
+        assert error.code == 403
+    else:
+        raise AssertionError('Pad preview was available without the local token')
+    req = urllib.request.Request(preview + '&token=' + connection['token'], headers={'Range': 'bytes=0-11'})
+    with urllib.request.urlopen(req, timeout=4) as response:
+        header = response.read()
+        assert response.status == 206 and header[0:4] == b'RIFF' and header[8:12] == b'WAVE'
+    assert request('soundboard', action='play', pad=0)['ok']
+    assert request('app_remove', app='sb.soundboard')['ok']
+    assert not wav.exists()
+    assert request('app_install', app='sb.ai-denoise')['ok']
+    assert request('app_remove', app='sb.ai-denoise')['ok']
 
 
 if __name__ == '__main__':

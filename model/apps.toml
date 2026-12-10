@@ -111,7 +111,7 @@ phase       = 4
 [[app]]
 id          = "sb.ai-denoise"
 name        = "Noise Filter"
-summary     = "Reduces steady noise such as fans, hiss and room tone (spectral noise reduction; a neural network is planned)."
+summary     = "Reduces steady background noise and follows changing broadband noise in Speech mode."
 category    = "voice"
 components  = ["ui"]
 permissions = []
@@ -191,10 +191,10 @@ phase       = 5
 [[app]]
 id          = "sb.soundboard"
 name        = "Soundboard"
-summary     = "Play WAV files from pads with fades, playback modes and peak matching."
+summary     = "Play audio from pads with fades, playback modes, preview and Windows hotkeys."
 category    = "media"
 components  = ["ui"]
-permissions = ["files.user"]
+permissions = ["files.user", "input.hotkeys"]
 features    = ["rec.soundboard"]
 phase       = 6
 

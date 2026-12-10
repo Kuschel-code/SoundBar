@@ -125,6 +125,7 @@ bool apply_strip_dsp(dsp::StripDspParams& d, const std::string& pattern, const s
     else if (rest == "duck.hold") d.tools.duck_hold.store(num(v));
     else if (rest == "duck.release") d.tools.duck_release.store(num(v));
     else if (rest == "ai_denoise.on") d.tools.denoise_on.store(flag(v));
+    else if (rest == "ai_denoise.mode") d.tools.denoise_voice.store(v == "voice");
     else if (rest == "ai_denoise.amount") d.tools.denoise_amount.store(num(v));
     else if (rest == "loudnorm.on") d.tools.loud_on.store(flag(v));
     else if (rest == "loudnorm.target") d.tools.loud_target.store(num(v));
@@ -175,7 +176,7 @@ const char* const kStripKeys[] = {"removed", "gain", "mute", "solo", "mono", "in
                                   "expander.threshold", "expander.ratio", "expander.attack", "expander.release", "exciter.amount",
                                   "exciter.freq", "exciter.harmonics", "saturation.drive", "saturation.mix", "saturation.kind",
                                   "duck.on", "duck.source", "duck.depth", "duck.threshold", "duck.attack", "duck.hold", "duck.release",
-                                  "loudnorm.on", "loudnorm.target", "loudnorm.max_gain", "loudnorm.speed", "ai_denoise.on", "ai_denoise.amount"};
+                                  "loudnorm.on", "loudnorm.target", "loudnorm.max_gain", "loudnorm.speed", "ai_denoise.on", "ai_denoise.mode", "ai_denoise.amount"};
 const char* const kEqCellKeys[] = {"on", "type", "slope", "freq", "gain", "q"};
 const char* const kStripBusKeys[] = {"route", "layer", "layer_post"};
 const char* const kBusKeys[] = {"removed", "gain", "mute", "mono", "limit", "delay", "eq.on", "ret.reverb", "ret.delay", "mode", "ret.fx1", "ret.fx2",

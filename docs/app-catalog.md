@@ -21,10 +21,10 @@
 | **Macro Buttons**<br>`sb.macro-buttons` | Control | Service, UI part | 6 | 8 | PS | yes | 6 |
 | **MQTT / Home Assistant**<br>`sb.mqtt` | Network | Service, UI part | 1 | 8 | – |  | 6 |
 | **Scenes**<br>`sb.scenes` | Comfort | UI part | 2 | 3 | S |  | 6 |
-| **Soundboard**<br>`sb.soundboard` | Recording & playback | UI part | 1 | 24 | S |  | 6 |
+| **Soundboard**<br>`sb.soundboard` | Recording & playback | UI part | 1 | 26 | S |  | 6 |
 | **Web Remote**<br>`sb.web-remote` | Network | Service, UI part | 1 | 6 | S |  | 6 |
 | **A/B Compare**<br>`sb.ab-compare` | Comfort | UI part | 1 | 0 | – |  | 7 |
-| **Noise Filter**<br>`sb.ai-denoise` | Voice | UI part | 1 | 2 | S |  | 7 |
+| **Noise Filter**<br>`sb.ai-denoise` | Voice | UI part | 1 | 3 | S |  | 7 |
 | **App Routing**<br>`sb.app-routing` | Comfort | UI part | 1 | 0 | S |  | 7 |
 | **Auto Latency**<br>`sb.auto-latency` | Tools | UI part | 1 | 3 | – |  | 7 |
 | **Bass Shaker**<br>`sb.bass-shaker` | Audio modules | UI part | 1 | 4 | – |  | 7 |
@@ -80,11 +80,11 @@ De-esser, expander, exciter and saturation for voice channels.
 
 ### Noise Filter (`sb.ai-denoise`)
 
-Reduces steady noise such as fans, hiss and room tone (spectral noise reduction; a neural network is planned).
+Reduces steady background noise and follows changing broadband noise in Speech mode.
 
 - **Category:** Voice · **Phase:** 7
 - **Components:** UI part
-- **Features:** AI noise filter (`strip.ai_denoise`)
+- **Features:** Noise filter (`strip.ai_denoise`)
 - **Permissions:** –
 - **Parameter scopes:** `strip[].ai_denoise`
 - **Needs:** –
@@ -168,12 +168,12 @@ Keep the last seconds of one bus in memory and save them to a file.
 
 ### Soundboard (`sb.soundboard`)
 
-Play WAV files from pads with fades, playback modes and peak matching.
+Play audio from pads with fades, playback modes, preview and Windows hotkeys.
 
 - **Category:** Recording & playback · **Phase:** 6
 - **Components:** UI part
 - **Features:** Soundboard (`rec.soundboard`)
-- **Permissions:** Read and write files in Documents/Recordings
+- **Permissions:** Read and write files in Documents/Recordings; Global hotkeys
 - **Parameter scopes:** `soundboard`, `soundboard.page[]`, `soundboard.page[].pad[]`
 - **Needs:** –
 

@@ -71,7 +71,7 @@ items = [
   { id = "strip.comp",         name = "Compressor",                       origin = "vm",    p = "PS",  lv = "gsz", restart = "none", desc = "Dynamics compressor with a single knob and all individual parameters." },
   { id = "strip.gate",         name = "Gate",                             origin = "vm",    p = "PS",  lv = "gsz", restart = "none", desc = "Noise gate with a sidechain band-pass." },
   { id = "strip.denoiser",     name = "Denoiser",                         origin = "vm",    p = "PS",  lv = "gsz", restart = "none", desc = "Classic noise reduction, strength 0 … 10." },
-  { id = "strip.ai_denoise",   name = "AI noise filter",                  origin = "extra", p = "S",   lv = "gsz", restart = "none", desc = "Local neural model (RNNoise or DeepFilterNet), strength 0 … 100 %." },
+  { id = "strip.ai_denoise",   name = "Noise filter",                  origin = "extra", p = "S",   lv = "gsz", restart = "none", desc = "Spectral noise reduction with modes for steady noise and for speech with changing broadband noise." },
   { id = "strip.voice",        name = "Voice modeler",                    origin = "vm",    p = "PS",  lv = "gsz", restart = "none", desc = "Pitch and formant ±12 semitones with dry/wet." },
   { id = "strip.deesser",      name = "De-esser",                         origin = "extra", p = "S",   lv = "gsz", restart = "none", desc = "Softens harsh S sounds." },
   { id = "strip.expander",     name = "Expander",                         origin = "extra", p = "",    lv = "gsz", restart = "none", desc = "Lowers quiet parts more gently than a gate." },

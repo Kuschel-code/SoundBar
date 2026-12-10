@@ -254,7 +254,10 @@ bool Engine::start(std::string& error) {
             for (int i = 0; i < 50; ++i) {
                 std::unique_lock<std::recursive_mutex> lock(lock_, std::try_to_lock);
                 if (lock.owns_lock()) {
-                    if (control_) macro_trigger(index, down);
+                    if (control_) {
+                        if (index >= kSoundboardHotkeyBase) soundboard_hotkey(index - kSoundboardHotkeyBase, down);
+                        else macro_trigger(index, down);
+                    }
                     return;
                 }
                 std::this_thread::sleep_for(std::chrono::milliseconds(5));
@@ -287,6 +290,7 @@ void Engine::stop() {
     if (apps_) apps_->stop();
     std::lock_guard<std::recursive_mutex> lock(lock_);
     dj_.clear();
+    pad_upload_.reset();
     if (dirty_.load()) save_state();
 }
 
@@ -880,6 +884,7 @@ void Engine::on_param_change(const std::string& key, const nlohmann::json& value
     if (key.rfind("vban.", 0) == 0 || key.rfind("fx.ext.", 0) == 0 || key.rfind("hifi.bridge.", 0) == 0) reopen_.store(true);
     if (key == "engine.mute_app_source") capture_set_mute_source(value.is_boolean() && value.get<bool>());
     if (key == "midi.in_device" || key == "midi.out_device") midi_reopen_.store(true);
+    if (key.starts_with("soundboard.page[") && key.ends_with(".hotkey")) refresh_hotkeys();
     if (key == "volkeys.on") hotkeys_.set_volume_keys(value.is_boolean() && value.get<bool>());
     if (key.rfind("remote.mqtt.", 0) == 0) mqtt_restart_.store(true);
     else if (mqtt_) mqtt_->publish_state(key, value);
@@ -1123,6 +1128,7 @@ bool Engine::extra_op(const nlohmann::json& req, nlohmann::json& reply, ControlC
     else if (op == "replay") r = replay(req);
     else if (op == "auto_latency") r = auto_latency(req);
     else if (op == "soundboard") r = soundboard(req);
+    else if (op == "soundboard_import") r = import_pad(req, client.name);
     else if (op == "now_playing") {
         now_playing_.start();  // the thread only runs once an interface asks what is playing
         r = now_playing_.json(req.value("thumb", false), req.value("track", std::string()), req.value("sessions", false));
@@ -1162,12 +1168,21 @@ bool Engine::extra_op(const nlohmann::json& req, nlohmann::json& reply, ControlC
         } else if (op == "app_install" || op == "app_remove" || op == "app_enable") {
             const std::string id = req.value("app", std::string());
             const bool keep_settings = op == "app_remove" && req.value("keep_settings", false);
+            if (id == "sb.soundboard" && op == "app_remove") pad_upload_.reset();
             const std::string err = op == "app_install" ? apps_->install(id)
                                     : op == "app_remove" ? apps_->remove(id, keep_settings)
                                                          : apps_->enable(id, req.value("enabled", true));
             if (err.empty() && (op == "app_remove" || (op == "app_enable" && !req.value("enabled", true)))) {
                 if (id == "sb.replay") replay_on_.store(false);
-                if (id == "sb.soundboard") soundboard_.stop_all();
+                if (id == "sb.soundboard") {
+                    if (op == "app_remove") {
+                        soundboard_.forget_pads();
+                        pad_loaded_.fill({});
+                    } else {
+                        soundboard_.stop_all();
+                    }
+                    pad_upload_.reset();
+                }
                 if (id == "sb.scenes") scene_cancel_.store(true);
                 if (id == "sb.auto-latency") latency_cancel_.store(true);
                 if (id == "sb.dj") {
@@ -1186,6 +1201,7 @@ bool Engine::extra_op(const nlohmann::json& req, nlohmann::json& reply, ControlC
                     for (const auto& [key, value] : defaults) control_->set(key, value, "app-remove");
                 }
             }
+            if (id == "sb.soundboard") refresh_hotkeys();
             r = {{"ok", err.empty()}};
             if (!err.empty()) r["error"] = err;
         } else {
@@ -1397,6 +1413,71 @@ nlohmann::json Engine::autoeq(const nlohmann::json& req) {
     return {{"ok", true}, {"filters", n}, {"preamp", eq.preamp_db}};
 }
 
+nlohmann::json Engine::import_pad(const nlohmann::json& request, const std::string& client) {
+    const auto failure = [] { return nlohmann::json{{"ok", false}, {"error", "soundboard_file_error"}}; };
+    if (!apps_ || !apps_->running("sb.soundboard")) return failure();
+    const auto action = request.value("action", std::string{});
+    const auto directory = opt_.apps_root / "sb.soundboard" / "clips";
+    if (action == "begin") {
+        const auto count = request.value("frames", std::size_t{0});
+        const int pad = request.value("pad", -1);
+        if (!pad_upload_.open(directory, pad, request.value("title", std::string{}), request.value("sample_rate", 0), count))
+            return failure();
+        return {{"ok", true}, {"ticket", pad_upload_.ticket()}};
+    }
+    if (pad_upload_.ticket() == 0 || pad_upload_.ticket() != request.value("ticket", std::uint64_t{0})) return failure();
+    if (action == "cancel") {
+        pad_upload_.reset();
+        return {{"ok", true}};
+    }
+    if (action == "chunk")
+        return pad_upload_.write(request.value("offset", std::size_t(-1)), request.value("pcm", std::string{}))
+            ? nlohmann::json{{"ok", true}} : failure();
+    if (action != "commit") return failure();
+
+    const int pad = pad_upload_.pad();
+    const auto base = "soundboard.page[0].pad[" + std::to_string(pad) + "].";
+    const auto previous = as_str(store_->get(base + "file"));
+    const auto old_path = path_from_utf8(previous);
+    const auto path = pad_upload_.finish();
+    if (!path) return failure();
+    std::error_code ec;
+    if (!control_->set(base + "file", path_to_utf8(*path), client).ok) {
+        std::filesystem::remove(*path, ec);
+        return failure();
+    }
+    const auto label = as_str(store_->get(base + "label"));
+    if (label.empty() || (old_path.parent_path() == directory && label == as_str(store_->get(base + "import_label"))))
+        control_->set(base + "label", pad_upload_.title(), client);
+    control_->set(base + "import_label", pad_upload_.title(), client);
+    load_pad(pad);
+    return {{"ok", true}};
+}
+
+std::optional<std::filesystem::path> Engine::soundboard_preview(int pad) {
+    std::lock_guard<std::recursive_mutex> lock(lock_);
+    if (!apps_ || !apps_->running("sb.soundboard") || pad < 0 || pad >= Soundboard::kPads) return std::nullopt;
+    const auto value = as_str(store_->get("soundboard.page[0].pad[" + std::to_string(pad) + "].file"));
+    if (value.empty()) return std::nullopt;
+    auto file = path_from_utf8(value);
+    std::error_code ec;
+    if (!std::filesystem::is_regular_file(file, ec)) return std::nullopt;
+    std::ifstream in(file, std::ios::binary);
+    char header[12];
+    if (!in.read(header, sizeof header) || std::string_view(header, 4) != "RIFF" ||
+        std::string_view(header + 8, 4) != "WAVE") return std::nullopt;
+    return file;
+}
+
+void Engine::soundboard_hotkey(int pad, bool down) {
+    if (!soundboard_keys_active_ || pad < 0 || pad >= Soundboard::kPads) return;
+    if (down) {
+        soundboard({{"action", "play"}, {"pad", pad}});
+    } else if (as_str(store_->get("soundboard.page[0].pad[" + std::to_string(pad) + "].mode")) == "hold") {
+        soundboard_.stop(pad);
+    }
+}
+
 // Soundboard app: decodes the sound of a pad (when it changed) and hands the pad's settings to the player.
 void Engine::load_pad(int pad) {
     const std::string base = "soundboard.page[0].pad[" + std::to_string(pad) + "].";
@@ -1427,6 +1508,8 @@ void Engine::load_pad(int pad) {
 
 nlohmann::json Engine::soundboard(const nlohmann::json& req) {
     const std::string action = req.value("action", std::string("status"));
+    if (action != "status" && apps_ && !apps_->running("sb.soundboard"))
+        return {{"ok", false}, {"error", "soundboard_file_error"}};
     if (soundboard_strip_ < 0) return {{"ok", false}, {"error", "the soundboard needs a virtual channel"}};
     const int pad = req.value("pad", -1);
     if (const auto g = store_->get("soundboard.gain"); g && g->is_number()) soundboard_.set_master_db(g->get<float>());
@@ -1443,7 +1526,11 @@ nlohmann::json Engine::soundboard(const nlohmann::json& req) {
     } else if (action != "status") {
         return {{"ok", false}, {"error", "unknown soundboard action: " + action}};
     }
-    return soundboard_.status();
+    auto result = soundboard_.status();
+    result["enabled"] = apps_ && apps_->running("sb.soundboard");
+    result["global_hotkeys"] = Hotkeys::supported();
+    result["invalid_hotkeys"] = invalid_pad_keys_;
+    return result;
 }
 
 // Replay Buffer app: "start" keeps the last seconds of a bus in memory, "save" writes them to a file, "stop" ends it.
@@ -1899,6 +1986,7 @@ void Engine::saver_loop() {
         }
         {
             std::lock_guard<std::recursive_mutex> lock(lock_);
+            if (apps_ && apps_->running("sb.soundboard") != soundboard_keys_active_) refresh_hotkeys();
             if (devices && running_.load()) update_devices(std::move(*devices));
             if (midi_reopen_.exchange(false)) open_midi();
             if (mqtt_restart_.exchange(false)) start_mqtt();

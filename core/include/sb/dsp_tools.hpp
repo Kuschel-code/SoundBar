@@ -113,7 +113,8 @@ private:
         std::array<double, kN / 2 + 1> noise{}, smooth{}, gain{};
         bool primed = false;
     };
-    void frame(Chan& c, double amount);
+    void frame(Chan& c, double amount, bool voice);
+    std::array<double, kN> real_{}, imaginary_{};
     std::array<Chan, kMaxDspChannels> ch_{};
     std::array<float, kN> window_{};
 };

@@ -2,11 +2,15 @@
 
 #include <algorithm>
 #include <cmath>
+#include <bit>
 #include <cstdint>
 #include <cstring>
 #include <fstream>
 
+#include "sb/base64.hpp"
 #include "sb/dsp.hpp"
+#include "sb/platform.hpp"
+#include "sb/sha256.hpp"
 
 namespace sb::engine {
 namespace {
@@ -15,6 +19,63 @@ std::uint32_t rd32(const unsigned char* p) { return p[0] | (p[1] << 8) | (p[2] <
 std::uint16_t rd16(const unsigned char* p) { return static_cast<std::uint16_t>(p[0] | (p[1] << 8)); }
 
 }  // namespace
+
+bool PadUpload::open(const std::filesystem::path& directory, int pad, std::string title, int rate, std::size_t frames) {
+    if (rate < 8000 || rate > 96000 || frames == 0 || frames > static_cast<std::size_t>(rate) * 180 ||
+        title.empty() || title.size() > 512 || pad < 0 || pad >= Soundboard::kPads) return false;
+    reset();
+    std::array<std::uint8_t, 16> random{};
+    if (!secure_random(random.data(), random.size())) return false;
+    std::error_code ec;
+    std::filesystem::create_directories(directory, ec);
+    if (ec) return false;
+    file_ = directory / ("pad-" + std::to_string(pad) + "-" + to_hex(random.data(), random.size()) + ".partial");
+    writer_ = std::make_unique<WavWriter>();
+    std::string error;
+    if (!writer_->open(file_, rate, 2, SampleFormat::pcm16, error)) { reset(); return false; }
+    ++number_;
+    title_ = std::move(title);
+    frames_ = frames;
+    pad_ = pad;
+    return true;
+}
+
+bool PadUpload::write(std::size_t offset, std::string_view pcm) {
+    if (!writer_ || offset != writer_->frames() || pcm.empty() || pcm.size() > 524288) return false;
+    const auto bytes = base64_decode(pcm);
+    if (!bytes || bytes->empty() || bytes->size() % 4 != 0 || bytes->size() / 4 > frames_ - offset) return false;
+    std::vector<float> samples(bytes->size() / 2);
+    for (std::size_t i = 0; i < samples.size(); ++i) {
+        const auto value = rd16(bytes->data() + i * 2);
+        samples[i] = static_cast<float>(std::bit_cast<std::int16_t>(value)) / 32768.0f;
+    }
+    const auto written = samples.size() / 2;
+    writer_->write(samples.data(), written);
+    return writer_->frames() == offset + written;
+}
+
+std::optional<std::filesystem::path> PadUpload::finish() {
+    if (!writer_ || writer_->frames() != frames_) return std::nullopt;
+    writer_.reset();
+    std::error_code ec;
+    const auto size = std::filesystem::file_size(file_, ec);
+    if (ec || size < 44 + frames_ * 4) { reset(); return std::nullopt; }
+    auto destination = file_;
+    destination.replace_extension(".wav");
+    std::filesystem::rename(file_, destination, ec);
+    if (ec) { reset(); return std::nullopt; }
+    file_.clear();
+    return destination;
+}
+
+void PadUpload::reset() {
+    writer_.reset();
+    if (!file_.empty()) {
+        std::error_code ec;
+        std::filesystem::remove(file_, ec);
+        file_.clear();
+    }
+}
 
 std::shared_ptr<const PadSound> Soundboard::load(const std::filesystem::path& file, bool peak_match, double target_peak_db) {
     auto out = std::make_shared<PadSound>();
@@ -25,7 +86,7 @@ std::shared_ptr<const PadSound> Soundboard::load(const std::filesystem::path& fi
     }
     std::vector<unsigned char> d((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
     if (d.size() < 44 || std::memcmp(d.data(), "RIFF", 4) != 0 || std::memcmp(d.data() + 8, "WAVE", 4) != 0) {
-        out->error = "only WAV files are supported for now";
+        out->error = "soundboard_file_error";
         return out;
     }
     int format = 0, channels = 0, bits = 0, rate = 0;
@@ -116,6 +177,16 @@ void Soundboard::stop(int pad) {
 }
 void Soundboard::stop_all() {
     std::lock_guard<std::mutex> lk(mutex_);
+    queue_.push_back({Command::stop_all, -1});
+}
+
+void Soundboard::forget_pads() {
+    // Drop cached clips on the control thread. Any active voice keeps its own
+    // reference until it completes the existing stop fade.
+    std::array<std::shared_ptr<const PadSound>, kPads> clips;
+    std::lock_guard<std::mutex> lk(mutex_);
+    clips.swap(sounds_);
+    queue_.clear();
     queue_.push_back({Command::stop_all, -1});
 }
 

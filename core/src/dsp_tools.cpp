@@ -31,7 +31,7 @@ void ToolsParams::copy_from(const ToolsParams& o) {
     cp(duck_on, o.duck_on); cp(duck_source, o.duck_source); cp(duck_depth, o.duck_depth); cp(duck_threshold, o.duck_threshold);
     cp(duck_attack, o.duck_attack); cp(duck_hold, o.duck_hold); cp(duck_release, o.duck_release);
     cp(loud_on, o.loud_on); cp(loud_target, o.loud_target); cp(loud_max_gain, o.loud_max_gain); cp(loud_speed, o.loud_speed);
-    cp(denoise_on, o.denoise_on); cp(denoise_amount, o.denoise_amount);
+    cp(denoise_on, o.denoise_on); cp(denoise_amount, o.denoise_amount); cp(denoise_voice, o.denoise_voice);
 }
 
 void BusToolsParams::copy_from(const BusToolsParams& o) {
@@ -252,24 +252,41 @@ void NoiseFilter::prepare(double, int) {
     for (int i = 0; i < kN; ++i) window_[static_cast<std::size_t>(i)] = static_cast<float>(std::sin(3.14159265358979323846 * (i + 0.5) / kN));  // sqrt-Hann
 }
 
-void NoiseFilter::frame(Chan& c, double amount) {
-    std::vector<double> re(kN), im(kN, 0.0);
+void NoiseFilter::frame(Chan& c, double amount, bool voice) {
+    auto& re = real_;
+    auto& im = imaginary_;
+    im.fill(0.0);
     for (int i = 0; i < kN; ++i) re[static_cast<std::size_t>(i)] = static_cast<double>(c.in[static_cast<std::size_t>(i)]) * window_[static_cast<std::size_t>(i)];
     fft_inplace(re, im);
     const double strength = 1.0 + 2.0 * amount;      // over-subtraction 1 … 3
     const double floor_gain = 0.06 + 0.5 * (1.0 - amount) * (1.0 - amount);  // a stronger setting may turn bins down further
-    for (int k = 0; k <= kN / 2; ++k) {
-        const auto ku = static_cast<std::size_t>(k);
-        const double mag = std::hypot(re[ku], im[ku]) + 1e-9;
-        if (!c.primed) { c.noise[ku] = mag; c.smooth[ku] = mag; c.gain[ku] = 1.0; }
-        c.smooth[ku] = 0.7 * c.smooth[ku] + 0.3 * mag;
-        c.noise[ku] = c.smooth[ku] < c.noise[ku] ? c.smooth[ku] : c.noise[ku] * 1.0015;  // minimum with a slow rise
+    constexpr std::size_t bins = kN / 2 + 1;
+    std::size_t rising = 0;
+    for (std::size_t k = 0; k < bins; ++k) {
+        const double magnitude = std::hypot(re[k], im[k]) + 1e-9;
+        if (!c.primed) { c.noise[k] = magnitude; c.smooth[k] = magnitude; c.gain[k] = 1.0; }
+        c.smooth[k] = 0.7 * c.smooth[k] + 0.3 * magnitude;
+        if (voice && c.smooth[k] > 1.65 * c.noise[k]) ++rising;
+    }
+    const bool broadband_rise = voice && rising > bins * 3 / 5;
+    for (std::size_t ku = 0; ku < bins; ++ku) {
+        if (c.smooth[ku] < c.noise[ku]) {
+            c.noise[ku] = c.smooth[ku];
+        } else {
+            // Voice mode follows a broadband change quickly. Narrow spectral peaks can
+            // contain voiced speech, so their noise estimate keeps the slower rise.
+            const auto lo = ku > 4 ? ku - 4 : 0;
+            const auto hi = std::min(bins - 1, ku + 4);
+            const bool peak = c.smooth[ku] > c.smooth[lo] + c.smooth[hi];
+            const double rise = broadband_rise && !peak ? 1.065 : 1.0015;
+            c.noise[ku] = voice ? std::min(c.smooth[ku], c.noise[ku] * rise) : c.noise[ku] * rise;
+        }
         double g = 1.0 - strength * c.noise[ku] / c.smooth[ku];
         g = std::clamp(g, floor_gain, 1.0);
         c.gain[ku] = 0.5 * c.gain[ku] + 0.5 * g;
         re[ku] *= c.gain[ku];
         im[ku] *= c.gain[ku];
-        if (k > 0 && k < kN / 2) { re[static_cast<std::size_t>(kN) - ku] = re[ku]; im[static_cast<std::size_t>(kN) - ku] = -im[ku]; }
+        if (ku > 0 && ku + 1 < bins) { re[static_cast<std::size_t>(kN) - ku] = re[ku]; im[static_cast<std::size_t>(kN) - ku] = -im[ku]; }
     }
     c.primed = true;
     // inverse FFT through conjugation
@@ -288,6 +305,7 @@ void NoiseFilter::process(const ToolsParams& p, float* buf, int frames, int chan
         for (auto& c : ch_) { c.fill = 0; c.primed = false; c.ready.fill(0.0f); c.tail.fill(0.0f); c.in.fill(0.0f); }
         return;
     }
+    const bool voice = p.denoise_voice.load(std::memory_order_relaxed);
     const double amount = std::clamp(p.denoise_amount.load(std::memory_order_relaxed) / 100.0, 0.0, 1.0);
     const int ch = std::min(channels, kMaxDspChannels);
     for (int i = 0; i < frames; ++i) {
@@ -298,7 +316,7 @@ void NoiseFilter::process(const ToolsParams& p, float* buf, int frames, int chan
             c.in[static_cast<std::size_t>(kHop + c.fill)] = x;
             x = y;
             if (++c.fill == kHop) {
-                frame(c, amount);
+                frame(c, amount, voice);
                 c.ready = c.next;
                 for (int j = 0; j < kHop; ++j) c.in[static_cast<std::size_t>(j)] = c.in[static_cast<std::size_t>(kHop + j)];
                 c.fill = 0;

@@ -37,10 +37,16 @@ jobs:
         shell: bash
         run: |
           mkdir -p dist/stage/bundled-apps
-          for app in sb.language-pack sb.dj; do
+          for app in sb.language-pack sb.dj sb.soundboard sb.ai-denoise; do
             source="apps/$app"
             version=$(grep -m1 -oE '^## [0-9]+\.[0-9]+\.[0-9]+[^ ]*' "$source/CHANGELOG.md" | cut -c4-)
-            python "$source/prepare.py" "build/stage-$app"
+            mkdir -p "build/stage-$app"
+            if [[ -f "$source/prepare.py" ]]; then
+              python "$source/prepare.py" "build/stage-$app"
+            elif [[ -f "$source/feature-pack" ]]; then
+              mkdir -p "build/stage-$app/ui"
+              printf 'export default {};\n' > "build/stage-$app/ui/index.js"
+            fi
             python tools/release/make_app_package.py --app "$source" --stage "build/stage-$app" --version "$version" --out "build/bundled/$app"
             cp "build/bundled/$app/"*.sbapp dist/stage/bundled-apps/
           done

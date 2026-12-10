@@ -5,7 +5,7 @@
 
 id          = "sb.ai-denoise"
 name        = "Noise Filter"
-summary     = "Reduces steady noise such as fans, hiss and room tone (spectral noise reduction; a neural network is planned)."
+summary     = "Reduces steady background noise and follows changing broadband noise in Speech mode."
 category    = "voice"
 publisher   = "SoundBar"
 license     = "see repository"
@@ -15,10 +15,9 @@ features    = ["strip.ai_denoise"]
 depends     = []
 
 [requires]
-soundbar         = ">=1.0.0-alpha.12 <2.0.0"
+soundbar         = ">=1.0.0-alpha.21 <2.0.0"
 module_abi       = 0
 control_protocol = 1
-platform         = "windows-x64"
 
 [components.ui]
 entry         = "ui/index.js"

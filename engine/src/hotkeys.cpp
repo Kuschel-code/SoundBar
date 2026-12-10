@@ -56,7 +56,7 @@ std::optional<HotkeyCombo> Hotkeys::parse(const std::string& text) {
     if (parts.empty()) return std::nullopt;
     for (std::size_t i = 0; i + 1 < parts.size(); ++i) {
         const std::string m = upper(parts[i]);
-        if (m == "CTRL" || m == "CONTROL") c.mods |= 1;
+        if (m == "CTRL" || m == "CONTROL" || m == "STRG") c.mods |= 1;
         else if (m == "ALT") c.mods |= 2;
         else if (m == "SHIFT") c.mods |= 4;
         else if (m == "WIN" || m == "META") c.mods |= 8;

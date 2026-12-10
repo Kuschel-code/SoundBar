@@ -115,6 +115,7 @@ public:
     nlohmann::json replay(const nlohmann::json& req);
     nlohmann::json auto_latency(const nlohmann::json& req);
     nlohmann::json soundboard(const nlohmann::json& req);
+    std::optional<std::filesystem::path> soundboard_preview(int pad);
     std::optional<std::string> dj_view();
     void load_pad(int pad);
     std::uint64_t cycles() const { return cycles_.load(); }
@@ -187,6 +188,11 @@ private:
     std::filesystem::path profile_dir() const;
     std::filesystem::path macro_file() const;
     void load_macros();
+    void refresh_hotkeys();
+    void soundboard_hotkey(int pad, bool down);
+    bool soundboard_keys_active_ = false;
+    static constexpr int kSoundboardHotkeyBase = 1024;
+    std::array<bool, Soundboard::kPads> invalid_pad_keys_{};
     nlohmann::json macro_trigger(int index, bool press);
     void on_volume_key(int key);
     nlohmann::json macros_ = nlohmann::json::array();
@@ -213,6 +219,8 @@ private:
     void patch_insert(std::size_t strip, bool after_effects, float* samples, int frames, int channels);
     int vasio_strip_ = -1, vasio_bus_ = -1;
     Soundboard soundboard_;
+    PadUpload pad_upload_;
+    nlohmann::json import_pad(const nlohmann::json& request, const std::string& client);
     int soundboard_strip_ = -1;                   // the last virtual strip carries the soundboard
     std::array<std::string, Soundboard::kPads> pad_loaded_;
     VideoSender video_;

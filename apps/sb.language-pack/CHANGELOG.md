@@ -2,6 +2,10 @@
 
 Format: one section `## <version>` per release; the app workflow uses it as the release text.
 
+## 1.15.0
+
+- Translate the Soundboard and Voicemeeter import controls and adaptive speech noise reduction.
+
 ## 1.14.0
 
 - Translate routing matrix filters and paging controls.

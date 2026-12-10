@@ -1,5 +1,10 @@
 # Noise Filter
 
-Reduces steady noise such as fans, hiss and room tone.
+In the details for an input channel, turn on Noise Filter and set the
+strength. **Steady noise** targets fans, hiss and room tone.
+**Speech with changing noise** follows broadband changes faster and
+preserves narrow peaks that can carry voiced speech.
 
-Channel details → Noise Filter: switch it on and set the strength. Spectral noise reduction: the noise floor of every frequency is tracked as a slowly rising minimum and bins near it are turned down. Speech and sounds that change pass; a tone that never changes is treated as noise after a few seconds. About 11 ms delay while on. A neural network (RNNoise) is planned.
+The filter uses spectral analysis and adds 512 samples of delay while active,
+about 11 ms at 48 kHz. These modes use signal processing. Neural noise reduction
+is a separate planned feature.

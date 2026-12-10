@@ -6,13 +6,18 @@
 #include <array>
 #include <atomic>
 #include <cmath>
+#include <cstdint>
 #include <filesystem>
 #include <memory>
 #include <mutex>
+#include <optional>
 #include <string>
+#include <string_view>
 #include <vector>
 
 #include <nlohmann/json.hpp>
+
+#include "sb/audio_file.hpp"
 
 namespace sb::engine {
 
@@ -29,6 +34,27 @@ struct PadSettings {
     int choke = 0;
 };
 
+// Receives PCM from a browser decoder and writes one managed WAV off the audio thread.
+class PadUpload {
+public:
+    ~PadUpload() { reset(); }
+    bool open(const std::filesystem::path& directory, int pad, std::string title, int rate, std::size_t frames);
+    bool write(std::size_t offset, std::string_view pcm);
+    std::optional<std::filesystem::path> finish();
+    void reset();
+    std::uint64_t ticket() const { return writer_ ? number_ : 0; }
+    int pad() const { return pad_; }
+    const std::string& title() const { return title_; }
+
+private:
+    std::unique_ptr<WavWriter> writer_;
+    std::filesystem::path file_;
+    std::uint64_t number_ = 0;
+    std::size_t frames_ = 0;
+    int pad_ = -1;
+    std::string title_;
+};
+
 class Soundboard {
 public:
     static constexpr int kPads = 64;
@@ -42,6 +68,7 @@ public:
     void play(int pad);
     void stop(int pad);
     void stop_all();
+    void forget_pads();
     void set_master_db(float db) { master_.store(std::pow(10.0f, db / 20.0f)); }
     void set_max_voices(int n) { max_voices_.store(std::clamp(n, 1, kMaxVoices)); }
     nlohmann::json status();
