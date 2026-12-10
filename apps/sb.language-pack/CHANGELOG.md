@@ -2,6 +2,10 @@
 
 Format: one section `## <version>` per release; the app workflow uses it as the release text.
 
+## 1.12.0
+
+- Filled out the parameter, feature and reference labels in all 30 languages. The new translations are ready for native-speaker review.
+
 ## 1.11.0
 
 - Added signal diagnostic labels and filled gaps in the equalizer vocabulary in every language.

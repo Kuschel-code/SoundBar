@@ -10,32 +10,32 @@ SoundBar is written in English. The **language pack** app (`sb.language-pack`) a
 |---|---|---|---|---|---|---|---|
 | `en` | English | English | ltr | 100 % | 100 % | 100 % | base language |
 | `zh-Hans` | Chinese (Simplified) | 简体中文 | ltr | 100 % | 100 % | 100 % | interface and app catalog; native review welcome |
-| `zh-Hant` | Chinese (Traditional) | 繁體中文 | ltr | 100 % | 9 % | 28 % | interface and app catalog; native review welcome |
-| `hi` | Hindi | हिन्दी | ltr | 100 % | 9 % | 28 % | interface and app catalog; native review welcome |
+| `zh-Hant` | Chinese (Traditional) | 繁體中文 | ltr | 100 % | 100 % | 100 % | all keys present; added translations need native review |
+| `hi` | Hindi | हिन्दी | ltr | 100 % | 100 % | 100 % | all keys present; added translations need native review |
 | `es` | Spanish | Español | ltr | 100 % | 100 % | 100 % | interface and app catalog; native review welcome |
-| `ar` | Arabic | العربية | rtl | 100 % | 9 % | 28 % | interface and app catalog; native review welcome |
+| `ar` | Arabic | العربية | rtl | 100 % | 100 % | 100 % | all keys present; added translations need native review |
 | `fr` | French | Français | ltr | 100 % | 100 % | 100 % | interface and app catalog; native review welcome |
-| `bn` | Bengali | বাংলা | ltr | 100 % | 9 % | 28 % | interface and app catalog; native review welcome |
+| `bn` | Bengali | বাংলা | ltr | 100 % | 100 % | 100 % | all keys present; added translations need native review |
 | `pt-BR` | Portuguese (Brazil) | Português (Brasil) | ltr | 100 % | 100 % | 100 % | interface and app catalog; native review welcome |
 | `ru` | Russian | Русский | ltr | 100 % | 100 % | 100 % | interface and app catalog; native review welcome |
-| `id` | Indonesian | Bahasa Indonesia | ltr | 100 % | 9 % | 28 % | interface and app catalog; native review welcome |
-| `ur` | Urdu | اردو | rtl | 100 % | 9 % | 28 % | interface and app catalog; native review welcome |
+| `id` | Indonesian | Bahasa Indonesia | ltr | 100 % | 100 % | 100 % | all keys present; added translations need native review |
+| `ur` | Urdu | اردو | rtl | 100 % | 100 % | 100 % | all keys present; added translations need native review |
 | `de` | German | Deutsch | ltr | 100 % | 100 % | 100 % | complete |
 | `ja` | Japanese | 日本語 | ltr | 100 % | 100 % | 100 % | interface and app catalog; native review welcome |
-| `mr` | Marathi | मराठी | ltr | 100 % | 9 % | 28 % | interface and app catalog; native review welcome |
-| `vi` | Vietnamese | Tiếng Việt | ltr | 100 % | 9 % | 28 % | interface and app catalog; native review welcome |
-| `te` | Telugu | తెలుగు | ltr | 100 % | 9 % | 28 % | interface and app catalog; native review welcome |
-| `ha` | Hausa | Hausa | ltr | 100 % | 9 % | 28 % | interface and app catalog; native review welcome |
-| `tr` | Turkish | Türkçe | ltr | 100 % | 9 % | 28 % | interface and app catalog; native review welcome |
-| `pa` | Punjabi | ਪੰਜਾਬੀ | ltr | 100 % | 9 % | 28 % | interface and app catalog; native review welcome |
-| `sw` | Swahili | Kiswahili | ltr | 100 % | 9 % | 28 % | interface and app catalog; native review welcome |
-| `fil` | Filipino | Filipino | ltr | 100 % | 9 % | 28 % | interface and app catalog; native review welcome |
-| `ta` | Tamil | தமிழ் | ltr | 100 % | 9 % | 28 % | interface and app catalog; native review welcome |
-| `fa` | Persian | فارسی | rtl | 100 % | 9 % | 28 % | interface and app catalog; native review welcome |
-| `ko` | Korean | 한국어 | ltr | 100 % | 9 % | 28 % | interface and app catalog; native review welcome |
-| `th` | Thai | ไทย | ltr | 100 % | 9 % | 28 % | interface and app catalog; native review welcome |
+| `mr` | Marathi | मराठी | ltr | 100 % | 100 % | 100 % | all keys present; added translations need native review |
+| `vi` | Vietnamese | Tiếng Việt | ltr | 100 % | 100 % | 100 % | all keys present; added translations need native review |
+| `te` | Telugu | తెలుగు | ltr | 100 % | 100 % | 100 % | all keys present; added translations need native review |
+| `ha` | Hausa | Hausa | ltr | 100 % | 100 % | 100 % | all keys present; added translations need native review |
+| `tr` | Turkish | Türkçe | ltr | 100 % | 100 % | 100 % | all keys present; added translations need native review |
+| `pa` | Punjabi | ਪੰਜਾਬੀ | ltr | 100 % | 100 % | 100 % | all keys present; added translations need native review |
+| `sw` | Swahili | Kiswahili | ltr | 100 % | 100 % | 100 % | all keys present; added translations need native review |
+| `fil` | Filipino | Filipino | ltr | 100 % | 100 % | 100 % | all keys present; added translations need native review |
+| `ta` | Tamil | தமிழ் | ltr | 100 % | 100 % | 100 % | all keys present; added translations need native review |
+| `fa` | Persian | فارسی | rtl | 100 % | 100 % | 100 % | all keys present; added translations need native review |
+| `ko` | Korean | 한국어 | ltr | 100 % | 100 % | 100 % | all keys present; added translations need native review |
+| `th` | Thai | ไทย | ltr | 100 % | 100 % | 100 % | all keys present; added translations need native review |
 | `it` | Italian | Italiano | ltr | 100 % | 100 % | 100 % | interface and app catalog; native review welcome |
-| `gu` | Gujarati | ગુજરાતી | ltr | 100 % | 9 % | 28 % | interface and app catalog; native review welcome |
-| `pl` | Polish | Polski | ltr | 100 % | 9 % | 28 % | interface and app catalog; native review welcome |
-| `uk` | Ukrainian | Українська | ltr | 100 % | 9 % | 28 % | interface and app catalog; native review welcome |
-| `nl` | Dutch | Nederlands | ltr | 100 % | 9 % | 28 % | interface and app catalog; native review welcome |
+| `gu` | Gujarati | ગુજરાતી | ltr | 100 % | 100 % | 100 % | all keys present; added translations need native review |
+| `pl` | Polish | Polski | ltr | 100 % | 100 % | 100 % | all keys present; added translations need native review |
+| `uk` | Ukrainian | Українська | ltr | 100 % | 100 % | 100 % | all keys present; added translations need native review |
+| `nl` | Dutch | Nederlands | ltr | 100 % | 100 % | 100 % | all keys present; added translations need native review |

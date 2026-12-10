@@ -163,16 +163,12 @@ class PackageTests(unittest.TestCase):
                         self.assertEqual(digest, entry["sha256"])
                     if "lang" in src["components"]:
                         index = json.loads(package.read("lang/languages.json"))
+                        english = json.loads((REPO_APPS.parent / "i18n/en.json").read_text(encoding="utf-8"))
                         self.assertEqual(len(index["languages"]), 30)
                         for item in index["languages"]:
                             locale = json.loads(package.read(f"lang/{item['code']}.json"))
                             self.assertEqual(locale["language"], item["code"])
-                            self.assertIn("ui.signal.input", locale["strings"])
-                            self.assertIn("param.strip[].eq.ch[].cell[].type", locale["strings"])
-                            for shipped in folders:
-                                key = "app." + shipped.name
-                                self.assertIn(key, locale["strings"])
-                                self.assertIn(key + ".summary", locale["strings"])
+                            self.assertEqual(set(locale["strings"]), set(english["strings"]), item["code"])
 
 
 class CatalogTests(unittest.TestCase):
