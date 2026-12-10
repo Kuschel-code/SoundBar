@@ -8,7 +8,7 @@ namespace {
 constexpr double kPi = 3.14159265358979323846;
 }
 
-void fft_inplace(std::vector<double>& re, std::vector<double>& im) {
+void fft_inplace(std::span<double> re, std::span<double> im) {
     const std::size_t n = re.size();
     if (n < 2 || (n & (n - 1)) != 0 || im.size() != n) return;
     for (std::size_t i = 1, j = 0; i < n; ++i) {  // bit reversal

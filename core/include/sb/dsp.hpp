@@ -74,7 +74,7 @@ struct ToolsParams {
     std::atomic<float> loud_target{-16}, loud_max_gain{12};
     std::atomic<int> loud_speed{0};
     // Noise filter (spectral noise reduction), strength 0 … 100 %
-    std::atomic<bool> denoise_on{false};
+    std::atomic<bool> denoise_on{false}, denoise_voice{false};
     std::atomic<float> denoise_amount{100};
     void copy_from(const ToolsParams& o);
 };

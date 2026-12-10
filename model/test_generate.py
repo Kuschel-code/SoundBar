@@ -107,7 +107,7 @@ class ModelIsValid(unittest.TestCase):
         board = {p.path: p for p in r["params"] if p.path.startswith("soundboard.")}
         self.assertIn("soundboard.page[].pad[].file", board)
         self.assertTrue(all(p.app == "sb.soundboard" for p in board.values()))
-        self.assertNotIn("soundboard.page[].pad[].hotkey", board)  # hotkeys are not built
+        self.assertIn("soundboard.page[].pad[].hotkey", board)
 
     def test_base_catalog_covers_model_and_interface(self):
         _, r = generate.build()

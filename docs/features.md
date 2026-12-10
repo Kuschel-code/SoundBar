@@ -54,7 +54,7 @@
 | `strip.comp` | Compressor | built in | Voicemeeter | on | PS | gsz |  |  | Dynamics compressor with a single knob and all individual parameters. |
 | `strip.gate` | Gate | built in | Voicemeeter | on | PS | gsz |  |  | Noise gate with a sidechain band-pass. |
 | `strip.denoiser` | Denoiser | built in | Voicemeeter | on | PS | gsz |  |  | Classic noise reduction, strength 0 … 10. |
-| `strip.ai_denoise` | AI noise filter | app Noise Filter | Extra | not installed | S | gsz |  |  | Local neural model (RNNoise or DeepFilterNet), strength 0 … 100 %. |
+| `strip.ai_denoise` | Noise filter | app Noise Filter | Extra | not installed | S | gsz |  |  | Spectral noise reduction with modes for steady noise and for speech with changing broadband noise. |
 | `strip.voice` | Voice modeler | built in | Voicemeeter | on | PS | gsz |  |  | Pitch and formant ±12 semitones with dry/wet. |
 | `strip.deesser` | De-esser | app Voice Tools | Extra | not installed | S | gsz |  |  | Softens harsh S sounds. |
 | `strip.expander` | Expander | app Voice Tools | Extra | not installed | – | gsz |  |  | Lowers quiet parts more gently than a gate. |

@@ -298,3 +298,34 @@ TEST_CASE("Virtual surround puts the left speaker mostly in the left ear, later 
     h2.process(p, two.data(), 100, 2);   // stereo bus: untouched
     CHECK(two[0] == 0.1f);
 }
+
+TEST_CASE("Speech noise reduction follows a broadband increase without losing a narrow signal") {
+    ToolsParams p;
+    p.denoise_on.store(true);
+    NoiseFilter steady, speech;
+    steady.prepare(fs, 1);
+    speech.prepare(fs, 1);
+    constexpr std::size_t count = 96000;
+    std::uint32_t seed = 498652u;
+    std::vector<float> unprocessed(count);
+    for (std::size_t sample = 0; sample < count; ++sample) {
+        seed = seed * 1664525u + 1013904223u;
+        const float noise = static_cast<float>(seed >> 8) / 8388608.0f - 1.0f;
+        const double time = static_cast<double>(sample) / fs;
+        const float signal = time > 1.55 && time < 1.95
+            ? static_cast<float>(0.22 * std::sin(2 * kPi * 562.5 * time)) : 0;
+        unprocessed[sample] = noise * (time < 1.0 ? 0.01f : 0.075f) + signal;
+    }
+    auto steady_output = unprocessed;
+    auto speech_output = unprocessed;
+    steady.process(p, steady_output.data(), static_cast<int>(count), 1);
+    p.denoise_voice.store(true);
+    speech.process(p, speech_output.data(), static_cast<int>(count), 1);
+    const auto energy = [](const std::vector<float>& data, std::size_t from, std::size_t to) {
+        double total = 0;
+        for (auto i = from; i < to; ++i) total += static_cast<double>(data[i]) * data[i];
+        return total;
+    };
+    CHECK(energy(speech_output, 60000, 72500) < energy(steady_output, 60000, 72500) * 0.55);
+    CHECK(energy(speech_output, 81000, 90000) > energy(unprocessed, 81000, 90000) * 0.50);
+}

@@ -160,8 +160,30 @@ void Engine::load_macros() {
     macros_ = nlohmann::json::array();
     if (const auto doc = read_json(macro_file()); doc && doc->value("format", 0) == 1 && doc->contains("buttons") && (*doc)["buttons"].is_array())
         macros_ = (*doc)["buttons"];
+    refresh_hotkeys();
+}
+
+void Engine::refresh_hotkeys() {
     std::vector<std::string> keys;
-    for (const auto& b : macros_) keys.push_back(b.value("hotkey", std::string()));
+    for (const auto& b : macros_) {
+        if (keys.size() == kSoundboardHotkeyBase) break;
+        keys.push_back(b.value("hotkey", std::string()));
+    }
+    soundboard_keys_active_ = apps_ && apps_->running("sb.soundboard");
+    invalid_pad_keys_.fill(false);
+    if (soundboard_keys_active_) {
+        keys.resize(kSoundboardHotkeyBase + Soundboard::kPads);
+        for (int pad = 0; pad < Soundboard::kPads; ++pad) {
+            const auto v = store_->get("soundboard.page[0].pad[" + std::to_string(pad) + "].hotkey");
+            if (!v || !v->is_string() || v->get_ref<const std::string&>().empty()) continue;
+            const auto& text = v->get_ref<const std::string&>();
+            const auto key = Hotkeys::parse(text);
+            if (key && (key->mods != 0 || (key->vk >= 0x70 && key->vk <= 0x87)))
+                keys[static_cast<std::size_t>(kSoundboardHotkeyBase + pad)] = text;
+            else
+                invalid_pad_keys_[static_cast<std::size_t>(pad)] = true;
+        }
+    }
     hotkeys_.set(keys);
 }
 
@@ -188,9 +210,7 @@ nlohmann::json Engine::macro(const nlohmann::json& req) {
         }
         macros_ = out;
         write_json(macro_file(), {{"format", 1}, {"buttons", macros_}});
-        std::vector<std::string> keys;
-        for (const auto& b : macros_) keys.push_back(b.value("hotkey", std::string()));
-        hotkeys_.set(keys);
+        refresh_hotkeys();
         nlohmann::json r = {{"ok", bad.empty()}, {"buttons", macros_.size()}};
         if (!bad.empty()) r["error"] = "unknown hotkeys: " + bad.dump();
         return r;

@@ -187,8 +187,8 @@ std::optional<ByteRange> byte_range(const std::string& header, std::uint64_t siz
     return ByteRange{first, std::min(last, size - 1)};
 }
 
-void send_preview(sock_t socket, const HttpRequest& req, const RecordingPreview& preview) {
-    std::ifstream input(preview.file, std::ios::binary | std::ios::ate);
+void send_preview(sock_t socket, const HttpRequest& req, const std::filesystem::path& file) {
+    std::ifstream input(file, std::ios::binary | std::ios::ate);
     const auto end = input.tellg();
     if (!input || end <= 0) {
         send_all(socket, http_response(404, "Not Found", "text/plain", "recording preview unavailable\n"));
@@ -383,7 +383,7 @@ void Server::serve(std::shared_ptr<Connection> c) {
     };
     auto handle = [&](const nlohmann::json& req, const std::string& op) {
         const bool opens_folder = op == "recorder" && req.value("action", std::string()) == "open_folder";
-        if (((opens_folder || op == "dj") && (!c->local || !c->master)) || (op == "track_edit" && !c->master)) {
+        if (((opens_folder || op == "dj" || op == "soundboard_import") && (!c->local || !c->master)) || (op == "track_edit" && !c->master)) {
             nlohmann::json reply = {{"ok", false}, {"error", "not allowed from a remote device"}};
             if (req.contains("id")) reply["id"] = req["id"];
             return reply;
@@ -543,9 +543,26 @@ void Server::serve(std::shared_ptr<Connection> c) {
         } else if (req->method != "GET" && req->method != "HEAD") {
             send_all(c->s, http_response(405, "Method Not Allowed", "text/plain", "method not allowed\n"));
         } else if (const auto preview = engine_.recording_preview(req->query_param("id"))) {
-            send_preview(c->s, *req, *preview);
+            send_preview(c->s, *req, preview->file);
         } else {
             send_all(c->s, http_response(404, "Not Found", "text/plain", "recording preview unavailable\n"));
+        }
+        return;
+    }
+
+    if (req->path == "/soundboard-preview") {
+        if (!c->local || !equal_ct(req->query_param("token"), opt_.token)) {
+            send_all(c->s, http_response(403, "Forbidden", "text/plain", "forbidden\n"));
+        } else if (req->method != "GET" && req->method != "HEAD") {
+            send_all(c->s, http_response(405, "Method Not Allowed", "text/plain", "method not allowed\n"));
+        } else {
+            const auto param = req->query_param("pad");
+            int pad = -1;
+            const auto parsed = std::from_chars(param.data(), param.data() + param.size(), pad);
+            const auto file = parsed.ec == std::errc{} && parsed.ptr == param.data() + param.size()
+                ? engine_.soundboard_preview(pad) : std::nullopt;
+            if (file) send_preview(c->s, *req, *file);
+            else send_all(c->s, http_response(404, "Not Found", "text/plain", "sound preview unavailable\n"));
         }
         return;
     }

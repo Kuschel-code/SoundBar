@@ -421,6 +421,7 @@ h3 { margin: 12px 0 4px; }
 .sb-pad.empty { opacity: .5; border-style: dashed; }
 .sb-pad.playing { box-shadow: 0 0 0 2px var(--accent), 0 0 18px var(--accent); }
 .sb-pad.sel { outline: 2px solid var(--accent); }
+.sb-pad-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 7px; margin-block-end: 8px; }
 .sb-pad-editor { margin-top: 12px; }
 @media (max-width: 580px) {
   .sb-pads { grid-template-columns: repeat(min(var(--cols, 4), 4), minmax(0, 1fr)); gap: 6px; }

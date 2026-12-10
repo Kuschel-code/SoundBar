@@ -154,6 +154,33 @@ let phase = 0;
 let macros = [{ label: 'Talk', mode: 'push', hotkey: 'Ctrl+F1', on: 'Strip(0).Mute = 0', off: 'Strip(0).Mute = 1' }, { label: 'Music down', mode: 'toggle', on: 'Bus(0).Gain = -20', off: 'Bus(0).Gain = 0', color: '#e0b050' }];
 const profiles = new Map();
 const playingPads = new Set();
+let padTicket = 0, padUpload;
+const soundboardRunning = () => appState.get('sb.soundboard')?.state === 'installed' && appState.get('sb.soundboard')?.enabled;
+const padBase = (pad) => `soundboard.page[0].pad[${pad}].`;
+function importPad(req) {
+  const error = { ok: false, error: 'soundboard_file_error' };
+  if (!soundboardRunning()) return error;
+  if (req.action === 'begin') {
+    padUpload = { ticket: ++padTicket, request: req, offset: 0 };
+    return { ok: true, ticket: padTicket };
+  }
+  if (!padUpload || padUpload.ticket !== req.ticket) return error;
+  if (req.action === 'cancel') {
+    padUpload = undefined;
+    return { ok: true };
+  }
+  if (req.action === 'chunk') {
+    if (padUpload.offset !== req.offset) return error;
+    padUpload.offset += Buffer.from(req.pcm, 'base64').length / 4;
+    return { ok: true };
+  }
+  if (req.action !== 'commit' || padUpload.offset !== padUpload.request.frames) return error;
+  const { pad, title } = padUpload.request;
+  set(padBase(pad) + 'file', 'SoundBar/Soundboard/pad-' + pad + '.wav', 'soundboard');
+  set(padBase(pad) + 'label', title, 'soundboard');
+  padUpload = undefined;
+  return { ok: true };
+}
 let testDev = null;
 const rec = { on: false, t0: 0, take: 0, seconds: 0 };
 const newDeck = () => ({ title: '', bpm: 0, speed: 1, duration: 0, seconds: 0, playing: false, cue: 0, volume: 1, waveform: [], at: Date.now() });
@@ -271,8 +298,8 @@ function recorderState() {
     file: rec.take ? `Documents/SoundBar/Recordings/SoundBar_mock_${rec.take}.wav` : '' };
 }
 
-function demoRecording() {
-  const rate = 16000, frames = rate * Math.max(1, Math.ceil(rec.seconds));
+function demoRecording(seconds = rec.seconds) {
+  const rate = 16000, frames = rate * Math.max(1, Math.ceil(seconds));
   const wave = Buffer.alloc(44 + frames * 2);
   wave.write('RIFF', 0);
   wave.writeUInt32LE(wave.length - 8, 4);
@@ -388,11 +415,12 @@ function handle(req, client) {
         ...(req.thumb ? { thumb: cover(sessions[0].track) } : {}) };
     }
     case 'app_icon': return { ...r, icon: '' };
+    case 'soundboard_import': return { ...r, ...importPad(req) };
     case 'soundboard': {
       if (req.action === 'play' && get(`soundboard.page[0].pad[${req.pad}].file`)) playingPads.add(req.pad);
       if (req.action === 'stop') playingPads.delete(req.pad);
       if (req.action === 'stop_all') playingPads.clear();
-      return { ...r, playing: [...playingPads], errors: {} };
+      return { ...r, playing: [...playingPads], errors: {}, enabled: soundboardRunning(), global_hotkeys: true };
     }
     case 'dj': return { ...r, ...djRequest(req, client) };
     case 'meters': {
@@ -455,10 +483,16 @@ function handle(req, client) {
     case 'app_remove':
       appState.delete(req.app);
       if (req.app === 'sb.dj') closeDj();
+      if (req.app === 'sb.soundboard') {
+        playingPads.clear();
+        padUpload = undefined;
+        for (const key of values.keys()) if (key.startsWith('soundboard.')) set(key, specDefault(key), 'app-remove');
+      }
       return r;
     case 'app_enable':
       appState.set(req.app, { ...appState.get(req.app), enabled: !!req.enabled });
       if (req.app === 'sb.dj' && !req.enabled) closeDj();
+      if (req.app === 'sb.soundboard' && !req.enabled) playingPads.clear();
       return r;
     default: return { ...r, ok: false, error: 'unknown op: ' + req.op };
   }
@@ -474,10 +508,13 @@ const server = createServer((req, res) => {
     res.end(readFileSync(join(ROOT, 'apps', 'sb.dj', 'ui', 'index.mjs')));
     return;
   }
-  if (url.pathname === '/recording-preview') {
+  if (['/recording-preview', '/soundboard-preview'].includes(url.pathname)) {
     if (url.searchParams.get('token') !== TOKEN) { res.writeHead(403).end(); return; }
-    if (!recorderState().preview || url.searchParams.get('id') !== recorderState().preview) { res.writeHead(404).end(); return; }
-    const wave = demoRecording();
+    const pad = url.pathname === '/soundboard-preview';
+    const available = pad ? soundboardRunning() && get(padBase(Number(url.searchParams.get('pad'))) + 'file') :
+      recorderState().preview && url.searchParams.get('id') === recorderState().preview;
+    if (!available) { res.writeHead(404).end(); return; }
+    const wave = demoRecording(pad ? 5 : rec.seconds);
     const headers = { 'Content-Type': 'audio/wav', 'Accept-Ranges': 'bytes', 'Cache-Control': 'no-store' };
     const range = req.headers.range;
     if (range) {

@@ -1,5 +1,10 @@
 # Voicemeeter Import
 
-Import supported settings from a Voicemeeter XML file and review unmapped values.
+Open Settings → General → Voicemeeter Import and choose the XML file.
+SoundBar lists the proposed assignments before you apply them. Review the
+strip and bus indices, then select **Apply**. The result counts the applied
+settings and lists values the engine could not map. Keep the original file
+and check device assignments on the console.
 
-Settings → General → Voicemeeter Import: choose the XML file. Every strip or bus element becomes assignments such as `Strip(0).Gain = -3`, which SoundBar maps onto its own parameters; the result shows how many were taken over and lists the rest. Best effort: the exact file format was not available when this was written.
+A real Voicemeeter Potato settings export is still needed to verify the
+mappings against that version.

@@ -16,3 +16,9 @@ test('strips and buses become Voicemeeter-style assignments', () => {
   const { lines } = scriptFromXml('<x/>');
   assert.deepEqual(lines, ['Strip(0).Gain = -3', 'Strip(0).Mute = 1', 'Bus(1).Gain = 2']);
 });
+
+test('rejects document type declarations before reading any assignments', () => {
+  const result = scriptFromXml('<!DOCTYPE Mixer [<!ENTITY note "Untrusted">]><Mixer/>');
+  assert.equal(result.error, 'invalid_file');
+  assert.deepEqual(result.lines, []);
+});

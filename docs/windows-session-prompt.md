@@ -50,7 +50,7 @@ Important rules: never touch or print the private release key; no downloads with
 
 ## Checklist for 1.0.0-alpha.12
 
-12. **Soundboard:** install the app; the Soundboard page appears. With "Settings" on, pick a WAV file for a pad (Browse); click the pad: the sound plays through the **last virtual channel**, so route that channel to A1/B1. Check modes (restart, hold, loop), fades and the stop button. Only WAV works; other formats show an error.
+12. **Soundboard:** install the app; the Soundboard page appears. With "Settings" on, pick a WAV file for a pad (Browse); click the pad: the sound plays through the **last virtual channel**, so route that channel to A1/B1. Check modes (restart, hold, loop), fades and the stop button. On alpha.21 or later, import MP3 and FLAC, preview the selected pad, and try a global shortcut including hold mode. Remove and reinstall the Soundboard package and confirm that imported clips are removed while source files remain.
 13. **Noise Filter:** channel details → Noise Filter on: fan/hiss noise should go down, speech should pass (about 11 ms delay).
 14. **Virtual surround:** Headphones app → on a bus with 6 or 8 channels switch "HRTF" on: the 5.1/7.1 signal becomes stereo with spatial impression. Only the built-in head model; SOFA files are not read.
 15. **Voicemeeter Import:** Settings → General: choose a Voicemeeter settings XML; see how many assignments were taken over. If the real file format differs, send me a file.

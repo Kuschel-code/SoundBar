@@ -5,12 +5,13 @@
 #include <array>
 #include <atomic>
 #include <cstddef>
+#include <span>
 #include <vector>
 
 namespace sb {
 
 // n must be a power of two (≥ 2). In place, interleaved re/im as two arrays.
-void fft_inplace(std::vector<double>& re, std::vector<double>& im);
+void fft_inplace(std::span<double> re, std::span<double> im);
 
 // Level in dBFS of `bands` log-spaced bands between 20 Hz and min(20 kHz, fs/2) from the newest `n` samples.
 std::vector<float> spectrum_bands_db(const float* x, std::size_t n, double fs, int bands);

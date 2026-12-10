@@ -332,9 +332,10 @@ hold      = { type = "float", unit = "ms", def = 300, range = [0, 5000], hard = 
 release   = { type = "float", unit = "ms", def = 500, range = [10, 10000], hard = [1, 60000], step = 10, scale = "sqrt", name = "Release" }
 
 [strip.ai_denoise]
-_name = "AI noise filter"
+_name = "Noise filter"
 _feat = "strip.ai_denoise"
 on     = { type = "bool", def = false, name = "On" }
+mode   = { type = "enum", values = { steady = "Steady noise", voice = "Speech with changing noise" }, def = "steady", name = "Reduction mode" }
 amount = { type = "float", unit = "%", def = 100, range = [0, 100], step = 1, smooth = 50, name = "Strength" }
 
 [strip.deesser]
@@ -659,8 +660,10 @@ name = { type = "string", def = "Page {n}", name = "Name" }
 [soundboard.page.pad]
 _name = "Pad"
 _array = { count = 16, max = 64 }
-file     = { type = "path", def = "", name = "Sound file", note = "WAV (PCM or float, up to 8 channels)" }
+file     = { type = "path", def = "", name = "Sound file", note = "Browse a WAV path or import a supported audio file from the Soundboard page." }
 label    = { type = "string", def = "", name = "Label", note = "empty = file name" }
+import_label = { type = "string", def = "", name = "Imported file name" }
+hotkey   = { type = "string", def = "", name = "Pad hotkey", note = "Windows global hotkey, for example Ctrl+Alt+F1." }
 color    = { type = "color", def = "", name = "Color" }
 mode     = { type = "enum", values = { restart = "once, restart", overlap = "once, overlap", toggle = "Start/stop", hold = "while held", loop = "Loop" }, def = "restart", name = "Play mode" }
 gain     = { type = "float", unit = "dB", def = 0, range = [-60, 12], hard = [-144, 24], step = 0.1, fine = 0.01, scale = "fader", smooth = 10, name = "Level" }
