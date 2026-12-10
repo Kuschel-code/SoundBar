@@ -507,7 +507,7 @@ function deviceChecker(scope, ctx) {
   const tone = h('input', { type: 'number', class: 'sb-in sb-mono', value: 1000, min: 20, max: 20000, step: 1, 'aria-label': t('ui.checker.tone') });
   const status = h('div', { class: 'sb-hint', role: 'status' });
   const meters = h('div', { class: 'sb-check-meters' });
-  let timer = null;
+  let timer = null, disposed = false;
   const stop = async () => {
     clearInterval(timer);
     timer = null;
@@ -519,15 +519,23 @@ function deviceChecker(scope, ctx) {
   };
   const run = h('button', { type: 'button', class: 'sb-btn', 'data-setting': 'device.check', 'aria-pressed': 'false', onclick: async () => {
     if (timer) { stop(); return; }
+    if (ctx.deviceCheckStarting) return;
     if (!sel.value) { sel.focus(); return; }
     const [dir, ...rest] = sel.value.split('|');
-    const r = await conn.request('device_test', { action: 'start', dir, device: rest.join('|'), tone_hz: Number(tone.value) || 1000, level_db: -20 });
+    run.disabled = ctx.deviceCheckStarting = true;
+    let r;
+    try {
+      r = await conn.request('device_test', { action: 'start', dir, device: rest.join('|'), tone_hz: Number(tone.value) || 1000, level_db: -20 });
+      if (disposed && r.ok) await conn.request('device_test', { action: 'stop' });
+    } finally { run.disabled = ctx.deviceCheckStarting = false; }
+    if (disposed) return;
     if (!r.ok) { status.textContent = r.error || ''; return; }
     run.textContent = t('ui.checker.stop');
     run.setAttribute('aria-pressed', 'true');
     status.textContent = t(dir === 'in' ? 'ui.checker.listening' : 'ui.checker.playing', { device: r.device, rate: r.sample_rate, channels: r.channels });
     timer = setInterval(async () => {
       const s = await conn.request('device_test', { action: 'status' });
+      if (disposed || !timer) return;
       if (!s.running) { stop(); return; }
       meters.replaceChildren(...(s.peaks || []).map((db, i) => {
         const pct = Math.max(0, Math.min(100, (db + 60) / 60 * 100));
@@ -536,7 +544,10 @@ function deviceChecker(scope, ctx) {
       }));
     }, 150);
   } }, t('ui.checker.start'));
-  scope.add(() => { if (timer) { clearInterval(timer); conn.request('device_test', { action: 'stop' }); } });
+  scope.add(() => {
+    disposed = true;
+    if (timer) { clearInterval(timer); conn.request('device_test', { action: 'stop' }); }
+  });
   return group(t('ui.checker.title'), h('p', { class: 'sb-hint' }, t('ui.checker.hint')),
     row(t('ui.checker.device'), sel), row(t('ui.checker.tone'), tone), h('div', { class: 'sb-learn' }, run), status, meters);
 }

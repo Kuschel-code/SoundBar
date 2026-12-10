@@ -18,6 +18,7 @@
   "app.sb.bass-shaker.summary": "시뮬레이터용 촉각 트랜스듀서를 위한 로우패스, 컴프레서, 딜레이 보정이 있는 버스 유형.",
   "app.sb.device-checker": "장치 검사기",
   "app.sb.device-checker.summary": "모든 SoundBar 가상 장치의 드라이버 상태와 형식을 보여 주고 형식을 변경합니다.",
+  "app.sb.ducking": "자동 볼륨 감소",
   "app.sb.ducking.summary": "마이크에 말소리가 들어오면 음악이나 게임 소리를 자동으로 줄입니다.",
   "app.sb.headphones": "헤드폰",
   "app.sb.headphones.summary": "크로스피드, AutoEQ 가져오기 및 머리 모델을 이용한 가상 5.1/7.1 서라운드.",

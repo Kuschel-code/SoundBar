@@ -18,6 +18,7 @@
   "app.sb.bass-shaker.summary": "Typ szyny z filtrem dolnoprzepustowym, kompresorem i kompensacją opóźnienia dla przetworników dotykowych w symulatorach.",
   "app.sb.device-checker": "Sprawdzanie urządzeń",
   "app.sb.device-checker.summary": "Pokazuje wszystkie wirtualne urządzenia SoundBar ze stanem sterownika i formatem oraz zmienia format.",
+  "app.sb.ducking": "Automatyczne ściszanie",
   "app.sb.ducking.summary": "Automatycznie ścisza muzykę lub grę, gdy tylko mówi mikrofon.",
   "app.sb.headphones": "Słuchawki",
   "app.sb.headphones.summary": "Crossfeed, import AutoEQ i wirtualny dźwięk 5.1/7.1 z modelem głowy.",

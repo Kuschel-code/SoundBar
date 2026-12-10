@@ -18,6 +18,7 @@
   "app.sb.bass-shaker.summary": "Bustype met laagdoorlaatfilter, compressor en vertragingscompensatie voor tactiele transducers in simulators.",
   "app.sb.device-checker": "Apparaatcontrole",
   "app.sb.device-checker.summary": "Toont alle virtuele SoundBar-apparaten met stuurprogrammastatus en indeling, en wijzigt de indeling.",
+  "app.sb.ducking": "Automatisch dempen",
   "app.sb.ducking.summary": "Zet muziek of game automatisch zachter zodra de microfoon spreekt.",
   "app.sb.headphones": "Koptelefoon",
   "app.sb.headphones.summary": "Crossfeed, AutoEQ-import en virtueel 5.1/7.1-surroundgeluid met een hoofdmodel.",

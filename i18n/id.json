@@ -18,6 +18,7 @@
   "app.sb.bass-shaker.summary": "Jenis bus dengan low-pass, kompresor, dan kompensasi tunda untuk transduser taktil di simulator.",
   "app.sb.device-checker": "Pemeriksa perangkat",
   "app.sb.device-checker.summary": "Menampilkan semua perangkat virtual SoundBar beserta status driver dan formatnya, serta mengubah formatnya.",
+  "app.sb.ducking": "Peredaman otomatis",
   "app.sb.ducking.summary": "Menurunkan musik atau suara game secara otomatis begitu mikrofon berbicara.",
   "app.sb.headphones": "Headphone",
   "app.sb.headphones.summary": "Crossfeed, impor AutoEQ, dan surround virtual 5.1/7.1 dengan model kepala.",

@@ -18,6 +18,7 @@
   "app.sb.bass-shaker.summary": "Aina ya basi yenye low-pass, kibana na fidia ya ucheleweshaji kwa vitikisa mguso katika viigaji.",
   "app.sb.device-checker": "Kikagua vifaa",
   "app.sb.device-checker.summary": "Huonyesha vifaa vyote pepe vya SoundBar pamoja na hali ya kiendeshi na umbizo, na hubadilisha umbizo.",
+  "app.sb.ducking": "Kupunguza sauti kiotomatiki",
   "app.sb.ducking.summary": "Hupunguza muziki au sauti ya mchezo kiotomatiki mara tu kipaza sauti kinapozungumza.",
   "app.sb.headphones": "Vipokea sauti",
   "app.sb.headphones.summary": "Crossfeed, kuingiza AutoEQ na sauti pepe ya kuzunguka ya 5.1/7.1 kwa kutumia modeli ya kichwa.",

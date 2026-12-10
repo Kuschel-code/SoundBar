@@ -18,6 +18,7 @@
   "app.sb.bass-shaker.summary": "Uri ng bus na may low-pass, compressor at delay compensation para sa tactile transducer sa simulator.",
   "app.sb.device-checker": "Device Checker",
   "app.sb.device-checker.summary": "Ipinapakita ang lahat ng virtual na device ng SoundBar kasama ang estado ng driver at format, at binabago ang format.",
+  "app.sb.ducking": "Awtomatikong paghina",
   "app.sb.ducking.summary": "Awtomatikong hinihinaan ang musika o laro kapag nagsalita ang mikropono.",
   "app.sb.headphones": "Headphones",
   "app.sb.headphones.summary": "Crossfeed, pag-import ng AutoEQ at virtual na 5.1/7.1 surround gamit ang modelo ng ulo.",

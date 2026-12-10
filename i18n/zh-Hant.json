@@ -18,6 +18,7 @@
   "app.sb.bass-shaker.summary": "一種匯流排類型，具低通、壓縮器與延遲補償，用於模擬器中的觸覺震動器。",
   "app.sb.device-checker": "裝置檢查器",
   "app.sb.device-checker.summary": "顯示所有 SoundBar 虛擬裝置的驅動程式狀態與格式，並可變更格式。",
+  "app.sb.ducking": "自動閃避",
   "app.sb.ducking.summary": "麥克風一開口，就自動降低音樂或遊戲聲音。",
   "app.sb.headphones": "耳機",
   "app.sb.headphones.summary": "交叉饋送、AutoEQ 匯入，以及使用頭部模型的虛擬 5.1/7.1 環繞音效。",

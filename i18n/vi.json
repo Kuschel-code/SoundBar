@@ -18,6 +18,7 @@
   "app.sb.bass-shaker.summary": "Loại bus có lọc thông thấp, bộ nén và bù trễ cho bộ rung xúc giác trong trình mô phỏng.",
   "app.sb.device-checker": "Trình kiểm tra thiết bị",
   "app.sb.device-checker.summary": "Hiển thị mọi thiết bị ảo SoundBar cùng trạng thái trình điều khiển và định dạng, và cho phép đổi định dạng.",
+  "app.sb.ducking": "Tự động giảm âm lượng",
   "app.sb.ducking.summary": "Tự động giảm nhạc hoặc âm thanh trò chơi ngay khi micro có tiếng nói.",
   "app.sb.headphones": "Tai nghe",
   "app.sb.headphones.summary": "Crossfeed, nhập AutoEQ và âm thanh vòm ảo 5.1/7.1 bằng mô hình đầu.",

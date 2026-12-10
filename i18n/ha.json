@@ -18,6 +18,7 @@
   "app.sb.bass-shaker.summary": "Nau'in bas mai low-pass, matsewa da gyaran jinkiri don na'urorin girgiza a cikin na'urorin kwaikwayo.",
   "app.sb.device-checker": "Mai duba na'urori",
   "app.sb.device-checker.summary": "Yana nuna duk na'urorin kama-da-wane na SoundBar tare da yanayin direba da tsari, kuma yana canza tsarin.",
+  "app.sb.ducking": "Rage sautin baya ta atomatik",
   "app.sb.ducking.summary": "Yana rage kiɗa ko sautin wasa ta atomatik da zarar makirufo ya fara magana.",
   "app.sb.headphones": "Belun kunne",
   "app.sb.headphones.summary": "Crossfeed, shigo da AutoEQ da sautin kewaye na 5.1/7.1 ta samfurin kai.",

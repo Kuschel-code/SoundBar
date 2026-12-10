@@ -1283,7 +1283,7 @@
   "ui.console.modules": "Module",
   "ui.console.mono": "Mono",
   "ui.console.more": "Mehr: Sends, 3-Band-EQ, Karaoke, Stimme, Intellipan",
-  "ui.console.mute": "Mute",
+  "ui.console.mute": "Stumm",
   "ui.console.no_device": "Kein Gerät",
   "ui.console.no_signal": "Kein Signal",
   "ui.console.outputs_a": "Ausgänge A",

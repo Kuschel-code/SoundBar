@@ -18,6 +18,7 @@
   "app.sb.bass-shaker.summary": "Simülatörlerdeki dokunsal dönüştürücüler için alçak geçiren, kompresör ve gecikme dengelemeli bus türü.",
   "app.sb.device-checker": "Aygıt denetleyicisi",
   "app.sb.device-checker.summary": "Tüm sanal SoundBar aygıtlarını sürücü durumu ve biçimiyle gösterir, biçimi değiştirir.",
+  "app.sb.ducking": "Otomatik ses kısma",
   "app.sb.ducking.summary": "Mikrofon konuşmaya başlar başlamaz müziği veya oyun sesini otomatik olarak kısar.",
   "app.sb.headphones": "Kulaklık",
   "app.sb.headphones.summary": "Çapraz besleme, AutoEQ içe aktarma ve kafa modeliyle sanal 5.1/7.1 çevresel ses.",

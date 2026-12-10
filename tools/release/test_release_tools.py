@@ -169,6 +169,10 @@ class PackageTests(unittest.TestCase):
                             self.assertEqual(locale["language"], item["code"])
                             self.assertIn("ui.signal.input", locale["strings"])
                             self.assertIn("param.strip[].eq.ch[].cell[].type", locale["strings"])
+                            for shipped in folders:
+                                key = "app." + shipped.name
+                                self.assertIn(key, locale["strings"])
+                                self.assertIn(key + ".summary", locale["strings"])
 
 
 class CatalogTests(unittest.TestCase):
