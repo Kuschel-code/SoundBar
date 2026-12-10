@@ -511,10 +511,11 @@ server.on('upgrade', (req, sock) => {
   const client = { sock, subs: [] };
   clients.add(client);
   let buf = Buffer.alloc(0);
+  let fragments = [];
   sock.on('data', (d) => {
     buf = Buffer.concat([buf, d]);
     while (buf.length >= 2) {
-      const op = buf[0] & 15;
+      const op = buf[0] & 15, final = (buf[0] & 128) !== 0;
       let len = buf[1] & 127, off = 2;
       if (len === 126) { if (buf.length < 4) return; len = buf.readUInt16BE(2); off = 4; }
       else if (len === 127) { if (buf.length < 10) return; len = Number(buf.readBigUInt64BE(2)); off = 10; }
@@ -523,9 +524,14 @@ server.on('upgrade', (req, sock) => {
       const payload = Buffer.from(buf.subarray(off + 4, off + 4 + len).map((b, i) => b ^ mask[i % 4]));
       buf = buf.subarray(off + 4 + len);
       if (op === 8) { sock.end(); return; }
-      if (op !== 1) continue;
+      if (op !== 1 && op !== 0) continue;
+      if (op === 1) fragments = [];
+      fragments.push(payload);
+      if (!final) continue;
+      const message = Buffer.concat(fragments);
+      fragments = [];
       let req;
-      try { req = JSON.parse(payload.toString()); } catch { continue; }
+      try { req = JSON.parse(message.toString()); } catch { continue; }
       sock.write(frame(JSON.stringify(handle(req, client))));
     }
   });
