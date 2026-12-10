@@ -5,8 +5,8 @@
  "strings": {
   "app.sb.ab-compare": "A/B ஒப்பீடு",
   "app.sb.ab-compare.summary": "சமனாக்கியின் இரண்டு அமைப்புகளைச் சேமித்து ஒப்பிடுங்கள்.",
-  "app.sb.ai-denoise": "AI இரைச்சல் வடிகட்டி",
-  "app.sb.ai-denoise.summary": "உள்ளூர் நரம்பியல் வலையமைப்பால் மின்விசிறி, விசைப்பலகை, அறை இரைச்சலை நீக்குகிறது (RNNoise, விருப்பமாக DeepFilterNet).",
+  "app.sb.ai-denoise": "இரைச்சல் வடிகட்டி",
+  "app.sb.ai-denoise.summary": "நிறமாலை வடிகட்டல் மூலம் மின்விசிறி, சீற்றம், அறையின் பின்னணி போன்ற நிலையான இரைச்சலைக் குறைக்கிறது.",
   "app.sb.analyzer": "பகுப்பாய்வி",
   "app.sb.analyzer.summary": "முதல் 16 வெளியீட்டு பஸ்களுக்கான நிறமாலை மற்றும் ஸ்பெக்ட்ரோகிராம்.",
   "app.sb.app-routing": "பயன்பாட்டு வழிச்செலுத்தல்",
@@ -18,6 +18,7 @@
   "app.sb.bass-shaker.summary": "சிமுலேட்டர்களில் தொடு அதிர்வுக் கருவிகளுக்கான லோ-பாஸ், அமுக்கி, தாமத ஈடுசெய்தலுடன் பஸ் வகை.",
   "app.sb.device-checker": "சாதனச் சரிபார்ப்பி",
   "app.sb.device-checker.summary": "அனைத்து மெய்நிகர் SoundBar சாதனங்களையும் இயக்கி நிலை, வடிவத்துடன் காட்டி வடிவத்தை மாற்றுகிறது.",
+  "app.sb.ducking": "தானியங்கி ஒலிக் குறைப்பு",
   "app.sb.ducking.summary": "ஒலிவாங்கி பேசத் தொடங்கியதும் இசை அல்லது விளையாட்டு ஒலியைத் தானாகக் குறைக்கிறது.",
   "app.sb.headphones": "ஹெட்ஃபோன்கள்",
   "app.sb.headphones.summary": "கிராஸ்ஃபீட், AutoEQ இறக்குமதி மற்றும் தலை மாதிரியுடன் மெய்நிகர் 5.1/7.1 சரவுண்ட்.",
@@ -409,6 +410,22 @@
   "ui.welcome.scan_title": "SoundBar உங்கள் கணினியில் கண்டறிந்தவை",
   "ui.welcome.strips_desc": "கிளாசிக் கன்சோல்: சேனல்கள் அருகருகே, பஸ்கள் வலப்புறம்.",
   "ui.welcome.tagline": "உங்கள் கணினியின் அனைத்து ஒலிகளும் ஒரே மிக்சரில்: வழிநடத்துங்கள், வடிவமையுங்கள், விரும்பிய இடத்துக்கு அனுப்புங்கள்.",
-  "ui.welcome.title": "SoundBar-க்கு வரவேற்கிறோம்"
+  "ui.welcome.title": "SoundBar-க்கு வரவேற்கிறோம்",
+  "ui.signal.input": "உள்ளீட்டுச் சமிக்ஞை",
+  "ui.signal.pre_fader": "ஃபேடருக்கு முன்",
+  "ui.signal.post_fader": "ஃபேடருக்குப் பின்",
+  "ui.signal.other_solo": "மற்றொரு உள்ளீடு சோலோவில் உள்ளது",
+  "param.strip[].eq.ch[].cell[].freq": "அதிர்வெண்",
+  "param.strip[].eq.ch[].cell[].gain": "ஆதாயம்",
+  "param.strip[].eq.ch[].cell[].q": "தரக் காரணி (Q)",
+  "param.strip[].eq.ch[].cell[].slope": "சாய்வு",
+  "param.strip[].eq.ch[].cell[].type": "வடிகட்டி வகை",
+  "enum.strip[].eq.ch[].cell[].type.bp": "பட்டை அனுப்பி",
+  "enum.strip[].eq.ch[].cell[].type.hp": "உயர் அலை அனுப்பி",
+  "enum.strip[].eq.ch[].cell[].type.hshelf": "உயர் ஷெல்ஃப்",
+  "enum.strip[].eq.ch[].cell[].type.lp": "குறை அலை அனுப்பி",
+  "enum.strip[].eq.ch[].cell[].type.lshelf": "குறை ஷெல்ஃப்",
+  "enum.strip[].eq.ch[].cell[].type.notch": "நாட்ச்",
+  "enum.strip[].eq.ch[].cell[].type.peak": "பெல்"
  }
 }

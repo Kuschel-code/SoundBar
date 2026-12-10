@@ -73,9 +73,28 @@ def main() -> None:
                     assert any(app['id'] == 'sb.language-pack' for app in request('apps')['apps'])
                     language = request('app_install', app='sb.language-pack')
                     assert language['ok'], language
+                    pack_dir = scratch / 'apps/sb.language-pack'
+                    app = next(app for app in request('apps')['apps'] if app['id'] == 'sb.language-pack')
+                    lang_dir = pack_dir / app['installed'] / 'lang'
+                    locales = json.loads((lang_dir / 'languages.json').read_text(encoding='utf-8'))['languages']
+                    assert len(locales) == 30
+                    for locale in locales:
+                        code = locale['code']
+                        translated = request('i18n', language=code)
+                        assert translated['language'] == code, translated.get('problems')
+                        assert translated['rtl'] == (locale['direction'] == 'rtl'), code
+                        expected = json.loads((lang_dir / f'{code}.json').read_text(encoding='utf-8'))['strings']
+                        for key in ('ui.signal.input', 'param.strip[].eq.ch[].cell[].type', 'ui.nav.apps'):
+                            assert translated['strings'][key] == expected[key], (code, key)
+                    assert request('app_enable', app='sb.language-pack', enabled=False)['ok']
+                    assert request('i18n', language='de')['language'] == 'en'
+                    assert request('app_enable', app='sb.language-pack', enabled=True)['ok']
                     assert request('i18n', language='de')['language'] == 'de'
                     assert request('app_remove', app='sb.language-pack')['ok']
+                    assert not pack_dir.exists()
                     assert request('i18n', language='de')['language'] == 'en'
+                    assert request('app_install', app='sb.language-pack')['ok']
+                    assert request('i18n', language='de')['language'] == 'de'
                     assert request('command', name='shutdown')['ok']
             assert process.wait(timeout=10) == 0
         finally:

@@ -3,9 +3,10 @@
  "language": "ru",
  "status": "interface and app catalog; native review welcome",
  "strings": {
+  "app.sb.ai-denoise.summary": "Спектральный фильтр снижает постоянный шум: гул вентиляторов, шипение и шум помещения.",
   "app.sb.ab-compare": "Сравнение A/B",
   "app.sb.ab-compare.summary": "Сохраняйте и сравнивайте две настройки эквалайзера.",
-  "app.sb.ai-denoise": "Шумоподавление",
+  "app.sb.ai-denoise": "Фильтр шума",
   "app.sb.analyzer": "Анализатор",
   "app.sb.analyzer.summary": "Спектр и спектрограмма для первых 16 выходных шин.",
   "app.sb.app-routing": "Маршрутизация приложений",
@@ -1480,6 +1481,10 @@
   "ui.welcome.scan_title": "Вот что SoundBar нашёл на вашем ПК",
   "ui.welcome.strips_desc": "Классический пульт: каналы рядом, шины справа.",
   "ui.welcome.tagline": "Все звуки вашего ПК в одном микшере: направляйте, обрабатывайте и отправляйте куда угодно.",
-  "ui.welcome.title": "Добро пожаловать в SoundBar"
+  "ui.welcome.title": "Добро пожаловать в SoundBar",
+  "ui.signal.input": "Входной сигнал",
+  "ui.signal.pre_fader": "До фейдера",
+  "ui.signal.post_fader": "После фейдера",
+  "ui.signal.other_solo": "Другой вход в режиме соло"
  }
 }

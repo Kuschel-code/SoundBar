@@ -72,9 +72,13 @@ std::vector<std::string> AppManager::start() {
 
 void AppManager::stop() {
     stopping_.store(true);
-    for (auto& w : workers_)
+    std::vector<std::thread> workers;
+    {
+        std::lock_guard<std::mutex> lk(mutex_);
+        workers.swap(workers_);
+    }
+    for (auto& w : workers)
         if (w.joinable()) w.join();
-    workers_.clear();
     std::lock_guard<std::mutex> lk(mutex_);
     if (host_) host_->stop_all();
 }
@@ -204,6 +208,7 @@ fs::path AppManager::bundled_package(const std::string& id) const {
 std::string AppManager::install(const std::string& id) {
     {
         std::lock_guard<std::mutex> lk(mutex_);
+        if (stopping_.load()) return "the App Manager is shutting down";
         if (busy_.count(id) != 0) return {};
         const std::string prefix = id + ": ";
         std::erase_if(last_errors_, [&](const auto& e) { return e.starts_with(prefix); });
@@ -224,8 +229,13 @@ std::string AppManager::install(const std::string& id) {
         if (!catalog_) return catalog_error_.empty() ? "the catalog has not been loaded" : catalog_error_;
         if (!ca) return "app not in the catalog: " + id;
         busy_.insert(id);
+        try {
+            workers_.emplace_back([this, id] { worker(id); });
+        } catch (const std::exception& e) {
+            busy_.erase(id);
+            return e.what();
+        }
     }
-    workers_.emplace_back([this, id] { worker(id); });
     return {};
 }
 

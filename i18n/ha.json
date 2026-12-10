@@ -5,8 +5,8 @@
  "strings": {
   "app.sb.ab-compare": "Kwatanta A/B",
   "app.sb.ab-compare.summary": "Ajiye saitunan daidaita sauti biyu ka kwatanta su.",
-  "app.sb.ai-denoise": "Matatar hayaniya ta AI",
-  "app.sb.ai-denoise.summary": "Yana cire hayaniyar fanka, madannai da ɗaki da hanyar sadarwar jijiya ta gida (RNNoise, zaɓin DeepFilterNet).",
+  "app.sb.ai-denoise": "Tace hayaniya",
+  "app.sb.ai-denoise.summary": "Yana rage hayaniya mai ɗorewa kamar ta fanka, ƙara mai raɗaɗi da hayaniyar ɗaki ta hanyar tace mitoci.",
   "app.sb.analyzer": "Mai bincike",
   "app.sb.analyzer.summary": "Bakan sauti da hotonsa ga bas ɗin fitarwa 16 na farko.",
   "app.sb.app-routing": "Jagorar manhaja",
@@ -18,6 +18,7 @@
   "app.sb.bass-shaker.summary": "Nau'in bas mai low-pass, matsewa da gyaran jinkiri don na'urorin girgiza a cikin na'urorin kwaikwayo.",
   "app.sb.device-checker": "Mai duba na'urori",
   "app.sb.device-checker.summary": "Yana nuna duk na'urorin kama-da-wane na SoundBar tare da yanayin direba da tsari, kuma yana canza tsarin.",
+  "app.sb.ducking": "Rage sautin baya ta atomatik",
   "app.sb.ducking.summary": "Yana rage kiɗa ko sautin wasa ta atomatik da zarar makirufo ya fara magana.",
   "app.sb.headphones": "Belun kunne",
   "app.sb.headphones.summary": "Crossfeed, shigo da AutoEQ da sautin kewaye na 5.1/7.1 ta samfurin kai.",
@@ -409,6 +410,22 @@
   "ui.welcome.scan_title": "Abin da SoundBar ya samu a kwamfutarka",
   "ui.welcome.strips_desc": "Na’ura ta gargajiya: hanyoyi a gefe da gefe, bas a dama.",
   "ui.welcome.tagline": "Duk sautin kwamfutarka a cikin mahaɗa ɗaya: karkatar da shi, tsara shi, ka aika shi duk inda kake so.",
-  "ui.welcome.title": "Barka da zuwa SoundBar"
+  "ui.welcome.title": "Barka da zuwa SoundBar",
+  "ui.signal.input": "Siginar shigarwa",
+  "ui.signal.pre_fader": "Kafin fader",
+  "ui.signal.post_fader": "Bayan fader",
+  "ui.signal.other_solo": "An ware wata hanyar shigarwa",
+  "param.strip[].eq.ch[].cell[].freq": "Mita",
+  "param.strip[].eq.ch[].cell[].gain": "Ƙarfin sigina",
+  "param.strip[].eq.ch[].cell[].q": "Inganci (Q)",
+  "param.strip[].eq.ch[].cell[].slope": "Gangara",
+  "param.strip[].eq.ch[].cell[].type": "Nau’in tacewa",
+  "enum.strip[].eq.ch[].cell[].type.bp": "Tace tsakiyar zangon mita",
+  "enum.strip[].eq.ch[].cell[].type.hp": "Tace mai wuce manyan mita",
+  "enum.strip[].eq.ch[].cell[].type.hshelf": "Matakin manyan mita",
+  "enum.strip[].eq.ch[].cell[].type.lp": "Tace mai wuce ƙananan mita",
+  "enum.strip[].eq.ch[].cell[].type.lshelf": "Matakin ƙananan mita",
+  "enum.strip[].eq.ch[].cell[].type.notch": "Tace mai cire zango",
+  "enum.strip[].eq.ch[].cell[].type.peak": "Tace mai ƙarar tsakiya"
  }
 }

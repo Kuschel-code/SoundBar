@@ -5,8 +5,8 @@
  "strings": {
   "app.sb.ab-compare": "Porównanie A/B",
   "app.sb.ab-compare.summary": "Zapisz i porównaj dwa ustawienia korektora.",
-  "app.sb.ai-denoise": "Filtr szumów AI",
-  "app.sb.ai-denoise.summary": "Usuwa szum wentylatora, klawiatury i pomieszczenia lokalną siecią neuronową (RNNoise, opcjonalnie DeepFilterNet).",
+  "app.sb.ai-denoise": "Filtr szumów",
+  "app.sb.ai-denoise.summary": "Redukuje stały hałas wentylatorów, syczenie i szum pomieszczenia za pomocą filtracji widmowej.",
   "app.sb.analyzer": "Analizator",
   "app.sb.analyzer.summary": "Widmo i spektrogram dla pierwszych 16 szyn wyjściowych.",
   "app.sb.app-routing": "Kierowanie aplikacji",
@@ -18,6 +18,7 @@
   "app.sb.bass-shaker.summary": "Typ szyny z filtrem dolnoprzepustowym, kompresorem i kompensacją opóźnienia dla przetworników dotykowych w symulatorach.",
   "app.sb.device-checker": "Sprawdzanie urządzeń",
   "app.sb.device-checker.summary": "Pokazuje wszystkie wirtualne urządzenia SoundBar ze stanem sterownika i formatem oraz zmienia format.",
+  "app.sb.ducking": "Automatyczne ściszanie",
   "app.sb.ducking.summary": "Automatycznie ścisza muzykę lub grę, gdy tylko mówi mikrofon.",
   "app.sb.headphones": "Słuchawki",
   "app.sb.headphones.summary": "Crossfeed, import AutoEQ i wirtualny dźwięk 5.1/7.1 z modelem głowy.",
@@ -413,6 +414,22 @@
   "ui.welcome.scan_title": "Oto co SoundBar znalazł na Twoim komputerze",
   "ui.welcome.strips_desc": "Klasyczna konsola: kanały obok siebie, szyny po prawej.",
   "ui.welcome.tagline": "Każdy dźwięk z Twojego komputera w jednym mikserze: kieruj go, kształtuj i wysyłaj, dokąd chcesz.",
-  "ui.welcome.title": "Witaj w SoundBar"
+  "ui.welcome.title": "Witaj w SoundBar",
+  "ui.signal.input": "Sygnał wejściowy",
+  "ui.signal.pre_fader": "Przed tłumikiem",
+  "ui.signal.post_fader": "Za tłumikiem",
+  "ui.signal.other_solo": "Inne wejście jest w trybie solo",
+  "param.strip[].eq.ch[].cell[].freq": "Częstotliwość",
+  "param.strip[].eq.ch[].cell[].gain": "Wzmocnienie",
+  "param.strip[].eq.ch[].cell[].q": "Dobroć (Q)",
+  "param.strip[].eq.ch[].cell[].slope": "Nachylenie",
+  "param.strip[].eq.ch[].cell[].type": "Typ filtra",
+  "enum.strip[].eq.ch[].cell[].type.bp": "Pasmowoprzepustowy",
+  "enum.strip[].eq.ch[].cell[].type.hp": "Górnoprzepustowy",
+  "enum.strip[].eq.ch[].cell[].type.hshelf": "Półkowy górny",
+  "enum.strip[].eq.ch[].cell[].type.lp": "Dolnoprzepustowy",
+  "enum.strip[].eq.ch[].cell[].type.lshelf": "Półkowy dolny",
+  "enum.strip[].eq.ch[].cell[].type.notch": "Zaporowy",
+  "enum.strip[].eq.ch[].cell[].type.peak": "Dzwonowy"
  }
 }

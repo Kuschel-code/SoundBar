@@ -5,8 +5,8 @@
  "strings": {
   "app.sb.ab-compare": "A/B karşılaştırma",
   "app.sb.ab-compare.summary": "İki ekolayzır ayarını kaydedin ve karşılaştırın.",
-  "app.sb.ai-denoise": "Yapay zekâ gürültü filtresi",
-  "app.sb.ai-denoise.summary": "Fan, klavye ve oda gürültüsünü yerel bir sinir ağıyla giderir (RNNoise, isteğe bağlı DeepFilterNet).",
+  "app.sb.ai-denoise": "Gürültü filtresi",
+  "app.sb.ai-denoise.summary": "Fan, tıslama ve ortam sesi gibi sürekli gürültüleri spektral filtrelemeyle azaltır.",
   "app.sb.analyzer": "Analizör",
   "app.sb.analyzer.summary": "İlk 16 çıkış veri yolu için spektrum ve spektrogram.",
   "app.sb.app-routing": "Uygulama yönlendirme",
@@ -18,6 +18,7 @@
   "app.sb.bass-shaker.summary": "Simülatörlerdeki dokunsal dönüştürücüler için alçak geçiren, kompresör ve gecikme dengelemeli bus türü.",
   "app.sb.device-checker": "Aygıt denetleyicisi",
   "app.sb.device-checker.summary": "Tüm sanal SoundBar aygıtlarını sürücü durumu ve biçimiyle gösterir, biçimi değiştirir.",
+  "app.sb.ducking": "Otomatik ses kısma",
   "app.sb.ducking.summary": "Mikrofon konuşmaya başlar başlamaz müziği veya oyun sesini otomatik olarak kısar.",
   "app.sb.headphones": "Kulaklık",
   "app.sb.headphones.summary": "Çapraz besleme, AutoEQ içe aktarma ve kafa modeliyle sanal 5.1/7.1 çevresel ses.",
@@ -409,6 +410,22 @@
   "ui.welcome.scan_title": "SoundBar bilgisayarınızda şunları buldu",
   "ui.welcome.strips_desc": "Klasik bir konsol: kanallar yan yana, baralar sağda.",
   "ui.welcome.tagline": "Bilgisayarınızdaki tüm sesler tek bir mikserde: yönlendirin, şekillendirin ve istediğiniz yere gönderin.",
-  "ui.welcome.title": "SoundBar’a hoş geldiniz"
+  "ui.welcome.title": "SoundBar’a hoş geldiniz",
+  "ui.signal.input": "Giriş sinyali",
+  "ui.signal.pre_fader": "Fader öncesi",
+  "ui.signal.post_fader": "Fader sonrası",
+  "ui.signal.other_solo": "Başka bir giriş soloda",
+  "param.strip[].eq.ch[].cell[].freq": "Frekans",
+  "param.strip[].eq.ch[].cell[].gain": "Kazanç",
+  "param.strip[].eq.ch[].cell[].q": "Kalite faktörü (Q)",
+  "param.strip[].eq.ch[].cell[].slope": "Eğim",
+  "param.strip[].eq.ch[].cell[].type": "Filtre türü",
+  "enum.strip[].eq.ch[].cell[].type.bp": "Bant geçiren",
+  "enum.strip[].eq.ch[].cell[].type.hp": "Yüksek geçiren",
+  "enum.strip[].eq.ch[].cell[].type.hshelf": "Üst raf",
+  "enum.strip[].eq.ch[].cell[].type.lp": "Alçak geçiren",
+  "enum.strip[].eq.ch[].cell[].type.lshelf": "Alt raf",
+  "enum.strip[].eq.ch[].cell[].type.notch": "Çentik",
+  "enum.strip[].eq.ch[].cell[].type.peak": "Çan"
  }
 }

@@ -5,8 +5,8 @@
  "strings": {
   "app.sb.ab-compare": "A/B-vergelijking",
   "app.sb.ab-compare.summary": "Sla twee equalizerinstellingen op en vergelijk ze.",
-  "app.sb.ai-denoise": "AI-ruisfilter",
-  "app.sb.ai-denoise.summary": "Verwijdert ventilator-, toetsenbord- en ruimteruis met een lokaal neuraal netwerk (RNNoise, optioneel DeepFilterNet).",
+  "app.sb.ai-denoise": "Ruisfilter",
+  "app.sb.ai-denoise.summary": "Vermindert constante ruis zoals ventilatoren, gesis en omgevingsgeluid met spectrale filtering.",
   "app.sb.analyzer": "Analyzer",
   "app.sb.analyzer.summary": "Spectrum en spectrogram voor de eerste 16 uitvoerbussen.",
   "app.sb.app-routing": "App-routering",
@@ -18,6 +18,7 @@
   "app.sb.bass-shaker.summary": "Bustype met laagdoorlaatfilter, compressor en vertragingscompensatie voor tactiele transducers in simulators.",
   "app.sb.device-checker": "Apparaatcontrole",
   "app.sb.device-checker.summary": "Toont alle virtuele SoundBar-apparaten met stuurprogrammastatus en indeling, en wijzigt de indeling.",
+  "app.sb.ducking": "Automatisch dempen",
   "app.sb.ducking.summary": "Zet muziek of game automatisch zachter zodra de microfoon spreekt.",
   "app.sb.headphones": "Koptelefoon",
   "app.sb.headphones.summary": "Crossfeed, AutoEQ-import en virtueel 5.1/7.1-surroundgeluid met een hoofdmodel.",
@@ -409,6 +410,22 @@
   "ui.welcome.scan_title": "Dit heeft SoundBar op je pc gevonden",
   "ui.welcome.strips_desc": "Een klassieke console: kanalen naast elkaar, bussen rechts.",
   "ui.welcome.tagline": "Alle geluiden van je pc in één mixer: stuur ze door, vorm ze en stuur ze waarheen je maar wilt.",
-  "ui.welcome.title": "Welkom bij SoundBar"
+  "ui.welcome.title": "Welkom bij SoundBar",
+  "ui.signal.input": "Ingangssignaal",
+  "ui.signal.pre_fader": "Vóór de fader",
+  "ui.signal.post_fader": "Na de fader",
+  "ui.signal.other_solo": "Een andere ingang staat op solo",
+  "param.strip[].eq.ch[].cell[].freq": "Frequentie",
+  "param.strip[].eq.ch[].cell[].gain": "Versterking",
+  "param.strip[].eq.ch[].cell[].q": "Kwaliteitsfactor (Q)",
+  "param.strip[].eq.ch[].cell[].slope": "Helling",
+  "param.strip[].eq.ch[].cell[].type": "Filtertype",
+  "enum.strip[].eq.ch[].cell[].type.bp": "Banddoorlaat",
+  "enum.strip[].eq.ch[].cell[].type.hp": "Hoogdoorlaat",
+  "enum.strip[].eq.ch[].cell[].type.hshelf": "Hoge plank",
+  "enum.strip[].eq.ch[].cell[].type.lp": "Laagdoorlaat",
+  "enum.strip[].eq.ch[].cell[].type.lshelf": "Lage plank",
+  "enum.strip[].eq.ch[].cell[].type.notch": "Bandsper",
+  "enum.strip[].eq.ch[].cell[].type.peak": "Klokfilter"
  }
 }

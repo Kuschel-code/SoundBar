@@ -83,6 +83,8 @@ public:
 
     // Peak (linear) since the last call, per channel.
     float take_strip_peak(int s, int ch);
+    float take_strip_input_peak(int s);
+    float take_strip_pre_fader_peak(int s);
     float take_bus_peak(int b, int ch);
 
     // Frees programs the mix thread no longer uses. Call from the control thread now and then.

@@ -5,8 +5,8 @@
  "strings": {
   "app.sb.ab-compare": "A/B સરખામણી",
   "app.sb.ab-compare.summary": "ઇક્વલાઇઝરની બે સેટિંગ સાચવો અને સરખાવો.",
-  "app.sb.ai-denoise": "AI અવાજ ફિલ્ટર",
-  "app.sb.ai-denoise.summary": "સ્થાનિક ન્યુરલ નેટવર્ક વડે પંખા, કીબોર્ડ અને રૂમનો અવાજ દૂર કરે છે (RNNoise, વૈકલ્પિક DeepFilterNet).",
+  "app.sb.ai-denoise": "અવાજ ફિલ્ટર",
+  "app.sb.ai-denoise.summary": "સ્પેક્ટ્રલ ફિલ્ટરથી પંખા, સીસકારો અને રૂમનો સતત અવાજ ઘટાડે છે.",
   "app.sb.analyzer": "વિશ્લેષક",
   "app.sb.analyzer.summary": "પહેલા 16 આઉટપુટ બસનું સ્પેક્ટ્રમ અને સ્પેક્ટ્રોગ્રામ.",
   "app.sb.app-routing": "એપ રાઉટિંગ",
@@ -18,6 +18,7 @@
   "app.sb.bass-shaker.summary": "સિમ્યુલેટરમાં ટેક્ટાઇલ ટ્રાન્સડ્યુસર માટે લો-પાસ, કમ્પ્રેસર અને વિલંબ ભરપાઈ સાથેનો બસ પ્રકાર.",
   "app.sb.device-checker": "ઉપકરણ તપાસક",
   "app.sb.device-checker.summary": "બધા વર્ચ્યુઅલ SoundBar ઉપકરણો તેમની ડ્રાઇવર સ્થિતિ અને ફોર્મેટ સાથે બતાવે છે અને ફોર્મેટ બદલે છે.",
+  "app.sb.ducking": "આપોઆપ અવાજ ઘટાડો",
   "app.sb.ducking.summary": "માઇક્રોફોન બોલતા જ સંગીત અથવા ગેમનો અવાજ આપમેળે ઘટાડે છે.",
   "app.sb.headphones": "હેડફોન",
   "app.sb.headphones.summary": "ક્રોસફીડ, AutoEQ આયાત અને માથાના મોડેલથી વર્ચ્યુઅલ 5.1/7.1 સરાઉન્ડ.",
@@ -409,6 +410,22 @@
   "ui.welcome.scan_title": "SoundBar ને તમારા પીસી પર આ મળ્યું",
   "ui.welcome.strips_desc": "ક્લાસિક કન્સોલ: ચેનલ બાજુ બાજુમાં, બસ જમણી બાજુ.",
   "ui.welcome.tagline": "તમારા પીસીના બધા અવાજ એક મિક્સરમાં: તેમને રૂટ કરો, ઘડો અને જ્યાં ઇચ્છો ત્યાં મોકલો.",
-  "ui.welcome.title": "SoundBar માં આપનું સ્વાગત છે"
+  "ui.welcome.title": "SoundBar માં આપનું સ્વાગત છે",
+  "ui.signal.input": "ઇનપુટ સિગ્નલ",
+  "ui.signal.pre_fader": "ફેડર પહેલાં",
+  "ui.signal.post_fader": "ફેડર પછી",
+  "ui.signal.other_solo": "બીજું ઇનપુટ સોલો છે",
+  "param.strip[].eq.ch[].cell[].freq": "આવર્તન",
+  "param.strip[].eq.ch[].cell[].gain": "ગેઇન",
+  "param.strip[].eq.ch[].cell[].q": "ગુણવત્તા (Q)",
+  "param.strip[].eq.ch[].cell[].slope": "ઢાળ",
+  "param.strip[].eq.ch[].cell[].type": "ફિલ્ટરનો પ્રકાર",
+  "enum.strip[].eq.ch[].cell[].type.bp": "બૅન્ડ-પાસ",
+  "enum.strip[].eq.ch[].cell[].type.hp": "હાઇ-પાસ",
+  "enum.strip[].eq.ch[].cell[].type.hshelf": "હાઇ શેલ્ફ",
+  "enum.strip[].eq.ch[].cell[].type.lp": "લો-પાસ",
+  "enum.strip[].eq.ch[].cell[].type.lshelf": "લો શેલ્ફ",
+  "enum.strip[].eq.ch[].cell[].type.notch": "નૉચ",
+  "enum.strip[].eq.ch[].cell[].type.peak": "બેલ"
  }
 }

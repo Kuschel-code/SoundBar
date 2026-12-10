@@ -160,15 +160,19 @@ function audioPaths() {
   const mockNames = new Map([
     ['mock:in:0', 'Microphone (SM7B)'], ['mock:in:1', 'Line in 3/4'],
     ['mock:cable:0', 'CABLE Input'], ['mock:cable:1', 'CABLE-A Input'], ['app:spotify.exe', 'Spotify'],
+    ['asio:mock-studio', 'Studio ASIO'],
   ]);
   const endpoints = (kind, count, field) => Array.from({ length: count }, (_, index) => {
     const key = `${kind}[${index}].`;
     const id = get(key + field);
     if (get(key + 'removed') || !id) return null;
-    return { index, id, name: mockNames.get(id) || id, active: true };
+    const api = id.startsWith('asio:') ? 'asio' : id.startsWith('app:') ? 'app' : 'wasapi';
+    return { index, id, name: mockNames.get(id) || id, active: true, api, sample_rate: 48000, channels: 2 };
   }).filter(Boolean);
-  return { inputs: endpoints('strip', STRIPS, 'in.device'),
-    outputs: [{ index: 0, name: 'Mock speakers', active: true }, ...endpoints('bus', BUSES, 'out.device')] };
+  const outputs = endpoints('bus', BUSES, 'out.device');
+  if (!outputs.some((d) => d.index === 0)) outputs.unshift({ index: 0, id: 'mock:out:0', name: 'Mock speakers',
+    active: true, api: 'wasapi', sample_rate: 48000, channels: 2 });
+  return { inputs: endpoints('strip', STRIPS, 'in.device'), outputs };
 }
 
 function recorderState() {
@@ -271,6 +275,8 @@ function handle(req, client) {
       { id: 'mock:cable:1', name: 'CABLE-A Input', dir: 'out', api: 'wasapi', virtual: true, kind: 'line', bus: 'virtual' },
       { id: 'mock:in:0', name: 'Microphone (SM7B)', dir: 'in', default: true, api: 'wasapi', kind: 'microphone', bus: 'usb' },
       { id: 'mock:in:1', name: 'Line in 3/4', dir: 'in', api: 'wasapi', kind: 'line', bus: 'onboard' },
+      { id: 'asio:mock-studio', name: 'Studio ASIO', dir: 'in', api: 'asio', kind: 'line', channels: 8 },
+      { id: 'asio:mock-studio', name: 'Studio ASIO', dir: 'out', api: 'asio', kind: 'line', channels: 8 },
       { id: 'app:spotify.exe', name: 'Spotify (App)', dir: 'in', api: 'app', kind: 'program', bus: 'running' },
       { id: 'app:opera.exe', name: 'Opera (App)', dir: 'in', api: 'app', kind: 'program', bus: 'running' },
       { id: 'app:youtube.exe', name: 'YouTube (App)', dir: 'in', api: 'app', kind: 'program', bus: 'installed' },
@@ -300,7 +306,11 @@ function handle(req, client) {
     }
     case 'meters': {
       phase += 0.15;
-      const lvl = (i) => (get(`strip[${i}].in.device`) || i === 5) && !get(`strip[${i}].mute`) ? -18 + 8 * Math.sin(phase + i) + Number(get(`strip[${i}].gain`)) : -144;
+      const input_peaks = Array.from({ length: STRIPS }, (_, i) =>
+        (get(`strip[${i}].in.device`) || i === 5) && !get(`strip[${i}].removed`) ? -18 + 8 * Math.sin(phase + i) : -144);
+      const solo = input_peaks.some((_, i) => get(`strip[${i}].solo`) && !get(`strip[${i}].removed`));
+      const lvl = (i) => input_peaks[i] > -144 && !get(`strip[${i}].mute`) && (!solo || get(`strip[${i}].solo`))
+        ? input_peaks[i] + Number(get(`strip[${i}].gain`)) : -144;
       const strips = Array.from({ length: STRIPS }, (_, i) => [lvl(i), lvl(i) - 1.5]);
       const buses = Array.from({ length: BUSES }, (_, b) => {
         let m = -144;
@@ -308,7 +318,7 @@ function handle(req, client) {
         m = get(`bus[${b}].mute`) ? -144 : m + Number(get(`bus[${b}].gain`));
         return [m, m - 1];
       });
-      return { ...r, strips, buses, recorder: recorderState() };
+      return { ...r, strips, buses, input_peaks, pre_fader_peaks: input_peaks, recorder: recorderState() };
     }
     case 'i18n': return { ...r, ...i18n(req.language) };
     case 'schema': return { ...r, ...schema(req.paths) };

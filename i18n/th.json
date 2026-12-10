@@ -5,8 +5,8 @@
  "strings": {
   "app.sb.ab-compare": "เปรียบเทียบ A/B",
   "app.sb.ab-compare.summary": "บันทึกและเปรียบเทียบการตั้งค่าอีควอไลเซอร์สองชุด",
-  "app.sb.ai-denoise": "ตัวกรองเสียงรบกวน AI",
-  "app.sb.ai-denoise.summary": "กำจัดเสียงพัดลม คีย์บอร์ด และเสียงห้องด้วยโครงข่ายประสาทเทียมในเครื่อง (RNNoise หรือ DeepFilterNet)",
+  "app.sb.ai-denoise": "ตัวกรองเสียงรบกวน",
+  "app.sb.ai-denoise.summary": "ลดเสียงรบกวนคงที่ เช่น เสียงพัดลม เสียงซ่า และเสียงพื้นหลังในห้อง ด้วยการกรองสเปกตรัม",
   "app.sb.analyzer": "ตัววิเคราะห์",
   "app.sb.analyzer.summary": "สเปกตรัมและสเปกโตรแกรมสำหรับบัสเอาต์พุต 16 ตัวแรก",
   "app.sb.app-routing": "การกำหนดเส้นทางแอป",
@@ -18,6 +18,7 @@
   "app.sb.bass-shaker.summary": "ชนิดบัสที่มีโลว์พาส คอมเพรสเซอร์ และการชดเชยดีเลย์ สำหรับตัวสั่นในเครื่องจำลอง",
   "app.sb.device-checker": "ตัวตรวจสอบอุปกรณ์",
   "app.sb.device-checker.summary": "แสดงอุปกรณ์เสมือนทั้งหมดของ SoundBar พร้อมสถานะไดรเวอร์และรูปแบบ และเปลี่ยนรูปแบบได้",
+  "app.sb.ducking": "ลดระดับเสียงอัตโนมัติ",
   "app.sb.ducking.summary": "ลดเสียงเพลงหรือเกมโดยอัตโนมัติทันทีที่ไมโครโฟนมีเสียงพูด",
   "app.sb.headphones": "หูฟัง",
   "app.sb.headphones.summary": "ครอสฟีด นำเข้า AutoEQ และเสียงรอบทิศทางเสมือน 5.1/7.1 ด้วยแบบจำลองศีรษะ",
@@ -407,6 +408,22 @@
   "ui.welcome.scan_title": "สิ่งที่ SoundBar พบในพีซีของคุณ",
   "ui.welcome.strips_desc": "คอนโซลคลาสสิก: ช่องเรียงข้างกัน บัสอยู่ด้านขวา",
   "ui.welcome.tagline": "เสียงทั้งหมดในพีซีของคุณในมิกเซอร์เดียว: จัดเส้นทาง ปรับแต่ง และส่งไปที่ใดก็ได้",
-  "ui.welcome.title": "ยินดีต้อนรับสู่ SoundBar"
+  "ui.welcome.title": "ยินดีต้อนรับสู่ SoundBar",
+  "ui.signal.input": "สัญญาณขาเข้า",
+  "ui.signal.pre_fader": "ก่อนเฟดเดอร์",
+  "ui.signal.post_fader": "หลังเฟดเดอร์",
+  "ui.signal.other_solo": "อินพุตอื่นเปิดโซโลอยู่",
+  "param.strip[].eq.ch[].cell[].freq": "ความถี่",
+  "param.strip[].eq.ch[].cell[].gain": "เกน",
+  "param.strip[].eq.ch[].cell[].q": "ตัวประกอบคุณภาพ (Q)",
+  "param.strip[].eq.ch[].cell[].slope": "ความชัน",
+  "param.strip[].eq.ch[].cell[].type": "ชนิดตัวกรอง",
+  "enum.strip[].eq.ch[].cell[].type.bp": "ผ่านย่านความถี่",
+  "enum.strip[].eq.ch[].cell[].type.hp": "ผ่านความถี่สูง",
+  "enum.strip[].eq.ch[].cell[].type.hshelf": "เชลฟ์ย่านสูง",
+  "enum.strip[].eq.ch[].cell[].type.lp": "ผ่านความถี่ต่ำ",
+  "enum.strip[].eq.ch[].cell[].type.lshelf": "เชลฟ์ย่านต่ำ",
+  "enum.strip[].eq.ch[].cell[].type.notch": "ตัดย่านแคบ",
+  "enum.strip[].eq.ch[].cell[].type.peak": "รูประฆัง"
  }
 }

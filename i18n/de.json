@@ -6,7 +6,7 @@
   "app.sb.ab-compare": "A/B-Vergleich",
   "app.sb.ab-compare.summary": "Zwei Equalizer-Einstellungen speichern und vergleichen.",
   "app.sb.ai-denoise": "Rauschfilter",
-  "app.sb.ai-denoise.summary": "Verringert gleichbleibendes Rauschen wie Lüfter, Zischen und Raumton (spektrale Rauschminderung; ein neuronales Netz ist geplant).",
+  "app.sb.ai-denoise.summary": "Verringert gleichbleibendes Rauschen wie Lüfter, Zischen und Raumton durch spektrale Filterung.",
   "app.sb.analyzer": "Analyse",
   "app.sb.analyzer.summary": "Spektrum und Spektrogramm für die ersten 16 Ausgangsbusse.",
   "app.sb.app-routing": "App-Routing",
@@ -1283,7 +1283,7 @@
   "ui.console.modules": "Module",
   "ui.console.mono": "Mono",
   "ui.console.more": "Mehr: Sends, 3-Band-EQ, Karaoke, Stimme, Intellipan",
-  "ui.console.mute": "Mute",
+  "ui.console.mute": "Stumm",
   "ui.console.no_device": "Kein Gerät",
   "ui.console.no_signal": "Kein Signal",
   "ui.console.outputs_a": "Ausgänge A",
@@ -1477,6 +1477,10 @@
   "ui.welcome.scan_title": "Das hat SoundBar an deinem PC gefunden",
   "ui.welcome.strips_desc": "Ein klassisches Pult: Kanäle nebeneinander, Busse rechts.",
   "ui.welcome.tagline": "Jeder Ton deines PCs in einem Mixer – leite ihn um, forme ihn und schick ihn, wohin du willst.",
-  "ui.welcome.title": "Willkommen bei SoundBar"
+  "ui.welcome.title": "Willkommen bei SoundBar",
+  "ui.signal.input": "Eingangssignal",
+  "ui.signal.pre_fader": "Vor dem Fader",
+  "ui.signal.post_fader": "Nach dem Fader",
+  "ui.signal.other_solo": "Ein anderer Eingang ist solo"
  }
 }

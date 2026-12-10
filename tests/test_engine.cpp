@@ -560,3 +560,21 @@ TEST_CASE("Removed mixer tracks stay silent without suppressing the remaining so
     CHECK(master[0] == doctest::Approx(0.4));
     CHECK(secondary[0] == doctest::Approx(0.4));
 }
+
+TEST_CASE("Signal diagnostics report input and pre-fader peaks independently of mute") {
+    sb::MixerLayout layout;
+    layout.smooth_ms = 0;
+    layout.strip_channels = {2};
+    layout.bus_channels = {2};
+    sb::Mixer mixer;
+    mixer.configure(layout);
+    mixer.set_strip_mute(0, true);
+    const float samples[]{-0.1f, 0.6f};
+    const float* input[]{samples};
+    mixer.process(input, nullptr, 1);
+    CHECK(mixer.take_strip_input_peak(0) == doctest::Approx(0.6));
+    CHECK(mixer.take_strip_pre_fader_peak(0) == doctest::Approx(0.6));
+    CHECK(mixer.take_strip_peak(0, 0) == 0.0f);
+    CHECK(mixer.take_strip_peak(0, 1) == 0.0f);
+    CHECK(mixer.take_strip_input_peak(0) == 0.0f);
+}

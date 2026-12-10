@@ -5,8 +5,8 @@
  "strings": {
   "app.sb.ab-compare": "A/B ਤੁਲਨਾ",
   "app.sb.ab-compare.summary": "ਇਕੁਅਲਾਈਜ਼ਰ ਦੀਆਂ ਦੋ ਸੈਟਿੰਗਾਂ ਸੰਭਾਲੋ ਅਤੇ ਤੁਲਨਾ ਕਰੋ।",
-  "app.sb.ai-denoise": "AI ਸ਼ੋਰ ਫਿਲਟਰ",
-  "app.sb.ai-denoise.summary": "ਸਥਾਨਕ ਨਿਊਰਲ ਨੈੱਟਵਰਕ ਨਾਲ ਪੱਖੇ, ਕੀਬੋਰਡ ਅਤੇ ਕਮਰੇ ਦਾ ਸ਼ੋਰ ਹਟਾਉਂਦਾ ਹੈ (RNNoise, ਵਿਕਲਪਿਕ DeepFilterNet)।",
+  "app.sb.ai-denoise": "ਸ਼ੋਰ ਫਿਲਟਰ",
+  "app.sb.ai-denoise.summary": "ਸਪੈਕਟ੍ਰਲ ਫਿਲਟਰ ਨਾਲ ਪੱਖੇ, ਸਿਸਕਾਰ ਅਤੇ ਕਮਰੇ ਦਾ ਲਗਾਤਾਰ ਸ਼ੋਰ ਘਟਾਉਂਦਾ ਹੈ।",
   "app.sb.analyzer": "ਵਿਸ਼ਲੇਸ਼ਕ",
   "app.sb.analyzer.summary": "ਪਹਿਲੀਆਂ 16 ਆਉਟਪੁੱਟ ਬੱਸਾਂ ਦਾ ਸਪੈਕਟ੍ਰਮ ਅਤੇ ਸਪੈਕਟ੍ਰੋਗ੍ਰਾਮ।",
   "app.sb.app-routing": "ਐਪ ਰੂਟਿੰਗ",
@@ -18,6 +18,7 @@
   "app.sb.bass-shaker.summary": "ਸਿਮੂਲੇਟਰ ਵਿੱਚ ਟੈਕਟਾਈਲ ਟ੍ਰਾਂਸਡਿਊਸਰਾਂ ਲਈ ਲੋ-ਪਾਸ, ਕੰਪ੍ਰੈਸਰ ਅਤੇ ਦੇਰੀ ਪੂਰਤੀ ਵਾਲੀ ਬੱਸ ਕਿਸਮ।",
   "app.sb.device-checker": "ਡਿਵਾਈਸ ਜਾਂਚਕ",
   "app.sb.device-checker.summary": "ਸਾਰੀਆਂ ਵਰਚੁਅਲ SoundBar ਡਿਵਾਈਸਾਂ ਨੂੰ ਡਰਾਈਵਰ ਸਥਿਤੀ ਅਤੇ ਫਾਰਮੈਟ ਨਾਲ ਦਿਖਾਉਂਦਾ ਹੈ ਅਤੇ ਫਾਰਮੈਟ ਬਦਲਦਾ ਹੈ।",
+  "app.sb.ducking": "ਆਟੋਮੈਟਿਕ ਆਵਾਜ਼ ਘਟਾਉਣਾ",
   "app.sb.ducking.summary": "ਮਾਈਕ੍ਰੋਫ਼ੋਨ ਬੋਲਦੇ ਹੀ ਸੰਗੀਤ ਜਾਂ ਗੇਮ ਦੀ ਆਵਾਜ਼ ਆਪਣੇ-ਆਪ ਘਟਾਉਂਦਾ ਹੈ।",
   "app.sb.headphones": "ਹੈੱਡਫੋਨ",
   "app.sb.headphones.summary": "ਕਰਾਸਫੀਡ, AutoEQ ਆਯਾਤ ਅਤੇ ਸਿਰ ਦੇ ਮਾਡਲ ਨਾਲ ਵਰਚੁਅਲ 5.1/7.1 ਸਰਾਊਂਡ।",
@@ -409,6 +410,22 @@
   "ui.welcome.scan_title": "SoundBar ਨੂੰ ਤੁਹਾਡੇ ਪੀਸੀ ’ਤੇ ਇਹ ਮਿਲਿਆ",
   "ui.welcome.strips_desc": "ਕਲਾਸਿਕ ਕਨਸੋਲ: ਚੈਨਲ ਨਾਲ-ਨਾਲ, ਬੱਸ ਸੱਜੇ ਪਾਸੇ।",
   "ui.welcome.tagline": "ਤੁਹਾਡੇ ਪੀਸੀ ਦੀਆਂ ਸਾਰੀਆਂ ਆਵਾਜ਼ਾਂ ਇੱਕ ਮਿਕਸਰ ਵਿੱਚ: ਉਨ੍ਹਾਂ ਨੂੰ ਰੂਟ ਕਰੋ, ਢਾਲੋ ਅਤੇ ਜਿੱਥੇ ਚਾਹੋ ਭੇਜੋ।",
-  "ui.welcome.title": "SoundBar ਵਿੱਚ ਜੀ ਆਇਆਂ ਨੂੰ"
+  "ui.welcome.title": "SoundBar ਵਿੱਚ ਜੀ ਆਇਆਂ ਨੂੰ",
+  "ui.signal.input": "ਇਨਪੁੱਟ ਸੰਕੇਤ",
+  "ui.signal.pre_fader": "ਫੇਡਰ ਤੋਂ ਪਹਿਲਾਂ",
+  "ui.signal.post_fader": "ਫੇਡਰ ਤੋਂ ਬਾਅਦ",
+  "ui.signal.other_solo": "ਕੋਈ ਹੋਰ ਇਨਪੁੱਟ ਸੋਲੋ ਹੈ",
+  "param.strip[].eq.ch[].cell[].freq": "ਆਵਿਰਤੀ",
+  "param.strip[].eq.ch[].cell[].gain": "ਗੇਨ",
+  "param.strip[].eq.ch[].cell[].q": "ਗੁਣਵੱਤਾ (Q)",
+  "param.strip[].eq.ch[].cell[].slope": "ਢਲਾਣ",
+  "param.strip[].eq.ch[].cell[].type": "ਫਿਲਟਰ ਦੀ ਕਿਸਮ",
+  "enum.strip[].eq.ch[].cell[].type.bp": "ਬੈਂਡ-ਪਾਸ",
+  "enum.strip[].eq.ch[].cell[].type.hp": "ਹਾਈ-ਪਾਸ",
+  "enum.strip[].eq.ch[].cell[].type.hshelf": "ਹਾਈ ਸ਼ੈਲਫ਼",
+  "enum.strip[].eq.ch[].cell[].type.lp": "ਲੋ-ਪਾਸ",
+  "enum.strip[].eq.ch[].cell[].type.lshelf": "ਲੋ ਸ਼ੈਲਫ਼",
+  "enum.strip[].eq.ch[].cell[].type.notch": "ਨੌਚ",
+  "enum.strip[].eq.ch[].cell[].type.peak": "ਬੈੱਲ"
  }
 }

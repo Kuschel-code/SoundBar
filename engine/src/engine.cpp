@@ -1097,11 +1097,12 @@ bool Engine::extra_op(const nlohmann::json& req, nlohmann::json& reply, ControlC
             const std::string err = op == "app_install" ? apps_->install(id)
                                     : op == "app_remove" ? apps_->remove(id, keep_settings)
                                                          : apps_->enable(id, req.value("enabled", true));
-            if (err.empty() && op == "app_remove") {
+            if (err.empty() && (op == "app_remove" || (op == "app_enable" && !req.value("enabled", true)))) {
                 if (id == "sb.replay") replay_on_.store(false);
                 if (id == "sb.soundboard") soundboard_.stop_all();
                 if (id == "sb.scenes") scene_cancel_.store(true);
-                if (!keep_settings) {
+                if (id == "sb.auto-latency") latency_cancel_.store(true);
+                if (op == "app_remove" && !keep_settings) {
                     std::vector<std::pair<std::string, nlohmann::json>> defaults;
                     for (const auto& [key, value] : store_->values()) {
                         const auto resolved = registry_->resolve(key);
@@ -1145,11 +1146,14 @@ void Engine::wait_for_shutdown() {
 nlohmann::json Engine::meters() {
     std::lock_guard<std::recursive_mutex> lock(lock_);
     nlohmann::json strips = nlohmann::json::array(), buses = nlohmann::json::array();
+    nlohmann::json inputs = nlohmann::json::array(), pre_fader = nlohmann::json::array();
     const MixerLayout& l = mixer_.layout();
     for (int s = 0; s < mixer_.strips(); ++s) {
         nlohmann::json ch = nlohmann::json::array();
         for (int c = 0; c < l.strip_channels[static_cast<std::size_t>(s)]; ++c) ch.push_back(round1(gain_to_db(mixer_.take_strip_peak(s, c))));
         strips.push_back(ch);
+        inputs.push_back(round1(gain_to_db(mixer_.take_strip_input_peak(s))));
+        pre_fader.push_back(round1(gain_to_db(mixer_.take_strip_pre_fader_peak(s))));
     }
     for (int b = 0; b < mixer_.buses(); ++b) {
         nlohmann::json ch = nlohmann::json::array();
@@ -1161,7 +1165,8 @@ nlohmann::json Engine::meters() {
     nlohmann::json ls = nlohmann::json::array(), lb = nlohmann::json::array();
     for (int s = 0; s < mixer_.strips(); ++s) ls.push_back(round1(mixer_.strip_lufs(s, false)));
     for (int b = 0; b < mixer_.buses(); ++b) lb.push_back(round1(mixer_.bus_lufs(b, false)));
-    return {{"ok", true}, {"strips", strips}, {"buses", buses}, {"gain_reduction", comp}, {"lufs", {{"strips", ls}, {"buses", lb}}},
+    return {{"ok", true}, {"strips", strips}, {"buses", buses}, {"input_peaks", inputs}, {"pre_fader_peaks", pre_fader},
+            {"gain_reduction", comp}, {"lufs", {{"strips", ls}, {"buses", lb}}},
             {"recorder", {{"recording", recorder_.recording()}, {"seconds", round1(recorder_.primary().seconds())},
                           {"preview", recording_preview_ && recording_preview_->ready.load() ? recording_preview_->id : ""}}}};
 }
@@ -1454,7 +1459,8 @@ nlohmann::json Engine::devices() {
 nlohmann::json Engine::audio_paths() const {
     auto inputs = nlohmann::json::array(), outputs = nlohmann::json::array();
     const auto endpoint = [](int index, const AudioDevice& dev) {
-        return nlohmann::json{{"index", index}, {"name", dev.info().name}, {"active", dev.running()}, {"id", dev.info().id}, {"api", dev.info().api}};
+        return nlohmann::json{{"index", index}, {"name", dev.info().name}, {"active", dev.running()}, {"id", dev.info().id},
+                              {"api", dev.info().api}, {"sample_rate", dev.sample_rate()}, {"channels", dev.channels()}};
     };
     for (const auto& input : inputs_) inputs.push_back(endpoint(input.strip, *input.dev));
     if (master_) outputs.push_back(endpoint(0, *master_));

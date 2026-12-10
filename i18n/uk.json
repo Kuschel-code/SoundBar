@@ -5,8 +5,8 @@
  "strings": {
   "app.sb.ab-compare": "Порівняння A/B",
   "app.sb.ab-compare.summary": "Зберігайте й порівнюйте два налаштування еквалайзера.",
-  "app.sb.ai-denoise": "ШІ-шумоподавлення",
-  "app.sb.ai-denoise.summary": "Прибирає шум вентилятора, клавіатури та приміщення локальною нейромережею (RNNoise, за бажанням DeepFilterNet).",
+  "app.sb.ai-denoise": "Фільтр шуму",
+  "app.sb.ai-denoise.summary": "Спектральна фільтрація зменшує сталий шум вентилятора, шипіння та фонові звуки приміщення.",
   "app.sb.analyzer": "Аналізатор",
   "app.sb.analyzer.summary": "Спектр і спектрограма для перших 16 вихідних шин.",
   "app.sb.app-routing": "Маршрутизація застосунків",
@@ -18,6 +18,7 @@
   "app.sb.bass-shaker.summary": "Тип шини з ФНЧ, компресором і компенсацією затримки для тактильних випромінювачів у симуляторах.",
   "app.sb.device-checker": "Перевірка пристроїв",
   "app.sb.device-checker.summary": "Показує всі віртуальні пристрої SoundBar зі станом драйвера та форматом і змінює формат.",
+  "app.sb.ducking": "Автоматичне приглушення",
   "app.sb.ducking.summary": "Автоматично приглушує музику чи гру, щойно звучить мікрофон.",
   "app.sb.headphones": "Навушники",
   "app.sb.headphones.summary": "Кросфід, імпорт AutoEQ та віртуальний звук 5.1/7.1 із моделлю голови.",
@@ -413,6 +414,22 @@
   "ui.welcome.scan_title": "Ось що SoundBar знайшов на вашому ПК",
   "ui.welcome.strips_desc": "Класичний пульт: канали поруч, шини праворуч.",
   "ui.welcome.tagline": "Усі звуки вашого ПК в одному мікшері: спрямовуйте, обробляйте й надсилайте куди завгодно.",
-  "ui.welcome.title": "Ласкаво просимо до SoundBar"
+  "ui.welcome.title": "Ласкаво просимо до SoundBar",
+  "ui.signal.input": "Вхідний сигнал",
+  "ui.signal.pre_fader": "До фейдера",
+  "ui.signal.post_fader": "Після фейдера",
+  "ui.signal.other_solo": "Інший вхід у режимі соло",
+  "param.strip[].eq.ch[].cell[].freq": "Частота",
+  "param.strip[].eq.ch[].cell[].gain": "Підсилення",
+  "param.strip[].eq.ch[].cell[].q": "Добротність (Q)",
+  "param.strip[].eq.ch[].cell[].slope": "Крутизна",
+  "param.strip[].eq.ch[].cell[].type": "Тип фільтра",
+  "enum.strip[].eq.ch[].cell[].type.bp": "Смуговий",
+  "enum.strip[].eq.ch[].cell[].type.hp": "Високочастотний",
+  "enum.strip[].eq.ch[].cell[].type.hshelf": "Верхня полиця",
+  "enum.strip[].eq.ch[].cell[].type.lp": "Низькочастотний",
+  "enum.strip[].eq.ch[].cell[].type.lshelf": "Нижня полиця",
+  "enum.strip[].eq.ch[].cell[].type.notch": "Режекторний",
+  "enum.strip[].eq.ch[].cell[].type.peak": "Дзвоноподібний"
  }
 }
