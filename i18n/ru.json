@@ -1547,6 +1547,12 @@
   "ui.dj.set_cue": "Установить точку разметки",
   "ui.dj.tempo": "Темп",
   "ui.dj.track_limit": "Микшер не может добавить еще одну дорожку.",
-  "ui.dj.upload_expired": "Загрузите трек еще раз, чтобы завершить передачу."
+  "ui.dj.upload_expired": "Загрузите трек еще раз, чтобы завершить передачу.",
+  "ui.matrix.empty": "Никакие входы или выходы не соответствуют фильтрам.",
+  "ui.matrix.filter_inputs": "Входные фильтры",
+  "ui.matrix.filter_outputs": "Выходные фильтры",
+  "ui.matrix.input_output": "Ввод/вывод",
+  "ui.matrix.next": "Следующая страница",
+  "ui.matrix.previous": "Предыдущая страница"
  }
 }

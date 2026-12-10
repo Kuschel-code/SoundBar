@@ -19,7 +19,7 @@
 ## What you can do
 
 - **Build your mixer.** Use **Add track** to pick a microphone, an output or, on Windows, an app. Drag tracks into order and show each track’s controls in the right-hand panel.
-- **Shape the sound.** Adjust gain, mute, solo and routing from the console. Use the per-track and bus equalizer, compressor, gate and other built-in effects.
+- **Shape the sound.** Adjust gain, mute, solo and routing from the console. Use the per-track and bus equalizer, compressor, gate and other built-in effects. Open **Matrix** to compare routes and change their individual levels.
 - **Record with the cassette.** Record a mix with optional pre-roll and separate files for armed inputs. Play the latest take and seek through its waveform in the mixer.
 - **Mix two songs.** Install [DJ Decks](apps/sb.dj/README.md) in the App Manager on SoundBar alpha.21 or later. Play local files and route the mix to an output bus.
 - **Connect other audio tools.** On Windows, map physical ASIO channels, connect DAWs through SoundBar Virtual ASIO or send separate mixes to apps through installed VB-CABLE devices.

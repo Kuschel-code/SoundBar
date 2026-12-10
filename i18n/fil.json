@@ -1543,6 +1543,12 @@
   "ui.dj.set_cue": "Itakda ang cue point",
   "ui.dj.tempo": "Tempo",
   "ui.dj.track_limit": "Ang mixer ay hindi makakapagdagdag ng isa pang track.",
-  "ui.dj.upload_expired": "I-load muli ang track para tapusin ang paglilipat."
+  "ui.dj.upload_expired": "I-load muli ang track para tapusin ang paglilipat.",
+  "ui.matrix.empty": "Walang mga input o output na tumutugma sa mga filter.",
+  "ui.matrix.filter_inputs": "I-filter ang mga input",
+  "ui.matrix.filter_outputs": "I-filter ang mga output",
+  "ui.matrix.input_output": "Input / Output",
+  "ui.matrix.next": "Susunod na pahina",
+  "ui.matrix.previous": "Nakaraang pahina"
  }
 }

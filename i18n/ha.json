@@ -1543,6 +1543,12 @@
   "ui.dj.set_cue": "Saita batu",
   "ui.dj.tempo": "Tempo",
   "ui.dj.track_limit": "Mai haɗawa ba zai iya ƙara wata waƙa ba.",
-  "ui.dj.upload_expired": "Saka waƙar don ƙarasa canja wuri."
+  "ui.dj.upload_expired": "Saka waƙar don ƙarasa canja wuri.",
+  "ui.matrix.empty": "Babu shigarwar bayanai ko abubuwan da suka dace da masu tacewa.",
+  "ui.matrix.filter_inputs": "Tace abubuwan shiga",
+  "ui.matrix.filter_outputs": "Tace abubuwan da aka fitar",
+  "ui.matrix.input_output": "Input / Fitarwa",
+  "ui.matrix.next": "shafi na gaba",
+  "ui.matrix.previous": "Shafin da ya gabata"
  }
 }

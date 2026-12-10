@@ -12,6 +12,17 @@ function Ask([string]$q) {
   return $ok
 }
 
+function Check([string]$name, [string]$question) {
+  $answer = Read-Host "$question [p=pass/f=fail/s=skipped]"
+  $result = switch -Regex ($answer) {
+    '^p$|^pass$' { 'PASS'; break }
+    '^f$|^fail$' { 'FAIL'; break }
+    default { 'SKIPPED' }
+  }
+  $detail = if ($result -eq 'FAIL') { Read-Host 'What happened?' } else { '' }
+  Note ("  {0}: {1} {2}" -f $name, $result, $detail)
+}
+
 Note "SoundBar self-test $(Get-Date -Format s)"
 Note ("Windows: {0} build {1}" -f (Get-CimInstance Win32_OperatingSystem).Caption, [Environment]::OSVersion.Version.Build)
 Note ("Secure Boot: {0}  Test mode: {1}" -f $(try { Confirm-SecureBootUEFI } catch { 'unknown' }),
@@ -22,6 +33,12 @@ $app = Split-Path -Parent $PSScriptRoot
 if (-not (Test-Path "$app\bin\soundbar-engine.exe")) { $app = Join-Path $env:ProgramFiles 'SoundBar' }
 $engineExe = "$app\bin\soundbar-engine.exe"
 Note "Installed in: $app (engine present: $(Test-Path $engineExe))"
+if (Test-Path "$app\version.json") {
+  try {
+    $installed = Get-Content "$app\version.json" -Raw | ConvertFrom-Json
+    Note "Installed version: $($installed.app)"
+  } catch { Note 'Installed version: unreadable' }
+}
 if (Test-Path "$app\driver\signed.txt") { Note "Driver package: $(Get-Content "$app\driver\signed.txt")" }
 
 # --- Driver ------------------------------------------------------------------
@@ -99,11 +116,26 @@ else {
     $m = Req @{ op = 'meters' }
     Note ("Meters now - buses: {0}" -f (($m.buses | ForEach-Object { ($_ -join '/') }) -join ' | '))
     $null = Ask 'Do you hear your normal Windows sound through SoundBar (A1)?'
+    $apps = Req @{ op = 'apps' }
+    Note "App catalog: signed=$($apps.signed), entries=$(@($apps.apps).Count)"
+    foreach ($a in $apps.apps | Where-Object { $_.installed }) {
+      Note ("  {0}: {1}; enabled={2}" -f $a.id, $a.installed, $a.enabled)
+    }
+    $update = Req @{ op = 'update'; action = 'status' }
+    Note ("Updater: current={0}; latest={1}; available={2}" -f $update.current, $update.latest, $update.available)
     $tcp.Close()
   } catch { Note "ERROR talking to the engine: $($_.Exception.Message)" }
 }
 $log = Join-Path $state 'engine.log'
 if (Test-Path $log) { Note "`n--- last engine log lines ---"; Get-Content $log -Tail 40 | ForEach-Object { Note $_ } }
+
+Note "`n--- Hardware checks already performed ---"
+Write-Host 'Choose skipped for anything you have not tried yet.'
+Check 'Windows ASIO' 'Did ASIO input, output and channel mapping work with your interface?'
+Check 'Virtual cable' 'Did a SoundBar bus reach the recording app via your virtual cable?'
+Check 'App capture' 'Was the captured app heard once and audible after SoundBar quit?'
+Check 'Add-on lifecycle' 'Could you install, disable, remove and reinstall the same app?'
+Check 'Installer update' 'Did the update install a newer version and retain your settings?'
 
 $file = Join-Path ([Environment]::GetFolderPath('Desktop')) ("SoundBar-Selftest-{0}.txt" -f (Get-Date -Format 'yyyy-MM-dd_HH-mm'))
 $report | Set-Content -Encoding UTF8 $file

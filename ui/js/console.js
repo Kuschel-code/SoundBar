@@ -434,7 +434,7 @@ function busInspector(scope, ctx, b) {
   ];
 }
 
-function orderedTracks(order, keys) {
+export function orderedTracks(order, keys) {
   const valid = new Set(keys);
   const known = [...new Set(String(order || '').split(','))].filter((key) => valid.delete(key));
   return [...known, ...valid];

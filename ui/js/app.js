@@ -18,6 +18,7 @@ import { enableDrag, windowButtons, host, nativeHost } from './winchrome.js';
 import { showWelcome } from './welcome.js';
 import { startMedia } from './nowplaying.js';
 import { reveal } from './motion.js';
+import { renderMatrix } from './matrix.js';
 import { referenceData, renderReference } from './reference.js';
 
 const params = new URLSearchParams(location.search);
@@ -40,14 +41,14 @@ const store = new ParamStore(conn);
 const hub = new MeterHub();
 const deviceListeners = new Set();
 const ctx = { conn, store, hub, counts: { strips: 0, buses: 0 }, devices: [], status: {}, stripChannels: () => 2,
-  console: {}, refreshLayout: loadAll, appView: {}, referenceView: {}, eqView: {}, deviceNames: new Map(), reloadLanguage, onDevices: (listener) => {
+  console: {}, refreshLayout: loadAll, appView: {}, referenceView: {}, eqView: {}, matrixView: {}, deviceNames: new Map(), reloadLanguage, onDevices: (listener) => {
     deviceListeners.add(listener);
     return () => deviceListeners.delete(listener);
   } };
 
 const root = document.getElementById('app');
 const local = ['localhost', '127.0.0.1', '[::1]'].includes(location.hostname);
-const pages = ['console', 'eq', 'dj', 'analyzer', 'soundboard', 'macros', 'apps', 'reference', 'settings'];
+const pages = ['console', 'eq', 'dj', 'matrix', 'analyzer', 'soundboard', 'macros', 'apps', 'reference', 'settings'];
 const pageApp = { dj: 'sb.dj', analyzer: 'sb.analyzer', soundboard: 'sb.soundboard' };
 const visiblePages = () => pages.filter((p) => (!pageApp[p] || hasApp(ctx, pageApp[p])) && (p !== 'dj' || local));
 let page = pages.includes(location.hash.slice(1)) ? location.hash.slice(1) : 'console';
@@ -159,6 +160,7 @@ function render() {
   else if (page === 'reference') body = renderReference(scope, ctx);
   else if (page === 'macros') body = renderMacros(scope, ctx);
   else if (page === 'eq') body = renderEq(scope, ctx);
+  else if (page === 'matrix') body = renderMatrix(scope, ctx);
   else if (page === 'dj' && local && hasApp(ctx, 'sb.dj')) body = djPage(scope);
   else if (page === 'analyzer' && hasApp(ctx, 'sb.analyzer')) body = renderAnalyzer(scope, ctx);
   else if (page === 'soundboard' && hasApp(ctx, 'sb.soundboard')) body = renderSoundboard(scope, ctx);
@@ -267,7 +269,7 @@ store.watchAll((v, key) => {
     const info = layoutInfo(store, ctx.counts);
     ctx.strips = info.strips;
     ctx.buses = info.buses;
-    if (page === 'console' && !ctx.console.adding) render();
+    if ((page === 'console' && !ctx.console.adding) || page === 'matrix') render();
   }
 });
 

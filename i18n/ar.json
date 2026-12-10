@@ -1551,6 +1551,12 @@
   "ui.dj.set_cue": "تعيين نقطة جديلة",
   "ui.dj.tempo": "وتيرة",
   "ui.dj.track_limit": "لا يمكن للخلاط إضافة مسار آخر.",
-  "ui.dj.upload_expired": "قم بتحميل المسار مرة أخرى لإنهاء عملية النقل."
+  "ui.dj.upload_expired": "قم بتحميل المسار مرة أخرى لإنهاء عملية النقل.",
+  "ui.matrix.empty": "لا توجد مدخلات أو مخرجات تتطابق مع المرشحات.",
+  "ui.matrix.filter_inputs": "تصفية المدخلات",
+  "ui.matrix.filter_outputs": "تصفية المخرجات",
+  "ui.matrix.input_output": "الإدخال / الإخراج",
+  "ui.matrix.next": "الصفحة التالية",
+  "ui.matrix.previous": "الصفحة السابقة"
  }
 }

@@ -1547,6 +1547,12 @@
   "ui.dj.set_cue": "Встановити метку",
   "ui.dj.tempo": "Темп",
   "ui.dj.track_limit": "Мікшер не може додати інший трек.",
-  "ui.dj.upload_expired": "Завантажте композицію ще раз, щоб завершити передачу."
+  "ui.dj.upload_expired": "Завантажте композицію ще раз, щоб завершити передачу.",
+  "ui.matrix.empty": "Жодні входи чи виходи не відповідають фільтрам.",
+  "ui.matrix.filter_inputs": "Фільтр входів",
+  "ui.matrix.filter_outputs": "Виходи фільтрів",
+  "ui.matrix.input_output": "Вхід / Вихід",
+  "ui.matrix.next": "Наступна сторінка",
+  "ui.matrix.previous": "Попередня сторінка"
  }
 }

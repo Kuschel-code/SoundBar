@@ -1543,6 +1543,12 @@
   "ui.dj.set_cue": "Imposta il punto di avvio",
   "ui.dj.tempo": "Tempo",
   "ui.dj.track_limit": "Il mixer non può aggiungere un'altra traccia.",
-  "ui.dj.upload_expired": "Caricare nuovamente la traccia per completare il trasferimento."
+  "ui.dj.upload_expired": "Caricare nuovamente la traccia per completare il trasferimento.",
+  "ui.matrix.empty": "Nessun ingresso o uscita corrisponde ai filtri.",
+  "ui.matrix.filter_inputs": "Filtra gli input",
+  "ui.matrix.filter_outputs": "Filtra le uscite",
+  "ui.matrix.input_output": "Ingresso/Uscita",
+  "ui.matrix.next": "Pagina successiva",
+  "ui.matrix.previous": "Pagina precedente"
  }
 }

@@ -1541,6 +1541,12 @@
   "ui.dj.set_cue": "Tetapkan titik isyarat",
   "ui.dj.tempo": "Tempo",
   "ui.dj.track_limit": "Mixer tidak dapat menambahkan track lain.",
-  "ui.dj.upload_expired": "Muat trek lagi untuk menyelesaikan transfer."
+  "ui.dj.upload_expired": "Muat trek lagi untuk menyelesaikan transfer.",
+  "ui.matrix.empty": "Tidak ada masukan atau keluaran yang cocok dengan filter.",
+  "ui.matrix.filter_inputs": "Saring masukan",
+  "ui.matrix.filter_outputs": "Saring keluaran",
+  "ui.matrix.input_output": "Masukan / Keluaran",
+  "ui.matrix.next": "Halaman berikutnya",
+  "ui.matrix.previous": "Halaman sebelumnya"
  }
 }

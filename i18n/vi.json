@@ -1541,6 +1541,12 @@
   "ui.dj.set_cue": "Đặt điểm dừng",
   "ui.dj.tempo": "nhịp độ",
   "ui.dj.track_limit": "Bộ trộn không thể thêm bản nhạc khác.",
-  "ui.dj.upload_expired": "Tải lại bản nhạc để hoàn tất quá trình chuyển."
+  "ui.dj.upload_expired": "Tải lại bản nhạc để hoàn tất quá trình chuyển.",
+  "ui.matrix.empty": "Không có đầu vào hoặc đầu ra nào khớp với bộ lọc.",
+  "ui.matrix.filter_inputs": "Lọc đầu vào",
+  "ui.matrix.filter_outputs": "Lọc đầu ra",
+  "ui.matrix.input_output": "Đầu vào/Đầu ra",
+  "ui.matrix.next": "Trang tiếp theo",
+  "ui.matrix.previous": "Trang trước"
  }
 }

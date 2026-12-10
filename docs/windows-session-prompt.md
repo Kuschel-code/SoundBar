@@ -92,6 +92,7 @@ Important rules: never touch or print the private release key; no downloads with
 
 ## Track, ASIO and recording checks
 
+- Open **Matrix**. Enable and disable an input-to-bus crossing, change its level, and confirm the same route in the track inspector. Filter inputs and outputs, then switch away and back. On a small window, scroll the table and check that the row and column headings stay visible.
 - Add a microphone, an application, a hardware output and a virtual output with **Add track**. With the pointer
   handle or Alt+Up/Down, move an output above an input. Restart SoundBar and check that the order and existing
   device and bus assignments are restored. An added track keeps its ID when it moves.

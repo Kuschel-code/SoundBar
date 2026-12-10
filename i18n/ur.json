@@ -1543,6 +1543,12 @@
   "ui.dj.set_cue": "کیو پوائنٹ سیٹ کریں۔",
   "ui.dj.tempo": "ٹیمپو",
   "ui.dj.track_limit": "مکسر دوسرا ٹریک شامل نہیں کر سکتا۔",
-  "ui.dj.upload_expired": "ٹرانسفر مکمل کرنے کے لیے ٹریک کو دوبارہ لوڈ کریں۔"
+  "ui.dj.upload_expired": "ٹرانسفر مکمل کرنے کے لیے ٹریک کو دوبارہ لوڈ کریں۔",
+  "ui.matrix.empty": "کوئی ان پٹ یا آؤٹ پٹ فلٹرز سے مماثل نہیں ہے۔",
+  "ui.matrix.filter_inputs": "فلٹر ان پٹس",
+  "ui.matrix.filter_outputs": "فلٹر آؤٹ پٹس",
+  "ui.matrix.input_output": "ان پٹ/آؤٹ پٹ",
+  "ui.matrix.next": "اگلا صفحہ",
+  "ui.matrix.previous": "پچھلا صفحہ"
  }
 }

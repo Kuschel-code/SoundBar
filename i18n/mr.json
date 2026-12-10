@@ -1543,6 +1543,12 @@
   "ui.dj.set_cue": "क्यू पॉइंट सेट करा",
   "ui.dj.tempo": "टेम्पो",
   "ui.dj.track_limit": "मिक्सर दुसरा ट्रॅक जोडू शकत नाही.",
-  "ui.dj.upload_expired": "हस्तांतरण पूर्ण करण्यासाठी ट्रॅक पुन्हा लोड करा."
+  "ui.dj.upload_expired": "हस्तांतरण पूर्ण करण्यासाठी ट्रॅक पुन्हा लोड करा.",
+  "ui.matrix.empty": "कोणतेही इनपुट किंवा आउटपुट फिल्टरशी जुळत नाहीत.",
+  "ui.matrix.filter_inputs": "फिल्टर इनपुट",
+  "ui.matrix.filter_outputs": "फिल्टर आउटपुट",
+  "ui.matrix.input_output": "इनपुट/आउटपुट",
+  "ui.matrix.next": "पुढील पान",
+  "ui.matrix.previous": "मागील पृष्ठ"
  }
 }

@@ -1541,6 +1541,12 @@
   "ui.dj.set_cue": "設定提示點",
   "ui.dj.tempo": "速度",
   "ui.dj.track_limit": "混音器無法添加其他軌道。",
-  "ui.dj.upload_expired": "再次載入曲目以完成傳輸。"
+  "ui.dj.upload_expired": "再次載入曲目以完成傳輸。",
+  "ui.matrix.empty": "沒有輸入或輸出與過濾器匹配。",
+  "ui.matrix.filter_inputs": "過濾輸入",
+  "ui.matrix.filter_outputs": "濾波器輸出",
+  "ui.matrix.input_output": "輸入/輸出",
+  "ui.matrix.next": "下一頁",
+  "ui.matrix.previous": "上一頁"
  }
 }

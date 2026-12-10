@@ -2,6 +2,10 @@
 
 Format: one section `## <version>` per release; the app workflow uses it as the release text.
 
+## 1.14.0
+
+- Translate routing matrix filters and paging controls.
+
 ## 1.13.0
 
 - Translate DJ Decks controls, status messages, and App Manager information.
