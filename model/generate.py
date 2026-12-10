@@ -1068,16 +1068,15 @@ def render_docs(r: dict) -> dict[Path, str]:
         I18N / "en.json": json_catalog(r["base"]),
     }
     readme = ROOT / "README.md"
-    version = json.loads((ROOT / "version.json").read_text(encoding="utf-8"))["app"]
     repo = r["adoc"]["catalog"]
-    release = f"https://github.com/{repo['owner']}/{repo['repo']}/releases/download/v{version}"
+    releases = f"https://github.com/{repo['owner']}/{repo['repo']}/releases"
     downloads = [
-        ("Windows installer", "Windows-x64", f"SoundBar-Setup-{version}.exe"),
-        ("macOS universal app", "macOS-Apple_Silicon_%2B_Intel", f"SoundBar-{version}-macos-universal.zip"),
-        ("Linux archive", "Linux-x64", f"SoundBar-{version}-linux-x64.tar.gz"),
+        ("Windows installer", "Windows-x64"),
+        ("macOS universal app", "macOS-Apple_Silicon_%2B_Intel"),
+        ("Linux archive", "Linux-x64"),
     ]
-    links = " ".join(f"[![{label}](https://img.shields.io/badge/{badge}-2876c8)]({release}/{asset})"
-                        for label, badge, asset in downloads)
+    links = " ".join(f"[![{label}](https://img.shields.io/badge/{badge}-2876c8)]({releases})"
+                        for label, badge in downloads)
     docs[readme] = re.sub(
         r"(?<=<!-- installer-download -->\n).*?(?=\n<!-- /installer-download -->)",
         links,
