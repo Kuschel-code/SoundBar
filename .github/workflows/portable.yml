@@ -33,15 +33,18 @@ jobs:
           cmake -S . -B build "${args[@]}"
           cmake --build build --parallel 3
           cmake --install build --prefix dist/stage
-      - name: Bundle the offline language pack
+      - name: Bundle offline app packages
         shell: bash
         run: |
-          app=apps/sb.language-pack
-          version=$(grep -m1 -oE '^## [0-9]+\.[0-9]+\.[0-9]+[^ ]*' "$app/CHANGELOG.md" | cut -c4-)
-          python "$app/prepare.py" build/stage-lang
-          python tools/release/make_app_package.py --app "$app" --stage build/stage-lang --version "$version" --out build/bundled
           mkdir -p dist/stage/bundled-apps
-          cp build/bundled/*.sbapp dist/stage/bundled-apps/
+          for app in sb.language-pack sb.dj; do
+            source="apps/$app"
+            version=$(grep -m1 -oE '^## [0-9]+\.[0-9]+\.[0-9]+[^ ]*' "$source/CHANGELOG.md" | cut -c4-)
+            python "$source/prepare.py" "build/stage-$app"
+            python tools/release/make_app_package.py --app "$source" --stage "build/stage-$app" --version "$version" --out "build/bundled/$app"
+            cp "build/bundled/$app/"*.sbapp dist/stage/bundled-apps/
+          done
+
       - name: Package and start the extracted build
         shell: bash
         run: |

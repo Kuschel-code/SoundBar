@@ -11,6 +11,7 @@
 #include <map>
 #include <memory>
 #include <mutex>
+#include <optional>
 #include <string>
 #include <thread>
 #include <vector>
@@ -21,6 +22,7 @@
 #include "sb/i18n.hpp"
 #include "sb/engine/app_manager.hpp"
 #include "sb/engine/audio_device.hpp"
+#include "sb/engine/dj.hpp"
 #include "sb/engine/hotkeys.hpp"
 #include "sb/engine/midi_io.hpp"
 #include "sb/engine/now_playing.hpp"
@@ -113,6 +115,7 @@ public:
     nlohmann::json replay(const nlohmann::json& req);
     nlohmann::json auto_latency(const nlohmann::json& req);
     nlohmann::json soundboard(const nlohmann::json& req);
+    std::optional<std::string> dj_view();
     void load_pad(int pad);
     std::uint64_t cycles() const { return cycles_.load(); }
 
@@ -135,6 +138,8 @@ private:
     nlohmann::json edit_track(const nlohmann::json& request, const std::string& client);
     bool track_removed(bool output, int index) const;
     nlohmann::json add_track(const nlohmann::json& request, const std::string& client);
+    nlohmann::json dj(const nlohmann::json& request, const std::string& client);
+    int configured_dj_strip() const;
     void mix_cycle(float* master_out, int frames, int channels);
     void load_state();
     void save_state();
@@ -152,6 +157,8 @@ private:
     std::unique_ptr<AudioApi> api_;
     std::vector<DeviceInfo> device_snapshot_;
     std::unique_ptr<AppManager> apps_;
+    DjDecks dj_;
+    int dj_strip_ = -1;
     RecordingCapture recorder_;
     bool recorder_config_dirty_ = true;
     void configure_recording();

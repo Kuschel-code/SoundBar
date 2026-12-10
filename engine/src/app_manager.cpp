@@ -1,10 +1,14 @@
 #include "sb/engine/app_manager.hpp"
 
 #include <algorithm>
+#include <array>
 #include <chrono>
+#include <fstream>
+#include <iterator>
 
 #include "sb/catalog_client.hpp"
 #include "sb/error.hpp"
+#include "sb/sha256.hpp"
 #include "sb/utf8.hpp"
 
 namespace sb::engine {
@@ -28,8 +32,11 @@ const char* host_platform() {
 double now_s() {
     return std::chrono::duration<double>(std::chrono::steady_clock::now().time_since_epoch()).count();
 }
-// The installer currently ships only the Language Pack. Its filename carries the bundled version.
-constexpr const char* kBundledLanguage = "sb.language-pack";
+// Official optional packages which may also be offered offline.
+constexpr std::array kBundledApps{"sb.language-pack", "sb.dj"};
+bool can_bundle(const std::string& id) {
+    return std::find(kBundledApps.begin(), kBundledApps.end(), id) != kBundledApps.end();
+}
 std::optional<SemVer> bundled_version(const fs::path& path, const std::string& id) {
     if (path.extension() != ".sbapp") return std::nullopt;
     const std::string stem = path_to_utf8(path.stem());
@@ -117,15 +124,15 @@ std::string AppManager::refresh() {
 nlohmann::json AppManager::list() {
     std::lock_guard<std::mutex> lk(mutex_);
     const HostInfo hi = host_info();
-    const fs::path local_language = bundled_package(kBundledLanguage);
-    const auto local_version = bundled_version(local_language, kBundledLanguage);
     nlohmann::json apps = nlohmann::json::array();
     std::set<std::string> seen;
     auto add = [&](const std::string& id, const CatalogApp* ca) {
         nlohmann::json a = {{"id", id}};
         const auto inst = host_->installed().find(id);
         const CatalogVersion* best = ca != nullptr ? best_version(*ca, hi) : nullptr;
-        const bool local = id == kBundledLanguage && local_version && (!best || *local_version >= best->version);
+        const auto local_file = can_bundle(id) ? bundled_package(id) : fs::path{};
+        const auto local_version = bundled_version(local_file, id);
+        const bool local = local_version && (!best || *local_version >= best->version);
         if (ca != nullptr) {
             a["name"] = ca->name;
             a["summary"] = ca->summary;
@@ -139,14 +146,14 @@ nlohmann::json AppManager::list() {
             }
         }
         if (local) {
-            a["name"] = "Language Pack";
-            a["category"] = "tools";
+            a["name"] = id == "sb.dj" ? "DJ Decks" : "Language Pack";
+            a["category"] = id == "sb.dj" ? "media" : "tools";
             a["publisher"] = "SoundBar";
             a["latest"] = local_version->str();
             a["bundled"] = true;
             a.erase("needs");
             std::error_code ec;
-            const auto size = fs::file_size(local_language, ec);
+            const auto size = fs::file_size(local_file, ec);
             if (!ec) a["size"] = size;
         } else if (best != nullptr) {
             a["latest"] = best->version.str();
@@ -177,7 +184,8 @@ nlohmann::json AppManager::list() {
     };
     if (catalog_)
         for (const auto& ca : catalog_->apps) add(ca.id, &ca);
-    if (local_version && seen.count(kBundledLanguage) == 0) add(kBundledLanguage, nullptr);
+    for (const char* id : kBundledApps)
+        if (seen.count(id) == 0 && !bundled_package(id).empty()) add(id, nullptr);
     for (const auto& [id, app] : host_->installed())
         if (seen.count(id) == 0) add(id, nullptr);
     nlohmann::json r = {{"ok", true}, {"apps", apps}, {"signed", catalog_.has_value()}, {"errors", last_errors_}};
@@ -214,7 +222,7 @@ std::string AppManager::install(const std::string& id) {
         std::erase_if(last_errors_, [&](const auto& e) { return e.starts_with(prefix); });
         const auto* ca = catalog_ ? catalog_->find(id) : nullptr;
         const auto* best = ca ? best_version(*ca, host_info()) : nullptr;
-        const fs::path file = (!catalog_ || id == kBundledLanguage) ? bundled_package(id) : fs::path{};
+        const fs::path file = (!catalog_ || can_bundle(id)) ? bundled_package(id) : fs::path{};
         const auto local = bundled_version(file, id);
         if (local && (!best || *local >= best->version)) {
             try {
@@ -300,6 +308,28 @@ std::string AppManager::enable(const std::string& id, bool enabled) {
         return e.what();
     }
     return {};
+}
+
+bool AppManager::running(const std::string& id) {
+    std::lock_guard<std::mutex> lk(mutex_);
+    return host_->is_running(id);
+}
+
+std::optional<std::string> AppManager::ui_script(const std::string& id) {
+    std::lock_guard<std::mutex> lk(mutex_);
+    const auto installed = host_->installed().find(id);
+    if (installed == host_->installed().end() || !host_->is_running(id)) return std::nullopt;
+    const auto& app = installed->second;
+    if (!app.manifest.ui_entry) return std::nullopt;
+    const auto file = std::find_if(app.manifest.files.begin(), app.manifest.files.end(),
+        [&](const FileEntry& f) { return f.path == *app.manifest.ui_entry; });
+    if (file == app.manifest.files.end() || file->size > 262144) return std::nullopt;
+    std::ifstream in(app.dir / path_from_utf8(file->path), std::ios::binary);
+    if (!in) return std::nullopt;
+    std::string script(static_cast<std::size_t>(file->size), '\0');
+    if (!in.read(script.data(), static_cast<std::streamsize>(script.size())) ||
+        in.peek() != std::char_traits<char>::eof() || sha256_hex(script) != file->sha256) return std::nullopt;
+    return script;
 }
 
 nlohmann::json AppManager::installed_ids() {

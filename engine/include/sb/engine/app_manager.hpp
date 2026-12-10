@@ -49,6 +49,8 @@ public:
     std::string install(const std::string& id);
     std::string remove(const std::string& id, bool keep_settings);
     std::string enable(const std::string& id, bool enabled);
+    bool running(const std::string& id);
+    std::optional<std::string> ui_script(const std::string& id);
 
     std::vector<std::filesystem::path> language_dirs();
     // IDs of the installed and enabled apps (the interface shows the matching features).

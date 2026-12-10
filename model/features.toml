@@ -122,6 +122,7 @@ items = [
   { id = "rec.prerecord",      name = "Pre-recording buffer",             origin = "vm",    p = "P",   lv = "g",  restart = "none", deps = ["rec.recorder"], desc = "Keeps the last seconds before recording starts." },
   { id = "rec.replay",         name = "Replay buffer",                    origin = "extra", p = "S",   lv = "gb", restart = "none", desc = "The last X seconds of every bus are kept in RAM and can be saved with a hotkey." },
   { id = "rec.soundboard",     name = "Soundboard",                       origin = "extra", p = "S",   lv = "gz", restart = "none", deps = ["ch.type_player"], desc = "Pads play sound files through their own console channel – with play modes, level, fades and choke groups." },
+  { id = "rec.dj",             name = "DJ Decks",                         origin = "extra", p = "S",   lv = "gz", restart = "none", deps = ["ch.type_player"], desc = "Mix two audio files on a dedicated console track with tempo, cues and a crossfader." },
 ]
 
 [group.net]

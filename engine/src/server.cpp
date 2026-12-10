@@ -383,7 +383,7 @@ void Server::serve(std::shared_ptr<Connection> c) {
     };
     auto handle = [&](const nlohmann::json& req, const std::string& op) {
         const bool opens_folder = op == "recorder" && req.value("action", std::string()) == "open_folder";
-        if ((opens_folder && (!c->local || !c->master)) || (op == "track_edit" && !c->master)) {
+        if (((opens_folder || op == "dj") && (!c->local || !c->master)) || (op == "track_edit" && !c->master)) {
             nlohmann::json reply = {{"ok", false}, {"error", "not allowed from a remote device"}};
             if (req.contains("id")) reply["id"] = req["id"];
             return reply;
@@ -394,7 +394,10 @@ void Server::serve(std::shared_ptr<Connection> c) {
             c->subscribed = c->client;
         }
         if (!c->master && op == "recorder") { reply.erase("preview"); reply.erase("waveform"); reply.erase("files"); }
-        if (!c->master && op == "meters" && reply.contains("recorder")) reply["recorder"].erase("preview");
+        if (op == "meters") {
+            if (!c->master && reply.contains("recorder")) reply["recorder"].erase("preview");
+            if (!c->local || !c->master) reply.erase("dj");
+        }
         return reply;
     };
 
@@ -543,6 +546,19 @@ void Server::serve(std::shared_ptr<Connection> c) {
             send_preview(c->s, *req, *preview);
         } else {
             send_all(c->s, http_response(404, "Not Found", "text/plain", "recording preview unavailable\n"));
+        }
+        return;
+    }
+
+    if (req->path == "/dj-addon.js") {
+        if (!c->local || !equal_ct(req->query_param("token"), opt_.token)) {
+            send_all(c->s, http_response(403, "Forbidden", "text/plain", "forbidden\n"));
+        } else if (req->method != "GET") {
+            send_all(c->s, http_response(405, "Method Not Allowed", "text/plain", "method not allowed\n"));
+        } else if (const auto script = engine_.dj_view()) {
+            send_all(c->s, http_response(200, "OK", "text/javascript; charset=utf-8", *script));
+        } else {
+            send_all(c->s, http_response(404, "Not Found", "text/plain", "DJ add-on unavailable\n"));
         }
         return;
     }

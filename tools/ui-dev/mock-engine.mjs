@@ -42,7 +42,7 @@ const defaults = (key) => {
 const allKeys = () => {
   const keys = [];
   for (let s = 0; s < STRIPS; s++) {
-    for (const f of ['type', 'label', 'gain', 'removed', 'mute', 'solo', 'mono', 'in.device', 'in.channels', 'in.trim', 'gate.amount', 'comp.amount', 'pan.x', 'limit', 'eq.on']) keys.push(`strip[${s}].${f}`);
+    for (const f of ['type', 'label', 'gain', 'removed', 'mute', 'solo', 'mono', 'in.device', 'in.source', 'in.channels', 'in.trim', 'gate.amount', 'comp.amount', 'pan.x', 'limit', 'eq.on']) keys.push(`strip[${s}].${f}`);
     for (let c = 0; c < 6; c++) keys.push(`strip[${s}].eq.ch[0].cell[${c}].gain`, `strip[${s}].eq.ch[0].cell[${c}].freq`);
     for (let b = 0; b < BUSES; b++) keys.push(`strip[${s}].route[${b}]`, `strip[${s}].layer[${b}]`);
   }
@@ -156,6 +156,94 @@ const profiles = new Map();
 const playingPads = new Set();
 let testDev = null;
 const rec = { on: false, t0: 0, take: 0, seconds: 0 };
+const newDeck = () => ({ title: '', bpm: 0, speed: 1, duration: 0, seconds: 0, playing: false, cue: 0, volume: 1, waveform: [], at: Date.now() });
+let dj = { strip: -1, crossfader: 0, decks: [newDeck(), newDeck()], uploads: [] };
+let djTicket = 0;
+const djRunning = () => appState.get('sb.dj')?.state === 'installed' && appState.get('sb.dj')?.enabled;
+const djPrefix = () => `strip[${dj.strip}].`;
+const djVisible = () => dj.strip >= 0 && !get(djPrefix() + 'removed');
+function djSnapshot(waveform = false) {
+  const decks = dj.decks.map((deck) => {
+    const now = Date.now();
+    if (deck.playing) {
+      deck.seconds = Math.min(deck.duration, deck.seconds + (now - deck.at) / 1000 * deck.speed);
+      if (deck.seconds === deck.duration) deck.playing = false;
+    }
+    deck.at = now;
+    const { at, waveform: peaks, ...snapshot } = deck;
+    return waveform ? { ...snapshot, waveform: peaks } : snapshot;
+  });
+  const bus = djVisible() ? Array.from({ length: BUSES }, (_, index) => index)
+    .find((index) => !get(`bus[${index}].removed`) && get(djPrefix() + `route[${index}]`)) ?? -1 : -1;
+  return { strip: dj.strip, bus, crossfader: dj.crossfader, decks };
+}
+function djRequest(req, client) {
+  const { action = 'status', deck: index } = req;
+  const ok = (fields) => ({ ok: true, ...fields });
+  const error = (code) => ({ ok: false, error: code });
+  if (!djRunning()) return error('app_required');
+  if (action === 'route' || (action === 'begin' && !djVisible())) {
+    const bus = req.bus ?? 0;
+    if (bus < 0 || bus >= BUSES || get(`bus[${bus}].removed`)) return error('output_unavailable');
+    if (!djVisible() && rec.on) return error('recording_active');
+    if (dj.strip < 0) {
+      dj.strip = handle({ op: 'track_add', kind: 'input', device: '' }, client).index;
+      set(djPrefix() + 'type', 'player', 'dj');
+      set(djPrefix() + 'label', 'DJ', 'dj');
+      set(djPrefix() + 'in.source', 'soundbar:dj', 'dj');
+    }
+    set(djPrefix() + 'removed', false, 'dj');
+    for (let b = 0; b < BUSES; b++) set(djPrefix() + `route[${b}]`, b === bus, 'dj');
+  }
+  if (action === 'status' || action === 'route') return ok(djSnapshot(req.waveform));
+  if (action === 'crossfader') {
+    dj.crossfader = req.value;
+    return ok(djSnapshot());
+  }
+  if (action === 'begin') {
+    const ticket = ++djTicket;
+    dj.uploads[index] = { ticket, req, received: 0 };
+    return ok({ ticket });
+  }
+  if (['chunk', 'commit', 'cancel'].includes(action)) {
+    const upload = dj.uploads[index];
+    if (!upload || req.ticket !== upload.ticket) return error('upload_expired');
+    if (action === 'chunk') {
+      if (req.offset !== upload.received) return error('file_error');
+      upload.received += Buffer.from(req.pcm, 'base64').length / 2;
+      return ok();
+    }
+    if (action === 'commit') {
+      const file = upload.req;
+      if (upload.received !== file.frames * 2) return error('file_error');
+      dj.decks[index] = { ...newDeck(), title: file.title, bpm: file.bpm,
+        waveform: file.waveform, duration: file.frames / file.sample_rate };
+    }
+    delete dj.uploads[index];
+    return ok(djSnapshot(action === 'commit'));
+  }
+  djSnapshot();
+  const deck = dj.decks[index];
+  if (!deck?.duration && action !== 'volume' && action !== 'eject') return error('deck_empty');
+  switch (action) {
+    case 'play':
+      if (deck.seconds >= deck.duration) deck.seconds = 0;
+      deck.playing = true;
+      break;
+    case 'pause': deck.playing = false; break;
+    case 'seek': deck.seconds = req.seconds; break;
+    case 'set_cue': deck.cue = deck.seconds; break;
+    case 'cue': deck.seconds = deck.cue; deck.playing = false; break;
+    case 'eject': dj.decks[index] = newDeck(); break;
+    case 'speed': case 'bpm': case 'volume': deck[action] = req.value; break;
+    default: return error('file_error');
+  }
+  return ok(djSnapshot(action === 'eject'));
+}
+function closeDj() {
+  if (dj.strip >= 0) set(djPrefix() + 'removed', true, 'dj');
+  dj = { ...dj, crossfader: 0, decks: [newDeck(), newDeck()], uploads: [] };
+}
 function audioPaths() {
   const mockNames = new Map([
     ['mock:in:0', 'Microphone (SM7B)'], ['mock:in:1', 'Line in 3/4'],
@@ -172,7 +260,9 @@ function audioPaths() {
   const outputs = endpoints('bus', BUSES, 'out.device');
   if (!outputs.some((d) => d.index === 0)) outputs.unshift({ index: 0, id: 'mock:out:0', name: 'Mock speakers',
     active: true, api: 'wasapi', sample_rate: 48000, channels: 2 });
-  return { inputs: endpoints('strip', STRIPS, 'in.device'), outputs };
+  const inputs = endpoints('strip', STRIPS, 'in.device');
+  if (djVisible()) inputs.push({ index: dj.strip, id: 'soundbar:dj', name: 'DJ', active: true, api: 'internal', sample_rate: 48000, channels: 2 });
+  return { inputs, outputs };
 }
 
 function recorderState() {
@@ -304,10 +394,12 @@ function handle(req, client) {
       if (req.action === 'stop_all') playingPads.clear();
       return { ...r, playing: [...playingPads], errors: {} };
     }
+    case 'dj': return { ...r, ...djRequest(req, client) };
     case 'meters': {
       phase += 0.15;
+      const mix = djVisible() ? djSnapshot() : null;
       const input_peaks = Array.from({ length: STRIPS }, (_, i) =>
-        (get(`strip[${i}].in.device`) || i === 5) && !get(`strip[${i}].removed`) ? -18 + 8 * Math.sin(phase + i) : -144);
+        (get(`strip[${i}].in.device`) || i === 5 || (mix?.strip === i && mix.decks.some((d) => d.playing))) && !get(`strip[${i}].removed`) ? -18 + 8 * Math.sin(phase + i) : -144);
       const solo = input_peaks.some((_, i) => get(`strip[${i}].solo`) && !get(`strip[${i}].removed`));
       const lvl = (i) => input_peaks[i] > -144 && !get(`strip[${i}].mute`) && (!solo || get(`strip[${i}].solo`))
         ? input_peaks[i] + Number(get(`strip[${i}].gain`)) : -144;
@@ -318,7 +410,7 @@ function handle(req, client) {
         m = get(`bus[${b}].mute`) ? -144 : m + Number(get(`bus[${b}].gain`));
         return [m, m - 1];
       });
-      return { ...r, strips, buses, input_peaks, pre_fader_peaks: input_peaks, recorder: recorderState() };
+      return { ...r, strips, buses, input_peaks, pre_fader_peaks: input_peaks, recorder: recorderState(), ...(mix ? { dj: mix } : {}) };
     }
     case 'i18n': return { ...r, ...i18n(req.language) };
     case 'schema': return { ...r, ...schema(req.paths) };
@@ -360,8 +452,14 @@ function handle(req, client) {
       setTimeout(() => appState.set(req.app, { state: 'installed', busy: false, enabled: state?.enabled ?? true, installed: '1.0.0' }), 1100);
       return r;
     }
-    case 'app_remove': appState.delete(req.app); return r;
-    case 'app_enable': appState.set(req.app, { ...appState.get(req.app), enabled: !!req.enabled }); return r;
+    case 'app_remove':
+      appState.delete(req.app);
+      if (req.app === 'sb.dj') closeDj();
+      return r;
+    case 'app_enable':
+      appState.set(req.app, { ...appState.get(req.app), enabled: !!req.enabled });
+      if (req.app === 'sb.dj' && !req.enabled) closeDj();
+      return r;
     default: return { ...r, ok: false, error: 'unknown op: ' + req.op };
   }
 }
@@ -369,6 +467,13 @@ function handle(req, client) {
 const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.svg': 'image/svg+xml', '.json': 'application/json' };
 const server = createServer((req, res) => {
   const url = new URL(req.url, 'http://x');
+  if (url.pathname === '/dj-addon.js') {
+    if (url.searchParams.get('token') !== TOKEN) { res.writeHead(403).end(); return; }
+    if (!djRunning()) { res.writeHead(404).end(); return; }
+    res.writeHead(200, { 'Content-Type': 'text/javascript; charset=utf-8', 'Cache-Control': 'no-store' });
+    res.end(readFileSync(join(ROOT, 'apps', 'sb.dj', 'ui', 'index.mjs')));
+    return;
+  }
   if (url.pathname === '/recording-preview') {
     if (url.searchParams.get('token') !== TOKEN) { res.writeHead(403).end(); return; }
     if (!recorderState().preview || url.searchParams.get('id') !== recorderState().preview) { res.writeHead(404).end(); return; }

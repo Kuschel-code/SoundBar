@@ -259,6 +259,10 @@ function sourceIcon(kind) {
     h('path', { d, fill: 'none', stroke: 'currentColor', 'stroke-width': 1.5, 'stroke-linecap': 'round', 'stroke-linejoin': 'round' }));
 }
 
+function isDjTrack(store, kind, item) {
+  return kind === 'strip' && store.get(`strip[${item.index}].in.source`) === 'soundbar:dj';
+}
+
 // What a track shows on its left: when the program that feeds it is playing something, its cover, title and artist
 // (with a progress line); otherwise the program or device it is fed from.
 function mediaBlock(ctx, kind, item) {
@@ -272,11 +276,12 @@ function mediaBlock(ctx, kind, item) {
   const progress = h('div', { class: 'sb-media-bar', role: 'progressbar', 'aria-labelledby': line1.id, 'aria-valuemin': 0 }, fill);
   const timeline = h('div', { class: 'sb-media-timeline' }, progress, time);
   const el = h('div', { class: 'sb-media' }, art, h('div', { class: 'sb-media-text' }, line1, line2, timeline));
-  let media = [], matched = null, artwork = '';
+  const djTrack = isDjTrack(store, kind, item);
+  let media = [], dj = null, matched = null, artwork = '';
   const deviceKey = kind === 'strip' ? `strip[${item.index}].in.device` : `bus[${item.index}].out.device`;
   const tick = () => {
     if (!matched || !(matched.duration > 0)) return;
-    const position = mediaPosition(matched);
+    const position = djTrack ? matched.position : mediaPosition(matched);
     const elapsed = trackTime(position);
     const total = trackTime(matched.duration);
     fill.style.setProperty('--p', String(position / matched.duration));
@@ -289,9 +294,14 @@ function mediaBlock(ctx, kind, item) {
     const info = ctx.devices.find((x) => x.id === d);
     const dir = kind === 'strip' ? 'in' : 'out';
     const label = d ? (info?.name || ctx.deviceNames?.get(`${dir}:${d}`) || d.replace(/^app:/, '')) : '';
-    matched = mediaForDevice(d, media);
+    const deck = dj?.decks.find((entry) => entry.playing) || dj?.decks.find((entry) => entry.title);
+    const playingDecks = dj?.decks.filter((entry) => entry.playing) || [];
+    matched = djTrack ? (deck && {
+      title: (playingDecks.length ? playingDecks : [deck]).map((entry) => entry.title).join(' / '),
+      artist: t('app.sb.dj'), duration: deck.duration, position: deck.seconds, playing: playingDecks.length > 0,
+    }) : mediaForDevice(d, media);
     appIcon.update(d, info, matched?.app);
-    const fallback = d.startsWith('app:') && label ? initialOf(label) : '';
+    const fallback = djTrack ? 'DJ' : d.startsWith('app:') && label ? initialOf(label) : '';
     const cover = matched?.cover;
     const identity = cover || `source:${fallback}`;
     if (artwork !== identity) {
@@ -309,7 +319,7 @@ function mediaBlock(ctx, kind, item) {
     }
     el.classList.toggle('has-media', !!matched);
     el.classList.toggle('playing', !!matched?.playing);
-    const title = matched?.title || label || t('ui.console.no_device');
+    const title = matched?.title || (djTrack ? t('ui.dj.empty') : label || t('ui.console.no_device'));
     const subtitle = matched ? (matched.artist || label) : d && !info ? t('ui.console.device_unavailable') : '';
     if (line1.textContent !== title) line1.title = line1.textContent = title;
     if (line2.textContent !== subtitle) line2.title = line2.textContent = subtitle;
@@ -318,7 +328,12 @@ function mediaBlock(ctx, kind, item) {
     tick();
   };
   redraw();
-  return { el, appIcon: appIcon.el, redraw, deviceKey, tick, setMedia: (m) => { media = m; redraw(); } };
+  return { el, appIcon: appIcon.el, redraw, deviceKey, tick,
+    setMedia: (m) => { media = m; redraw(); },
+    setDj: (status) => {
+      dj = status?.strip === item.index && Array.isArray(status.decks) ? status : null;
+      redraw();
+    } };
 }
 
 function trackRow(scope, ctx, kind, item, select) {
@@ -329,7 +344,8 @@ function trackRow(scope, ctx, kind, item, select) {
   const media = mediaBlock(ctx, kind, item);
   scope.add(store.watch(media.deviceKey, media.redraw));
   scope.add(ctx.onDevices(media.redraw));
-  scope.add(onMedia(media.setMedia));
+  if (isDjTrack(store, kind, item)) scope.add(hub.onData((data) => media.setDj(data.dj)));
+  else scope.add(onMedia(media.setMedia));
   const timer = setInterval(media.tick, 500);
   scope.add(() => clearInterval(timer));
   const f = hfader(store, k('gain'), { label: `${name} · ${t('ui.console.fader')}` });
@@ -374,10 +390,13 @@ function stripInspector(scope, ctx, s) {
   const { store, buses } = ctx;
   const k = (p) => `strip[${s.index}].${p}`;
   const insert = ctx.status.asio?.insert_routes?.find((route) => route.strip === s.index);
+  const djTrack = isDjTrack(store, 'strip', s);
   return [
     h('h2', { class: 'sb-insp-title' }, stripName(store, s)),
-    h('label', { class: 'sb-field' }, h('span', { class: 'sb-label' }, t('ui.console.device')), deviceSelect(scope, ctx, k('in.device'), 'in')),
-    asioPatch(scope, ctx, k('in.device'), [k('in.asio_ch[*]')]),
+    djTrack ? h('a', { class: 'sb-text-link', href: '#dj' }, t('ui.dj.open')) :
+      h('label', { class: 'sb-field' }, h('span', { class: 'sb-label' }, t('ui.console.device')),
+        deviceSelect(scope, ctx, k('in.device'), 'in')),
+    !djTrack ? asioPatch(scope, ctx, k('in.device'), [k('in.asio_ch[*]')]) : null,
     ctx.status.asio?.available ? paramRows(scope, ctx, [k('asio_insert'), k('asio_insert_tap')]) : null,
     insert ? h('output', { class: 'sb-hint' }, `SoundBar Insert ASIO · ${insert.first}–${insert.first + insert.channels - 1}`) : null,
     bind(scope, toggle(store, `recorder.arm[${s.index}]`, t('ui.settings.recorder_arm'))),
@@ -614,6 +633,7 @@ function signalPath(scope, ctx, kind, item) {
 
 function trackActions(ctx, kind, item, select, edit, localName) {
   const name = `${kind}[${item.index}].label`;
+  const djTrack = isDjTrack(ctx.store, kind, item);
   const menu = h('details', { class: 'sb-track-menu' });
   const summary = h('summary', { 'aria-label': t('ui.console.track_actions'), title: t('ui.console.track_actions'),
     'data-focus': `actions-${kind}:${item.index}` }, '⋯');
@@ -639,8 +659,8 @@ function trackActions(ctx, kind, item, select, edit, localName) {
       field.focus();
       field.select();
     }), form,
-    action(t('ui.console.change_device'), selectDevice),
-    action(t('ui.action.duplicate'), () => { close(); edit('duplicate', kind, item.index); }),
+    djTrack ? null : action(t('ui.console.change_device'), selectDevice),
+    djTrack ? null : action(t('ui.action.duplicate'), () => { close(); edit('duplicate', kind, item.index); }),
     action(t('ui.action.remove'), () => { close(); edit('remove', kind, item.index); }, kind === 'bus' && item.index === 0));
   form.addEventListener('submit', (event) => {
     event.preventDefault();
