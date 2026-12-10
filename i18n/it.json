@@ -3,9 +3,10 @@
  "language": "it",
  "status": "interface and app catalog; native review welcome",
  "strings": {
+  "app.sb.ai-denoise.summary": "Riduce rumori costanti come ventole, fruscii e rumore ambientale con un filtro spettrale.",
   "app.sb.ab-compare": "Confronto A/B",
   "app.sb.ab-compare.summary": "Salva e confronta due impostazioni dell’equalizzatore.",
-  "app.sb.ai-denoise": "Filtro rumore",
+  "app.sb.ai-denoise": "Filtro di rumore",
   "app.sb.analyzer": "Analizzatore",
   "app.sb.analyzer.summary": "Spettro e spettrogramma per i primi 16 bus di uscita.",
   "app.sb.app-routing": "Instradamento app",
@@ -1476,6 +1477,10 @@
   "ui.welcome.scan_title": "Ecco cosa ha trovato SoundBar sul tuo PC",
   "ui.welcome.strips_desc": "Una console classica: canali affiancati, bus a destra.",
   "ui.welcome.tagline": "Tutti i suoni del tuo PC in un unico mixer: instradali, modellali e inviali dove vuoi.",
-  "ui.welcome.title": "Benvenuto in SoundBar"
+  "ui.welcome.title": "Benvenuto in SoundBar",
+  "ui.signal.input": "Segnale in ingresso",
+  "ui.signal.pre_fader": "Prima del fader",
+  "ui.signal.post_fader": "Dopo il fader",
+  "ui.signal.other_solo": "Un altro ingresso è in solo"
  }
 }

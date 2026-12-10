@@ -5,8 +5,8 @@
  "strings": {
   "app.sb.ab-compare": "A/B పోలిక",
   "app.sb.ab-compare.summary": "ఈక్వలైజర్‌లో రెండు అమరికలను దాచి పోల్చండి.",
-  "app.sb.ai-denoise": "AI శబ్ద ఫిల్టర్",
-  "app.sb.ai-denoise.summary": "స్థానిక న్యూరల్ నెట్‌వర్క్‌తో ఫ్యాన్, కీబోర్డ్, గది శబ్దాన్ని తొలగిస్తుంది (RNNoise, ఐచ్ఛికంగా DeepFilterNet).",
+  "app.sb.ai-denoise": "శబ్ద వడపోత",
+  "app.sb.ai-denoise.summary": "స్పెక్ట్రల్ ఫిల్టర్‌తో ఫ్యాన్, హిస్‌, గది నుంచి వచ్చే నిరంతర శబ్దాన్ని తగ్గిస్తుంది.",
   "app.sb.analyzer": "అనలైజర్",
   "app.sb.analyzer.summary": "మొదటి 16 అవుట్‌పుట్ బస్సులకు స్పెక్ట్రమ్, స్పెక్ట్రోగ్రామ్.",
   "app.sb.app-routing": "యాప్ రౌటింగ్",
@@ -409,6 +409,22 @@
   "ui.welcome.scan_title": "SoundBar మీ పీసీలో కనుగొన్నవి",
   "ui.welcome.strips_desc": "క్లాసిక్ కన్సోల్: ఛానెల్స్ పక్కపక్కన, బస్‌లు కుడివైపు.",
   "ui.welcome.tagline": "మీ పీసీలోని అన్ని శబ్దాలు ఒకే మిక్సర్‌లో: రూట్ చేయండి, తీర్చిదిద్దండి, కావలసిన చోటికి పంపండి.",
-  "ui.welcome.title": "SoundBar కు స్వాగతం"
+  "ui.welcome.title": "SoundBar కు స్వాగతం",
+  "ui.signal.input": "ఇన్‌పుట్ సిగ్నల్",
+  "ui.signal.pre_fader": "ఫేడర్‌కు ముందు",
+  "ui.signal.post_fader": "ఫేడర్ తర్వాత",
+  "ui.signal.other_solo": "మరో ఇన్‌పుట్ సోలోలో ఉంది",
+  "param.strip[].eq.ch[].cell[].freq": "ఫ్రీక్వెన్సీ",
+  "param.strip[].eq.ch[].cell[].gain": "గెయిన్",
+  "param.strip[].eq.ch[].cell[].q": "నాణ్యత (Q)",
+  "param.strip[].eq.ch[].cell[].slope": "వాలు",
+  "param.strip[].eq.ch[].cell[].type": "ఫిల్టర్ రకం",
+  "enum.strip[].eq.ch[].cell[].type.bp": "బ్యాండ్‌పాస్",
+  "enum.strip[].eq.ch[].cell[].type.hp": "హైపాస్",
+  "enum.strip[].eq.ch[].cell[].type.hshelf": "హై షెల్ఫ్",
+  "enum.strip[].eq.ch[].cell[].type.lp": "లోపాస్",
+  "enum.strip[].eq.ch[].cell[].type.lshelf": "లో షెల్ఫ్",
+  "enum.strip[].eq.ch[].cell[].type.notch": "నాచ్",
+  "enum.strip[].eq.ch[].cell[].type.peak": "బెల్"
  }
 }

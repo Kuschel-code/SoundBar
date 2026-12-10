@@ -5,8 +5,8 @@
  "strings": {
   "app.sb.ab-compare": "A/B موازنہ",
   "app.sb.ab-compare.summary": "ایکولائزر کی دو ترتیبات محفوظ کر کے موازنہ کریں۔",
-  "app.sb.ai-denoise": "AI شور فلٹر",
-  "app.sb.ai-denoise.summary": "مقامی نیورل نیٹ ورک سے پنکھے، کی بورڈ اور کمرے کا شور ہٹاتا ہے (RNNoise، اختیاری DeepFilterNet)۔",
+  "app.sb.ai-denoise": "شور فلٹر",
+  "app.sb.ai-denoise.summary": "طیفی فلٹر سے پنکھے، سرسراہٹ اور کمرے کا مسلسل شور کم کرتا ہے۔",
   "app.sb.analyzer": "تجزیہ کار",
   "app.sb.analyzer.summary": "پہلی 16 آؤٹ پٹ بسوں کا طیف اور طیف نگار۔",
   "app.sb.app-routing": "ایپ روٹنگ",
@@ -409,6 +409,22 @@
   "ui.welcome.scan_title": "SoundBar کو آپ کے پی سی پر یہ ملا",
   "ui.welcome.strips_desc": "کلاسک کنسول: چینل ساتھ ساتھ، بسیں دائیں طرف۔",
   "ui.welcome.tagline": "آپ کے پی سی کی تمام آوازیں ایک مکسر میں: انہیں روٹ کریں، ڈھالیں اور جہاں چاہیں بھیجیں۔",
-  "ui.welcome.title": "SoundBar میں خوش آمدید"
+  "ui.welcome.title": "SoundBar میں خوش آمدید",
+  "ui.signal.input": "ان پٹ سگنل",
+  "ui.signal.pre_fader": "فیڈر سے پہلے",
+  "ui.signal.post_fader": "فیڈر کے بعد",
+  "ui.signal.other_solo": "دوسرا ان پٹ سولو میں ہے",
+  "param.strip[].eq.ch[].cell[].freq": "تعدد",
+  "param.strip[].eq.ch[].cell[].gain": "گین",
+  "param.strip[].eq.ch[].cell[].q": "معیار (Q)",
+  "param.strip[].eq.ch[].cell[].slope": "ڈھلوان",
+  "param.strip[].eq.ch[].cell[].type": "فلٹر کی قسم",
+  "enum.strip[].eq.ch[].cell[].type.bp": "بینڈ پاس",
+  "enum.strip[].eq.ch[].cell[].type.hp": "ہائی پاس",
+  "enum.strip[].eq.ch[].cell[].type.hshelf": "ہائی شیلف",
+  "enum.strip[].eq.ch[].cell[].type.lp": "لو پاس",
+  "enum.strip[].eq.ch[].cell[].type.lshelf": "لو شیلف",
+  "enum.strip[].eq.ch[].cell[].type.notch": "ناچ",
+  "enum.strip[].eq.ch[].cell[].type.peak": "بیل"
  }
 }

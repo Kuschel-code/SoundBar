@@ -5,8 +5,8 @@
  "strings": {
   "app.sb.ab-compare": "مقارنة A/B",
   "app.sb.ab-compare.summary": "احفظ إعدادين لمعادل الصوت وقارن بينهما.",
-  "app.sb.ai-denoise": "مرشح الضوضاء بالذكاء الاصطناعي",
-  "app.sb.ai-denoise.summary": "يزيل ضوضاء المروحة ولوحة المفاتيح والغرفة بشبكة عصبية محلية (RNNoise، واختياريًا DeepFilterNet).",
+  "app.sb.ai-denoise": "مرشح الضوضاء",
+  "app.sb.ai-denoise.summary": "يخفف الضوضاء المستمرة مثل ضجيج المراوح والهسيس وضوضاء الغرفة بترشيح طيفي.",
   "app.sb.analyzer": "المحلل",
   "app.sb.analyzer.summary": "طيف ومخطط طيفي لأول 16 ناقل خرج.",
   "app.sb.app-routing": "توجيه التطبيقات",
@@ -417,6 +417,22 @@
   "ui.welcome.scan_title": "هذا ما وجده SoundBar على جهازك",
   "ui.welcome.strips_desc": "وحدة كلاسيكية: قنوات جنبًا إلى جنب والناقلات على اليمين.",
   "ui.welcome.tagline": "كل أصوات حاسوبك في خلاط واحد: وجّهها وشكّلها وأرسلها إلى أي مكان تريده.",
-  "ui.welcome.title": "مرحبًا بك في SoundBar"
+  "ui.welcome.title": "مرحبًا بك في SoundBar",
+  "ui.signal.input": "إشارة الإدخال",
+  "ui.signal.pre_fader": "قبل الخافت",
+  "ui.signal.post_fader": "بعد الخافت",
+  "ui.signal.other_solo": "مدخل آخر في وضع منفرد",
+  "param.strip[].eq.ch[].cell[].freq": "التردد",
+  "param.strip[].eq.ch[].cell[].gain": "الكسب",
+  "param.strip[].eq.ch[].cell[].q": "معامل الجودة (Q)",
+  "param.strip[].eq.ch[].cell[].slope": "ميل القطع",
+  "param.strip[].eq.ch[].cell[].type": "نوع المرشح",
+  "enum.strip[].eq.ch[].cell[].type.bp": "تمرير نطاق",
+  "enum.strip[].eq.ch[].cell[].type.hp": "تمرير عالٍ",
+  "enum.strip[].eq.ch[].cell[].type.hshelf": "رف الترددات العالية",
+  "enum.strip[].eq.ch[].cell[].type.lp": "تمرير منخفض",
+  "enum.strip[].eq.ch[].cell[].type.lshelf": "رف الترددات المنخفضة",
+  "enum.strip[].eq.ch[].cell[].type.notch": "رفض نطاق",
+  "enum.strip[].eq.ch[].cell[].type.peak": "جرسي"
  }
 }

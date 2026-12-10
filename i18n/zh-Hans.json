@@ -3,9 +3,10 @@
  "language": "zh-Hans",
  "status": "interface and app catalog; native review welcome",
  "strings": {
+  "app.sb.ai-denoise.summary": "通过频谱滤波降低风扇声、嘶嘶声和房间底噪等持续噪声。",
   "app.sb.ab-compare": "A/B 对比",
   "app.sb.ab-compare.summary": "保存并比较两组均衡器设置。",
-  "app.sb.ai-denoise": "降噪",
+  "app.sb.ai-denoise": "噪声滤波器",
   "app.sb.analyzer": "分析器",
   "app.sb.analyzer.summary": "显示前 16 条输出总线的频谱和频谱图。",
   "app.sb.app-routing": "应用路由",
@@ -1474,6 +1475,10 @@
   "ui.welcome.scan_title": "SoundBar 在你的电脑上找到了这些",
   "ui.welcome.strips_desc": "经典调音台：通道并排，总线在右侧。",
   "ui.welcome.tagline": "电脑上的所有声音汇聚到一个调音台：路由、塑形，送到你想要的任何地方。",
-  "ui.welcome.title": "欢迎使用 SoundBar"
+  "ui.welcome.title": "欢迎使用 SoundBar",
+  "ui.signal.input": "输入信号",
+  "ui.signal.pre_fader": "推子前",
+  "ui.signal.post_fader": "推子后",
+  "ui.signal.other_solo": "另一个输入正在独奏"
  }
 }

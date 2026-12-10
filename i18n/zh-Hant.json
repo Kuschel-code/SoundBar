@@ -5,8 +5,8 @@
  "strings": {
   "app.sb.ab-compare": "A/B 比較",
   "app.sb.ab-compare.summary": "儲存並比較兩組等化器設定。",
-  "app.sb.ai-denoise": "AI 降噪",
-  "app.sb.ai-denoise.summary": "以本機神經網路消除風扇、鍵盤與環境噪音（RNNoise，可選 DeepFilterNet）。",
+  "app.sb.ai-denoise": "雜訊濾波器",
+  "app.sb.ai-denoise.summary": "透過頻譜濾波降低風扇聲、嘶聲與室內背景聲等持續雜訊。",
   "app.sb.analyzer": "分析器",
   "app.sb.analyzer.summary": "顯示前 16 條輸出匯流排的頻譜和聲譜圖。",
   "app.sb.app-routing": "應用程式路由",
@@ -407,6 +407,22 @@
   "ui.welcome.scan_title": "SoundBar 在你的電腦上找到了這些",
   "ui.welcome.strips_desc": "經典混音台：通道並排，匯流排在右側。",
   "ui.welcome.tagline": "電腦上的所有聲音匯集到一個混音器：路由、塑形，送到你想要的任何地方。",
-  "ui.welcome.title": "歡迎使用 SoundBar"
+  "ui.welcome.title": "歡迎使用 SoundBar",
+  "ui.signal.input": "輸入訊號",
+  "ui.signal.pre_fader": "推桿前",
+  "ui.signal.post_fader": "推桿後",
+  "ui.signal.other_solo": "另一個輸入正在獨奏",
+  "param.strip[].eq.ch[].cell[].freq": "頻率",
+  "param.strip[].eq.ch[].cell[].gain": "增益",
+  "param.strip[].eq.ch[].cell[].q": "品質因數（Q）",
+  "param.strip[].eq.ch[].cell[].slope": "斜率",
+  "param.strip[].eq.ch[].cell[].type": "濾波器類型",
+  "enum.strip[].eq.ch[].cell[].type.bp": "帶通",
+  "enum.strip[].eq.ch[].cell[].type.hp": "高通",
+  "enum.strip[].eq.ch[].cell[].type.hshelf": "高頻擱架",
+  "enum.strip[].eq.ch[].cell[].type.lp": "低通",
+  "enum.strip[].eq.ch[].cell[].type.lshelf": "低頻擱架",
+  "enum.strip[].eq.ch[].cell[].type.notch": "陷波",
+  "enum.strip[].eq.ch[].cell[].type.peak": "鐘形"
  }
 }

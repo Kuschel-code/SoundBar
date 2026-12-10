@@ -5,8 +5,8 @@
  "strings": {
   "app.sb.ab-compare": "A/B তুলনা",
   "app.sb.ab-compare.summary": "ইকুয়ালাইজারের দুটি সেটিং সংরক্ষণ করে তুলনা করুন।",
-  "app.sb.ai-denoise": "AI নয়েজ ফিল্টার",
-  "app.sb.ai-denoise.summary": "লোকাল নিউরাল নেটওয়ার্ক দিয়ে ফ্যান, কীবোর্ড ও ঘরের নয়েজ দূর করে (RNNoise, ঐচ্ছিক DeepFilterNet)।",
+  "app.sb.ai-denoise": "নয়েজ ফিল্টার",
+  "app.sb.ai-denoise.summary": "স্পেকট্রাল ফিল্টার দিয়ে পাখা, হিসহিস শব্দ ও ঘরের স্থির আওয়াজ কমায়।",
   "app.sb.analyzer": "অ্যানালাইজার",
   "app.sb.analyzer.summary": "প্রথম ১৬টি আউটপুট বাসের স্পেকট্রাম ও স্পেকট্রোগ্রাম।",
   "app.sb.app-routing": "অ্যাপ রাউটিং",
@@ -409,6 +409,22 @@
   "ui.welcome.scan_title": "SoundBar আপনার পিসিতে যা পেয়েছে",
   "ui.welcome.strips_desc": "ক্লাসিক কনসোল: চ্যানেল পাশাপাশি, বাস ডানদিকে।",
   "ui.welcome.tagline": "আপনার পিসির সব শব্দ একটি মিক্সারে: রুট করুন, গড়ে তুলুন এবং যেখানে খুশি পাঠান।",
-  "ui.welcome.title": "SoundBar-এ স্বাগতম"
+  "ui.welcome.title": "SoundBar-এ স্বাগতম",
+  "ui.signal.input": "ইনপুট সংকেত",
+  "ui.signal.pre_fader": "ফেডারের আগে",
+  "ui.signal.post_fader": "ফেডারের পরে",
+  "ui.signal.other_solo": "অন্য ইনপুট সোলো করা আছে",
+  "param.strip[].eq.ch[].cell[].freq": "ফ্রিকোয়েন্সি",
+  "param.strip[].eq.ch[].cell[].gain": "গেইন",
+  "param.strip[].eq.ch[].cell[].q": "গুণমান (Q)",
+  "param.strip[].eq.ch[].cell[].slope": "ঢাল",
+  "param.strip[].eq.ch[].cell[].type": "ফিল্টারের ধরন",
+  "enum.strip[].eq.ch[].cell[].type.bp": "ব্যান্ড-পাস",
+  "enum.strip[].eq.ch[].cell[].type.hp": "হাই-পাস",
+  "enum.strip[].eq.ch[].cell[].type.hshelf": "হাই শেল্ফ",
+  "enum.strip[].eq.ch[].cell[].type.lp": "লো-পাস",
+  "enum.strip[].eq.ch[].cell[].type.lshelf": "লো শেল্ফ",
+  "enum.strip[].eq.ch[].cell[].type.notch": "নচ",
+  "enum.strip[].eq.ch[].cell[].type.peak": "বেল"
  }
 }

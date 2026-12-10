@@ -5,8 +5,8 @@
  "strings": {
   "app.sb.ab-compare": "Perbandingan A/B",
   "app.sb.ab-compare.summary": "Simpan dan bandingkan dua pengaturan ekualiser.",
-  "app.sb.ai-denoise": "Filter derau AI",
-  "app.sb.ai-denoise.summary": "Menghilangkan derau kipas, keyboard, dan ruangan dengan jaringan saraf lokal (RNNoise, opsional DeepFilterNet).",
+  "app.sb.ai-denoise": "Penyaring derau",
+  "app.sb.ai-denoise.summary": "Mengurangi derau tetap dari kipas, desis, dan ruangan melalui penyaringan spektral.",
   "app.sb.analyzer": "Penganalisis",
   "app.sb.analyzer.summary": "Spektrum dan spektrogram untuk 16 bus keluaran pertama.",
   "app.sb.app-routing": "Perutean aplikasi",
@@ -407,6 +407,22 @@
   "ui.welcome.scan_title": "Inilah yang ditemukan SoundBar di PC Anda",
   "ui.welcome.strips_desc": "Konsol klasik: kanal berdampingan, bus di sebelah kanan.",
   "ui.welcome.tagline": "Semua suara di PC Anda dalam satu mixer: arahkan, bentuk, dan kirim ke mana pun Anda mau.",
-  "ui.welcome.title": "Selamat datang di SoundBar"
+  "ui.welcome.title": "Selamat datang di SoundBar",
+  "ui.signal.input": "Sinyal masukan",
+  "ui.signal.pre_fader": "Sebelum fader",
+  "ui.signal.post_fader": "Sesudah fader",
+  "ui.signal.other_solo": "Masukan lain sedang solo",
+  "param.strip[].eq.ch[].cell[].freq": "Frekuensi",
+  "param.strip[].eq.ch[].cell[].gain": "Penguatan",
+  "param.strip[].eq.ch[].cell[].q": "Faktor kualitas (Q)",
+  "param.strip[].eq.ch[].cell[].slope": "Kemiringan",
+  "param.strip[].eq.ch[].cell[].type": "Jenis filter",
+  "enum.strip[].eq.ch[].cell[].type.bp": "Lolos pita",
+  "enum.strip[].eq.ch[].cell[].type.hp": "Lolos tinggi",
+  "enum.strip[].eq.ch[].cell[].type.hshelf": "Rak tinggi",
+  "enum.strip[].eq.ch[].cell[].type.lp": "Lolos rendah",
+  "enum.strip[].eq.ch[].cell[].type.lshelf": "Rak rendah",
+  "enum.strip[].eq.ch[].cell[].type.notch": "Tolak pita",
+  "enum.strip[].eq.ch[].cell[].type.peak": "Lonceng"
  }
 }

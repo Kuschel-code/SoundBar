@@ -5,8 +5,8 @@
  "strings": {
   "app.sb.ab-compare": "A/B na paghahambing",
   "app.sb.ab-compare.summary": "Mag-save at maghambing ng dalawang setting ng equalizer.",
-  "app.sb.ai-denoise": "AI noise filter",
-  "app.sb.ai-denoise.summary": "Inaalis ang ingay ng bentilador, keyboard at kuwarto gamit ang lokal na neural network (RNNoise, opsyonal na DeepFilterNet).",
+  "app.sb.ai-denoise": "Filter ng ingay",
+  "app.sb.ai-denoise.summary": "Binabawasan ang tuloy-tuloy na ingay gaya ng bentilador, pagsitsit at ingay ng silid gamit ang spectral filtering.",
   "app.sb.analyzer": "Analyzer",
   "app.sb.analyzer.summary": "Spectrum at spectrogram para sa unang 16 na output bus.",
   "app.sb.app-routing": "App routing",
@@ -409,6 +409,22 @@
   "ui.welcome.scan_title": "Ito ang nakita ng SoundBar sa iyong PC",
   "ui.welcome.strips_desc": "Klasikong console: magkakatabing channel, mga bus sa kanan.",
   "ui.welcome.tagline": "Lahat ng tunog ng iyong PC sa iisang mixer: i-route, hubugin, at ipadala kahit saan mo gusto.",
-  "ui.welcome.title": "Maligayang pagdating sa SoundBar"
+  "ui.welcome.title": "Maligayang pagdating sa SoundBar",
+  "ui.signal.input": "Signal ng input",
+  "ui.signal.pre_fader": "Bago ang fader",
+  "ui.signal.post_fader": "Pagkatapos ng fader",
+  "ui.signal.other_solo": "Naka-solo ang ibang input",
+  "param.strip[].eq.ch[].cell[].freq": "Dalas",
+  "param.strip[].eq.ch[].cell[].gain": "Gain",
+  "param.strip[].eq.ch[].cell[].q": "Kalidad (Q)",
+  "param.strip[].eq.ch[].cell[].slope": "Dalisdis",
+  "param.strip[].eq.ch[].cell[].type": "Uri ng filter",
+  "enum.strip[].eq.ch[].cell[].type.bp": "Band-pass",
+  "enum.strip[].eq.ch[].cell[].type.hp": "High-pass",
+  "enum.strip[].eq.ch[].cell[].type.hshelf": "High shelf",
+  "enum.strip[].eq.ch[].cell[].type.lp": "Low-pass",
+  "enum.strip[].eq.ch[].cell[].type.lshelf": "Low shelf",
+  "enum.strip[].eq.ch[].cell[].type.notch": "Notch",
+  "enum.strip[].eq.ch[].cell[].type.peak": "Bell"
  }
 }

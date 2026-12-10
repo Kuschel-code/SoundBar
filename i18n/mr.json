@@ -5,8 +5,8 @@
  "strings": {
   "app.sb.ab-compare": "A/B तुलना",
   "app.sb.ab-compare.summary": "इक्वलायझरच्या दोन सेटिंग्ज जतन करून तुलना करा.",
-  "app.sb.ai-denoise": "AI आवाज फिल्टर",
-  "app.sb.ai-denoise.summary": "स्थानिक न्यूरल नेटवर्कने पंखा, कीबोर्ड आणि खोलीतील आवाज काढून टाकते (RNNoise, ऐच्छिक DeepFilterNet).",
+  "app.sb.ai-denoise": "आवाज गाळणी",
+  "app.sb.ai-denoise.summary": "स्पेक्ट्रल फिल्टरने पंखे, फुसफुसाट आणि खोलीतील सततचा आवाज कमी करते.",
   "app.sb.analyzer": "विश्लेषक",
   "app.sb.analyzer.summary": "पहिल्या १६ आउटपुट बसचे स्पेक्ट्रम आणि स्पेक्ट्रोग्राम.",
   "app.sb.app-routing": "ॲप राउटिंग",
@@ -409,6 +409,22 @@
   "ui.welcome.scan_title": "SoundBar ला तुमच्या पीसीवर हे सापडले",
   "ui.welcome.strips_desc": "क्लासिक कन्सोल: चॅनेल शेजारी शेजारी, बस उजवीकडे.",
   "ui.welcome.tagline": "तुमच्या पीसीतील सर्व आवाज एका मिक्सरमध्ये: रूट करा, घडवा आणि हवे तिथे पाठवा.",
-  "ui.welcome.title": "SoundBar मध्ये आपले स्वागत आहे"
+  "ui.welcome.title": "SoundBar मध्ये आपले स्वागत आहे",
+  "ui.signal.input": "इनपुट संकेत",
+  "ui.signal.pre_fader": "फेडरपूर्वी",
+  "ui.signal.post_fader": "फेडरनंतर",
+  "ui.signal.other_solo": "दुसरे इनपुट सोलो आहे",
+  "param.strip[].eq.ch[].cell[].freq": "वारंवारता",
+  "param.strip[].eq.ch[].cell[].gain": "गेन",
+  "param.strip[].eq.ch[].cell[].q": "गुणवत्ता (Q)",
+  "param.strip[].eq.ch[].cell[].slope": "उतार",
+  "param.strip[].eq.ch[].cell[].type": "फिल्टरचा प्रकार",
+  "enum.strip[].eq.ch[].cell[].type.bp": "बँड-पास",
+  "enum.strip[].eq.ch[].cell[].type.hp": "हाय-पास",
+  "enum.strip[].eq.ch[].cell[].type.hshelf": "हाय शेल्फ",
+  "enum.strip[].eq.ch[].cell[].type.lp": "लो-पास",
+  "enum.strip[].eq.ch[].cell[].type.lshelf": "लो शेल्फ",
+  "enum.strip[].eq.ch[].cell[].type.notch": "नॉच",
+  "enum.strip[].eq.ch[].cell[].type.peak": "बेल"
  }
 }

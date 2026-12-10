@@ -97,8 +97,10 @@ Important rules: never touch or print the private release key; no downloads with
 - In a track's **⋯** menu, rename it, change its device and duplicate it. The duplicate starts muted. Remove
   the original, verify it no longer sends audio, restart SoundBar, then use **Undo removal** and verify its
   original device and routes are restored.
-- Select an input that feeds several outputs. Check that the **Signal path** shows each destination and flags a
-  disconnected one. Click the **Device checker** link from the signal path and verify it focuses the test button.
+- Select an input that feeds several outputs. Compare the raw input, pre-fader and post-fader meters in
+  **Signal path**. Mute the strip and verify the raw and pre-fader meters still work. Disconnect one output,
+  then confirm the other remains visible and the disconnected output is flagged. Open **Device check** on an
+  active endpoint and verify the matching device is selected.
 - Assign two different installed virtual audio cables to separate B buses. Send audio to one bus at a time and
   verify that Discord and OBS receive only their assigned mixes. Disconnect and reconnect a cable and check the
   other bus keeps its assignment. Use the already-installed signed cables for this check.

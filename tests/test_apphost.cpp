@@ -323,6 +323,37 @@ TEST_CASE("App Manager offers the latest bundled language pack without a catalog
     fs::remove_all(root);
 }
 
+TEST_CASE("AppHost restores the app and its settings if removal cannot save state") {
+    const auto root = fresh_dir("sb-apphost-remove-rollback");
+    const auto installed = root / "apps";
+    const auto settings = installed / "settings" / "sb.example.json";
+    const Files files{{"ui/index.js", "export default {};"}};
+    const auto manifest = make_manifest("sb.example", "1.0.0", files, "", "");
+    const auto package = write_package(root / "example.sbapp", manifest, files);
+    auto loader = sb::make_native_module_loader();
+    FakeLauncher launcher;
+    sb::AppHost host(options(installed), *loader, launcher);
+    host.install(package, sb::sha256_hex(manifest));
+    host.start_app("sb.example", 0);
+    fs::create_directories(settings.parent_path());
+    std::ofstream(settings) << "{\"volume\":1}";
+    fs::create_directory(installed / "apps-state.json.tmp");
+    CHECK_THROWS_AS(host.remove("sb.example", false), sb::Error);
+    CHECK(host.is_running("sb.example"));
+    CHECK(fs::is_regular_file(settings));
+    CHECK(fs::is_regular_file(installed / "sb.example/1.0.0/ui/index.js"));
+
+    fs::remove(installed / "apps-state.json.tmp");
+    host.remove("sb.example", false);
+    CHECK_FALSE(fs::exists(settings));
+    CHECK_FALSE(fs::exists(installed / "sb.example"));
+    CHECK_FALSE(host.is_running("sb.example"));
+    host.install(package, sb::sha256_hex(manifest));
+    host.start_app("sb.example", 0);
+    CHECK(host.is_running("sb.example"));
+    fs::remove_all(root);
+}
+
 TEST_CASE("AppHost preserves the previous package if repairing its version cannot save state") {
     const fs::path root = fresh_dir("sb-apphost-repair-rollback");
     const fs::path installed = root / "apps";

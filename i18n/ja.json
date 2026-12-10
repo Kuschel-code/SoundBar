@@ -3,6 +3,7 @@
  "language": "ja",
  "status": "interface and app catalog; native review welcome",
  "strings": {
+  "app.sb.ai-denoise.summary": "スペクトルフィルターでファン音、ヒスノイズ、室内の定常雑音を抑えます。",
   "app.sb.ab-compare": "A/B 比較",
   "app.sb.ab-compare.summary": "イコライザーの設定を2つ保存して比較します。",
   "app.sb.ai-denoise": "ノイズフィルター",
@@ -1474,6 +1475,10 @@
   "ui.welcome.scan_title": "SoundBar が PC で見つけたもの",
   "ui.welcome.strips_desc": "クラシックなコンソール：チャンネルを横に並べ、バスは右側。",
   "ui.welcome.tagline": "PC のすべての音を 1 つのミキサーに。ルーティングして整え、好きな場所へ送れます。",
-  "ui.welcome.title": "SoundBar へようこそ"
+  "ui.welcome.title": "SoundBar へようこそ",
+  "ui.signal.input": "入力信号",
+  "ui.signal.pre_fader": "フェーダー前",
+  "ui.signal.post_fader": "フェーダー後",
+  "ui.signal.other_solo": "別の入力がソロになっています"
  }
 }

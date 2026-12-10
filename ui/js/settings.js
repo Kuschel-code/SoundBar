@@ -485,15 +485,22 @@ function profilesGroup(scope, ctx) {
 function deviceChecker(scope, ctx) {
   const { conn } = ctx;
   const sel = h('select', { class: 'sb-sel', 'aria-label': t('ui.checker.device') });
+  let target = '';
+  try {
+    target = sessionStorage.getItem('sb-device-check-target') || '';
+    sessionStorage.removeItem('sb-device-check-target');
+  } catch { /* storage unavailable */ }
   let devices = '';
   const updateDevices = () => {
     const next = JSON.stringify(ctx.devices.map((d) => [d.dir, d.id, d.name]));
     if (document.activeElement === sel || devices === next) return;
     devices = next;
-    const previous = sel.value;
+    const previous = target || sel.value;
     sel.replaceChildren(...ctx.devices.map((d) => h('option', { value: `${d.dir}|${d.id}` }, `${d.dir === 'in' ? '🎙' : '🔊'} ${d.name}`)));
-    if ([...sel.options].some((option) => option.value === previous)) sel.value = previous;
+    if (target || [...sel.options].some((option) => option.value === previous)) sel.value = previous;
+    if (sel.value) target = '';
   };
+  sel.addEventListener('change', () => { target = ''; });
   sel.addEventListener('blur', updateDevices);
   scope.add(ctx.onDevices(updateDevices));
   updateDevices();
@@ -512,6 +519,7 @@ function deviceChecker(scope, ctx) {
   };
   const run = h('button', { type: 'button', class: 'sb-btn', 'data-setting': 'device.check', 'aria-pressed': 'false', onclick: async () => {
     if (timer) { stop(); return; }
+    if (!sel.value) { sel.focus(); return; }
     const [dir, ...rest] = sel.value.split('|');
     const r = await conn.request('device_test', { action: 'start', dir, device: rest.join('|'), tone_hz: Number(tone.value) || 1000, level_db: -20 });
     if (!r.ok) { status.textContent = r.error || ''; return; }

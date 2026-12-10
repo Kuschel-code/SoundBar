@@ -3,6 +3,7 @@
  "language": "es",
  "status": "interface and app catalog; native review welcome",
  "strings": {
+  "app.sb.ai-denoise.summary": "Reduce ruidos constantes como ventiladores, siseos y ruido ambiente mediante filtrado espectral.",
   "app.sb.ab-compare": "Comparación A/B",
   "app.sb.ab-compare.summary": "Guarda y compara dos ajustes del ecualizador.",
   "app.sb.ai-denoise": "Filtro de ruido",
@@ -1476,6 +1477,10 @@
   "ui.welcome.scan_title": "Esto es lo que SoundBar encontró en tu PC",
   "ui.welcome.strips_desc": "Una consola clásica: canales en paralelo y buses a la derecha.",
   "ui.welcome.tagline": "Todo el sonido de tu PC en un mezclador: enrútalo, modélalo y envíalo a donde quieras.",
-  "ui.welcome.title": "Te damos la bienvenida a SoundBar"
+  "ui.welcome.title": "Te damos la bienvenida a SoundBar",
+  "ui.signal.input": "Señal de entrada",
+  "ui.signal.pre_fader": "Antes del fader",
+  "ui.signal.post_fader": "Después del fader",
+  "ui.signal.other_solo": "Otra entrada está en solo"
  }
 }

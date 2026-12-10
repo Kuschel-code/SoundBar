@@ -42,8 +42,8 @@ export function renderApps(scope, ctx, updateNav) {
   let reading = 0, closed = false, timer, restored = false;
   let detailId, detailState;
   let catalogWaits = 0;
-  const pending = new Map();
-  const actionErrors = new Map();
+  const pending = appView.pending ??= new Map();
+  const actionErrors = appView.actionErrors ??= new Map();
   const list = h('div', { class: 'sb-applist sb-scroll', role: 'list' });
   const empty = h('div', { class: 'sb-hint sb-empty' }, t('ui.apps.none'));
   const rows = new Map();
@@ -63,7 +63,7 @@ export function renderApps(scope, ctx, updateNav) {
     const r = await conn.request(op, { app: a.id, ...extra });
     if (!r.ok) actionErrors.set(a.id, r.error || t('ui.status.disconnected'));
     pending.delete(a.id);
-    await load();
+    if (!closed) await load();
   };
 
   const remove = (a) => {

@@ -29,6 +29,7 @@ struct StripState {
     std::unique_ptr<std::atomic<float>[]> layer_db;   // per bus
     std::unique_ptr<std::atomic<bool>[]> layer_post;  // per bus
     std::unique_ptr<PeakMeter[]> meters;              // per channel
+    PeakMeter input_peak, pre_fader_peak;
     dsp::StripDspParams dsp;
     // Mix-thread state
     dsp::StripChain chain;
@@ -238,6 +239,9 @@ void Mixer::process(const float* const* strip_in, float* const* bus_out, int fra
                 std::fill(pre, pre + n * ch, 0.0f);
             } else {
                 std::memcpy(pre, in + static_cast<std::ptrdiff_t>(done) * ch, static_cast<std::size_t>(n * ch) * sizeof(float));
+                float peak = 0.0f;
+                for (int i = 0; i < n * ch; ++i) peak = std::max(peak, std::fabs(pre[i]));
+                s.input_peak.update(peak);
             }
             if (mono)
                 for (int i = 0; i < n; ++i) {
@@ -254,10 +258,16 @@ void Mixer::process(const float* const* strip_in, float* const* bus_out, int fra
             if (insert) insert->process(insert->context, si, false, pre, n, ch);
             s.chain.pre_fader(s.dsp, pre, n, ch, duck_trigger);
             if (insert) insert->process(insert->context, si, true, pre, n, ch);
+            float pre_peak = 0.0f;
             for (int i = 0; i < n; ++i) {
                 const float g = s.fader.next();
-                for (int c = 0; c < ch; ++c) post[i * ch + c] = pre[i * ch + c] * g;
+                for (int c = 0; c < ch; ++c) {
+                    const float sample = pre[i * ch + c];
+                    pre_peak = std::max(pre_peak, std::fabs(sample));
+                    post[i * ch + c] = sample * g;
+                }
             }
+            s.pre_fader_peak.update(pre_peak);
             s.chain.post_fader(s.dsp, post, n, ch);
             if (fx_used) {
                 // FX sends: 0 … 10 → linear 0 … 1 into the stereo effect inputs.
@@ -467,6 +477,16 @@ float Mixer::take_strip_peak(int s, int ch) {
         if (ch >= 0 && ch < x.channels) v = x.meters[static_cast<std::size_t>(ch)].take();
     });
     return v;
+}
+float Mixer::take_strip_input_peak(int s) {
+    float peak = 0.0f;
+    with_strip(current(), s, [&](StripState& strip) { peak = strip.input_peak.take(); });
+    return peak;
+}
+float Mixer::take_strip_pre_fader_peak(int s) {
+    float peak = 0.0f;
+    with_strip(current(), s, [&](StripState& strip) { peak = strip.pre_fader_peak.take(); });
+    return peak;
 }
 float Mixer::take_bus_peak(int b, int ch) {
     float v = 0;

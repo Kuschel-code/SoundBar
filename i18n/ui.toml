@@ -144,6 +144,12 @@ enter_value = "Enter a value"
 hint_default = "Double-click: default"
 hint_value = "Right-click: enter a value"
 
+[ui.signal]
+input = "Input signal"
+pre_fader = "Before fader"
+post_fader = "After fader"
+other_solo = "Another input is soloed"
+
 [ui.recorder]
 open_folder = "Open recordings folder"
 saved_files = "Saved files"

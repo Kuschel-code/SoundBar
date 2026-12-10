@@ -7,6 +7,8 @@ from __future__ import annotations
 
 import hashlib
 import json
+import re
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -133,25 +135,40 @@ class PackageTests(unittest.TestCase):
             pkg.make_package(other, self.stage, "1.0.0", self.root / "x")
 
     def test_repo_app_folders_are_packable(self):
-        """Every apps/<id>/app.toml in the repository can be packaged with placeholder files."""
+        """Build the shipped app recipes, using the same stage contents as the release workflow."""
         folders = sorted(p for p in REPO_APPS.iterdir() if p.is_dir()) if REPO_APPS.is_dir() else []
         self.assertTrue(folders, "no app folder under apps/")
         for app_dir in folders:
             with self.subTest(app=app_dir.name):
                 src = pkg.load_source(app_dir)
                 stage = self.root / "repo-stage" / app_dir.name
-                for comp, spec in src["components"].items():
-                    ref = stage / spec[pkg.COMPONENT_FILE[comp]]
-                    if comp == "lang":
-                        ref = ref / "xx.json"
+                if (app_dir / "feature-pack").is_file():
+                    ref = stage / src["components"]["ui"]["entry"]
                     ref.parent.mkdir(parents=True, exist_ok=True)
-                    ref.write_bytes(b"placeholder\n")
-                res = pkg.make_package(app_dir, stage, "0.1.0", self.root / "repo-dist" / app_dir.name)
-                manifest = json.loads((self.root / "repo-dist" / app_dir.name / "soundbar-app.json").read_text(encoding="utf-8"))
+                    ref.write_text("export default {};\n", encoding="utf-8")
+                if (setup := app_dir / "prepare.py").is_file():
+                    subprocess.run([sys.executable, str(setup), str(stage)], check=True, capture_output=True)
+                changelog = (app_dir / "CHANGELOG.md").read_text(encoding="utf-8")
+                version = re.search(r"^## (\S+)", changelog, re.M).group(1)
+                out = self.root / "repo-dist" / app_dir.name
+                res = pkg.make_package(app_dir, stage, version, out)
+                manifest = json.loads((out / "soundbar-app.json").read_text(encoding="utf-8"))
                 self.assertEqual(manifest["id"], app_dir.name)
                 self.assertEqual(manifest["provides"]["features"], src["features"])
                 self.assertIn("README.md", [f["path"] for f in manifest["files"]])
                 self.assertGreater(res["size"], 0)
+                with zipfile.ZipFile(out / res["package"]) as package:
+                    for entry in manifest["files"]:
+                        digest = hashlib.sha256(package.read(entry["path"])).hexdigest()
+                        self.assertEqual(digest, entry["sha256"])
+                    if "lang" in src["components"]:
+                        index = json.loads(package.read("lang/languages.json"))
+                        self.assertEqual(len(index["languages"]), 30)
+                        for item in index["languages"]:
+                            locale = json.loads(package.read(f"lang/{item['code']}.json"))
+                            self.assertEqual(locale["language"], item["code"])
+                            self.assertIn("ui.signal.input", locale["strings"])
+                            self.assertIn("param.strip[].eq.ch[].cell[].type", locale["strings"])
 
 
 class CatalogTests(unittest.TestCase):

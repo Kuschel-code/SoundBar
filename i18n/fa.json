@@ -5,8 +5,8 @@
  "strings": {
   "app.sb.ab-compare": "مقایسه A/B",
   "app.sb.ab-compare.summary": "دو تنظیم اکولایزر را ذخیره و مقایسه کنید.",
-  "app.sb.ai-denoise": "فیلتر نویز هوش مصنوعی",
-  "app.sb.ai-denoise.summary": "نویز فن، صفحه‌کلید و اتاق را با یک شبکه عصبی محلی حذف می‌کند (RNNoise، به‌اختیار DeepFilterNet).",
+  "app.sb.ai-denoise": "فیلتر نویز",
+  "app.sb.ai-denoise.summary": "با فیلتر طیفی نویز ثابت مانند صدای فن، هیس و صدای محیط را کاهش می‌دهد.",
   "app.sb.analyzer": "تحلیلگر",
   "app.sb.analyzer.summary": "طیف و طیف‌نگار برای ۱۶ گذرگاه خروجی اول.",
   "app.sb.app-routing": "مسیریابی برنامه",
@@ -409,6 +409,22 @@
   "ui.welcome.scan_title": "این چیزی است که SoundBar روی رایانهٔ شما یافت",
   "ui.welcome.strips_desc": "کنسول کلاسیک: کانال‌ها کنار هم، باس‌ها در سمت راست.",
   "ui.welcome.tagline": "همهٔ صداهای رایانهٔ شما در یک میکسر: مسیریابی کنید، شکل دهید و به هر جا که می‌خواهید بفرستید.",
-  "ui.welcome.title": "به SoundBar خوش آمدید"
+  "ui.welcome.title": "به SoundBar خوش آمدید",
+  "ui.signal.input": "سیگنال ورودی",
+  "ui.signal.pre_fader": "پیش از فیدر",
+  "ui.signal.post_fader": "پس از فیدر",
+  "ui.signal.other_solo": "ورودی دیگری در حالت سولو است",
+  "param.strip[].eq.ch[].cell[].freq": "فرکانس",
+  "param.strip[].eq.ch[].cell[].gain": "بهره",
+  "param.strip[].eq.ch[].cell[].q": "ضریب کیفیت (Q)",
+  "param.strip[].eq.ch[].cell[].slope": "شیب",
+  "param.strip[].eq.ch[].cell[].type": "نوع فیلتر",
+  "enum.strip[].eq.ch[].cell[].type.bp": "میان‌گذر",
+  "enum.strip[].eq.ch[].cell[].type.hp": "بالاگذر",
+  "enum.strip[].eq.ch[].cell[].type.hshelf": "شلف بالا",
+  "enum.strip[].eq.ch[].cell[].type.lp": "پایین‌گذر",
+  "enum.strip[].eq.ch[].cell[].type.lshelf": "شلف پایین",
+  "enum.strip[].eq.ch[].cell[].type.notch": "ناچ",
+  "enum.strip[].eq.ch[].cell[].type.peak": "زنگوله‌ای"
  }
 }

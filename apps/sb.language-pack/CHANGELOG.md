@@ -2,6 +2,10 @@
 
 Format: one section `## <version>` per release; the app workflow uses it as the release text.
 
+## 1.11.0
+
+- Added signal diagnostic labels and filled gaps in the equalizer vocabulary in every language.
+
 ## 1.10.0
 
 - Added track actions, signal path diagnostics, settings search and recording file controls.

@@ -5,8 +5,8 @@
  "strings": {
   "app.sb.ab-compare": "So sánh A/B",
   "app.sb.ab-compare.summary": "Lưu và so sánh hai thiết lập bộ cân bằng.",
-  "app.sb.ai-denoise": "Lọc nhiễu AI",
-  "app.sb.ai-denoise.summary": "Loại bỏ tiếng quạt, bàn phím và tiếng ồn phòng bằng mạng nơ-ron cục bộ (RNNoise, tùy chọn DeepFilterNet).",
+  "app.sb.ai-denoise": "Bộ lọc nhiễu",
+  "app.sb.ai-denoise.summary": "Giảm tiếng ồn đều như tiếng quạt, tiếng xì và tiếng nền trong phòng bằng bộ lọc phổ.",
   "app.sb.analyzer": "Bộ phân tích",
   "app.sb.analyzer.summary": "Phổ và phổ đồ cho 16 bus đầu ra đầu tiên.",
   "app.sb.app-routing": "Định tuyến ứng dụng",
@@ -407,6 +407,22 @@
   "ui.welcome.scan_title": "Đây là những gì SoundBar tìm thấy trên PC của bạn",
   "ui.welcome.strips_desc": "Bàn điều khiển cổ điển: các kênh cạnh nhau, bus ở bên phải.",
   "ui.welcome.tagline": "Mọi âm thanh trên máy tính của bạn trong một bàn trộn: định tuyến, tinh chỉnh và gửi đến bất cứ đâu.",
-  "ui.welcome.title": "Chào mừng đến với SoundBar"
+  "ui.welcome.title": "Chào mừng đến với SoundBar",
+  "ui.signal.input": "Tín hiệu đầu vào",
+  "ui.signal.pre_fader": "Trước fader",
+  "ui.signal.post_fader": "Sau fader",
+  "ui.signal.other_solo": "Một đầu vào khác đang solo",
+  "param.strip[].eq.ch[].cell[].freq": "Tần số",
+  "param.strip[].eq.ch[].cell[].gain": "Độ khuếch đại",
+  "param.strip[].eq.ch[].cell[].q": "Hệ số chất lượng (Q)",
+  "param.strip[].eq.ch[].cell[].slope": "Độ dốc",
+  "param.strip[].eq.ch[].cell[].type": "Loại bộ lọc",
+  "enum.strip[].eq.ch[].cell[].type.bp": "Thông dải",
+  "enum.strip[].eq.ch[].cell[].type.hp": "Thông cao",
+  "enum.strip[].eq.ch[].cell[].type.hshelf": "Kệ cao",
+  "enum.strip[].eq.ch[].cell[].type.lp": "Thông thấp",
+  "enum.strip[].eq.ch[].cell[].type.lshelf": "Kệ thấp",
+  "enum.strip[].eq.ch[].cell[].type.notch": "Chặn dải",
+  "enum.strip[].eq.ch[].cell[].type.peak": "Hình chuông"
  }
 }

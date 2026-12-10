@@ -160,12 +160,17 @@ export function deviceSelect(scope, ctx, key, dir, { allowDefault = false } = {}
   const entries = () => {
     const list = devices.filter((x) => x.dir === dir);
     const programs = list.filter((d) => d.kind === 'program');
-    const hardware = list.filter((d) => d.kind !== 'program');
+    const audio = list.filter((d) => d.kind !== 'program');
     const ordered = [...programs.filter((d) => d.bus === 'running'), ...programs.filter((d) => d.bus !== 'running')];
+    const rows = (items, group) => items.map((d) => ({
+      id: d.id, label: deviceLabel(d) + (d.default ? ' *' : ''), group,
+    }));
     return [
       { id: '', label: allowDefault ? t('ui.console.default_device') : t('ui.console.no_device'), group: '' },
-      ...hardware.map((d) => ({ id: d.id, label: deviceLabel(d) + (d.default ? ' *' : ''), group: programs.length ? t('ui.console.group_devices') : '' })),
-      ...ordered.map((d) => ({ id: d.id, label: deviceLabel(d), group: t('ui.console.group_programs') })),
+      ...rows(audio.filter((d) => d.api !== 'asio' && !d.virtual), t('ui.console.group_devices')),
+      ...rows(audio.filter((d) => d.api !== 'asio' && d.virtual), t(dir === 'in' ? 'ui.console.virtual_inputs' : 'ui.console.virtual_outputs_b')),
+      ...rows(audio.filter((d) => d.api === 'asio'), 'ASIO'),
+      ...rows(ordered, t('ui.console.group_programs')),
     ];
   };
   const showCurrent = () => {
@@ -351,6 +356,19 @@ function trackRow(scope, ctx, kind, item, select) {
   return row;
 }
 
+function asioPatch(scope, ctx, deviceKey, patterns) {
+  const patch = h('div', { class: 'sb-asio-patch', hidden: true });
+  const bindings = new Scope();
+  scope.add(() => bindings.dispose());
+  const draw = (id) => {
+    bindings.dispose();
+    patch.hidden = !id?.startsWith('asio:');
+    patch.replaceChildren(...(patch.hidden ? [] : [paramRows(bindings, ctx, patterns, { arrays: true })]));
+  };
+  scope.add(ctx.store.watch(deviceKey, draw));
+  return patch;
+}
+
 // Everything about one input channel: device, where it goes, level and modules.
 function stripInspector(scope, ctx, s) {
   const { store, buses } = ctx;
@@ -359,7 +377,7 @@ function stripInspector(scope, ctx, s) {
   return [
     h('h2', { class: 'sb-insp-title' }, stripName(store, s)),
     h('label', { class: 'sb-field' }, h('span', { class: 'sb-label' }, t('ui.console.device')), deviceSelect(scope, ctx, k('in.device'), 'in')),
-    store.get(k('in.device'), '').startsWith('asio:') ? paramRows(scope, ctx, [k('in.asio_ch')], { arrays: true }) : null,
+    asioPatch(scope, ctx, k('in.device'), [k('in.asio_ch[*]')]),
     ctx.status.asio?.available ? paramRows(scope, ctx, [k('asio_insert'), k('asio_insert_tap')]) : null,
     insert ? h('output', { class: 'sb-hint' }, `SoundBar Insert ASIO · ${insert.first}–${insert.first + insert.channels - 1}`) : null,
     bind(scope, toggle(store, `recorder.arm[${s.index}]`, t('ui.settings.recorder_arm'))),
@@ -393,8 +411,7 @@ function busInspector(scope, ctx, b) {
     h('label', { class: 'sb-field' }, h('span', { class: 'sb-label' }, paramLabel(k('mono'))), mono),
     h('div', { class: 'sb-row-3' }, bind(scope, toggle(store, k('mute'), 'M', { cls: 'sb-m', title: t('ui.console.mute') }))),
     paramRows(scope, ctx, [k('mode'), k('limit'), k('delay')]),
-    store.get(k('out.device'), '').startsWith('asio:') ?
-      paramRows(scope, ctx, [b.index === 0 ? 'engine.asio.a1_first_out' : k('out.asio_first')]) : null,
+    asioPatch(scope, ctx, k('out.device'), [b.index === 0 ? 'engine.asio.a1_first_out' : k('out.asio_first')]),
   ];
 }
 
@@ -495,54 +512,104 @@ function signalPath(scope, ctx, kind, item) {
   const key = `${kind}[${item.index}]`;
   const route = h('div', { class: 'sb-signal-steps' });
   const state = h('div', { class: 'sb-hint', role: 'status' });
-  const check = h('a', { href: '#settings', class: 'sb-text-link', onclick: () => {
-    try { sessionStorage.setItem('sb-settings-target', 'device.check'); } catch { /* storage unavailable */ }
-  } }, t('ui.checker.title'));
-  let peak = -144, lastRoute = '';
-  const draw = () => {
+  let rows = [], lastUpdate = 0, levels = {};
+  const endpoint = (dir, index) => {
     const paths = ctx.status.audio_paths || {};
-    const activeName = (direction, index) => {
-      const endpoints = direction === 'input' ? paths.inputs : paths.outputs;
-      const endpoint = endpoints?.find((device) => device.index === index && device.active && device.api !== 'null');
-      return endpoint?.name || (paths['asio_' + direction] === index ? 'SoundBar Virtual ASIO' : '');
-    };
-    const endpoint = activeName(isInput ? 'input' : 'output', item.index);
-    const assigned = store.get(key + (isInput ? '.in.device' : '.out.device'), '');
-    const peers = isInput
-      ? ctx.allBuses.filter((bus) => !bus.removed && store.get(`strip[${item.index}].route[${bus.index}]`))
-      : ctx.allStrips.filter((strip) => !strip.removed && store.get(`strip[${strip.index}].route[${item.index}]`));
-    const outputs = isInput ? peers.map((bus) => ({ bus, device: activeName('output', bus.index) })) : [];
-    const parts = isInput
-      ? [endpoint || ctx.deviceNames.get('in:' + assigned) || t('ui.console.no_device'), stripName(store, item),
-         outputs.map(({ bus, device }) => `${busName(store, bus)} · ${device || t('ui.console.no_output')}`).join(' / ')]
-      : [peers.map((strip) => stripName(store, strip)).join(' + '), busName(store, item),
-         endpoint || t('ui.console.no_device')];
-    const label = parts.filter(Boolean).join(' → ');
-    if (lastRoute !== label) {
-      route.textContent = label;
-      lastRoute = label;
+    const device = (dir === 'in' ? paths.inputs : paths.outputs)?.find((d) => d.index === index && d.active && d.api !== 'null');
+    return device || (paths[dir === 'in' ? 'asio_input' : 'asio_output'] === index
+      ? { name: 'SoundBar Virtual ASIO', api: 'asio', sample_rate: ctx.status.sample_rate } : null);
+  };
+  const maxLevel = (values) => values?.length ? Math.max(...values) : undefined;
+  const deviceLabel = (dir, id, actual) => actual?.name || ctx.deviceNames.get(dir + ':' + id) || t('ui.console.no_device');
+  const facts = (device) => device ? [
+    device.api?.toUpperCase(), device.sample_rate && `${device.sample_rate} Hz`, device.channels && `${device.channels} ch`,
+  ].filter(Boolean).join(' · ') : '';
+  const test = (dir, id) => id ? h('a', { href: '#settings', class: 'sb-text-link', onclick: () => {
+    try {
+      sessionStorage.setItem('sb-settings-target', 'device.check');
+      sessionStorage.setItem('sb-device-check-target', dir + '|' + id);
+    } catch { /* storage unavailable */ }
+  } }, t('ui.checker.title')) : null;
+  const stage = ({ name, detail, note, read, action }) => {
+    const reading = h('span', { class: 'sb-mono sb-signal-db' });
+    const bar = h('span', { class: 'sb-signal-meter', 'aria-hidden': 'true' }, h('i'));
+    const status = h('span', { class: 'sb-hint sb-signal-note' });
+    const el = h('div', { class: 'sb-signal-stage' },
+      h('div', { class: 'sb-signal-name' }, name, detail ? h('small', { class: 'sb-hint' }, detail) : null),
+      reading, bar, status, action);
+    rows.push({ reading, bar, status, note, read });
+    return el;
+  };
+  const busStage = (bus) => {
+    const device = endpoint('out', bus.index);
+    const assigned = store.get(`bus[${bus.index}].out.device`, '');
+    const fallback = assigned && device?.id && device.id !== assigned;
+    const muted = store.get(`bus[${bus.index}].mute`);
+    const note = muted ? 'ui.console.mute' : fallback ? 'ui.console.default_device' :
+      !device ? (assigned ? 'ui.console.device_unavailable' : 'ui.console.no_output') : '';
+    return stage({
+      name: busName(store, bus),
+      detail: [deviceLabel('out', assigned, device), facts(device), isInput &&
+        t(store.get(key + `.layer_post[${bus.index}]`, true) ? 'ui.signal.post_fader' : 'ui.signal.pre_fader')].filter(Boolean).join(' · '),
+      note, action: test('out', device?.id || assigned), read: (m) => maxLevel(m.buses?.[bus.index]),
+    });
+  };
+  const drawLevels = () => {
+    for (const { reading, bar, status, note, read } of rows) {
+      const db = read(levels);
+      const signal = Number.isFinite(db) && db > -90;
+      reading.textContent = db === undefined ? '—' : `${fmtDb(db)} dB`;
+      bar.style.setProperty('--level', `${Math.max(0, Math.min(100, (Number(db) + 60) * 100 / 60)) || 0}%`);
+      const label = note || (db !== undefined && !signal ? 'ui.console.no_signal' : '');
+      status.textContent = label ? t(label) : '';
+      status.hidden = !label;
     }
-    const muted = store.get(key + '.mute') || (isInput && !store.get(key + '.solo') &&
-      ctx.allStrips.some((strip) => !strip.removed && store.get(`strip[${strip.index}].solo`)));
-    const hasOutput = isInput ? outputs.some(({ device }) => device) : !!endpoint;
-    const sourceMissing = isInput && assigned && !endpoint;
-    const keyStatus = conn.state !== 'open' ? 'ui.status.disconnected' : muted ? 'ui.console.mute'
-      : sourceMissing ? 'ui.console.device_unavailable' : isInput && !peers.length ? 'ui.console.no_route'
-      : !hasOutput ? 'ui.console.no_output' : peak < -90 ? 'ui.console.no_signal' : '';
-    const status = keyStatus ? t(keyStatus) : '';
-    if (status !== state.textContent) state.textContent = status;
-    check.hidden = !keyStatus;
+  };
+  const draw = () => {
+    rows = [];
+    if (conn.state !== 'open') {
+      state.textContent = t('ui.status.disconnected');
+      route.replaceChildren();
+      return;
+    }
+    const stages = [];
+    if (isInput) {
+      const id = store.get(key + '.in.device', '');
+      const device = endpoint('in', item.index);
+      const peers = ctx.allBuses.filter((bus) => !bus.removed && store.get(key + `.route[${bus.index}]`));
+      const muted = store.get(key + '.mute');
+      const soloedOut = !store.get(key + '.solo') &&
+        ctx.allStrips.some((strip) => !strip.removed && store.get(`strip[${strip.index}].solo`));
+      stages.push(stage({ name: t('ui.signal.input'), detail: [deviceLabel('in', id, device), facts(device)].filter(Boolean).join(' · '),
+        note: id && !device ? 'ui.console.device_unavailable' : '', action: test('in', device?.id || id), read: (m) => m.input_peaks?.[item.index] }),
+      stage({ name: t('ui.signal.pre_fader'), detail: stripName(store, item), read: (m) => m.pre_fader_peaks?.[item.index] }),
+      stage({ name: t('ui.signal.post_fader'), note: muted ? 'ui.console.mute' : soloedOut ? 'ui.signal.other_solo' : '',
+        read: (m) => maxLevel(m.strips?.[item.index]) }),
+      ...peers.map(busStage));
+      state.textContent = peers.length ? '' : t('ui.console.no_route');
+    } else {
+      const peers = ctx.allStrips.filter((strip) => !strip.removed && store.get(`strip[${strip.index}].route[${item.index}]`));
+      stages.push(...peers.map((strip) => {
+        const post = store.get(`strip[${strip.index}].layer_post[${item.index}]`, true);
+        return stage({ name: stripName(store, strip), detail: t(post ? 'ui.signal.post_fader' : 'ui.signal.pre_fader'),
+          read: (m) => post ? maxLevel(m.strips?.[strip.index]) : m.pre_fader_peaks?.[strip.index] });
+      }), busStage(item));
+      state.textContent = peers.length ? '' : t('ui.console.no_route');
+    }
+    route.replaceChildren(...stages);
+    drawLevels();
   };
   scope.add(ctx.onDevices(draw));
-  scope.add(store.watchAll((_, name) => { if (/^(strip|bus)\[\d+\]\.(route|mute|solo|label|in\.device|out\.device)/.test(name)) draw(); }));
+  scope.add(store.watchAll((_, name) => {
+    if (/^(strip|bus)\[\d+\]\.(route|layer_post|mute|solo|label|in\.device|out\.device)/.test(name)) draw();
+  }));
   scope.add(hub.onData((data) => {
-    const levels = (isInput ? data.strips : data.buses)?.[item.index] || [];
-    const next = Math.max(-144, ...levels);
-    if ((next < -90) !== (peak < -90)) { peak = next; draw(); }
+    levels = data;
+    const now = performance.now();
+    if (now - lastUpdate >= 115) { lastUpdate = now; drawLevels(); }
   }));
   scope.add(conn.onState(draw));
-  draw();
-  return h('section', { class: 'sb-signal-path' }, h('h3', { class: 'sb-label' }, t('ui.console.signal_path')), route, state, check);
+  return h('section', { class: 'sb-signal-path' }, h('h3', { class: 'sb-label' }, t('ui.console.signal_path')), route, state);
 }
 
 function trackActions(ctx, kind, item, select, edit, localName) {

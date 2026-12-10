@@ -196,11 +196,37 @@ void AppHost::remove(const std::string& id, bool keep_settings) {
         const auto& deps = app.manifest.depends;
         if (std::find(deps.begin(), deps.end(), id) != deps.end()) throw Error(other + " needs " + id);
     }
+    const auto directory = opt_.root / path_from_utf8(id);
+    const auto settings = opt_.root / "settings" / path_from_utf8(id + ".json");
+    const auto staging = opt_.root / (".remove-" + random_hex(8));
+    const bool running = is_running(id);
+    bool moved_app = false, moved_settings = false;
+    decltype(apps_)::node_type previous;
+    fs::create_directory(staging);
     stop_app(id);
-    if (!keep_settings) fs::remove(opt_.root / "settings" / path_from_utf8(id + ".json"));
-    fs::remove_all(opt_.root / path_from_utf8(id));
-    apps_.erase(it);
-    save_state();
+    try {
+        if (fs::exists(directory)) {
+            fs::rename(directory, staging / "app");
+            moved_app = true;
+        }
+        if (!keep_settings && fs::exists(settings)) {
+            fs::rename(settings, staging / "settings");
+            moved_settings = true;
+        }
+        previous = apps_.extract(it);
+        save_state();
+    } catch (const std::exception& e) {
+        if (previous) apps_.insert(std::move(previous));
+        std::error_code app_error, settings_error, cleanup_error;
+        if (moved_app) fs::rename(staging / "app", directory, app_error);
+        if (moved_settings) fs::rename(staging / "settings", settings, settings_error);
+        if (app_error || settings_error)
+            throw Error(std::string(e.what()) + "; app rollback failed: " + (app_error ? app_error : settings_error).message());
+        fs::remove(staging, cleanup_error);
+        if (running) start_app(id, 0);
+        throw;
+    }
+    fs::remove_all(staging);
 }
 
 void AppHost::set_enabled(const std::string& id, bool enabled) {
