@@ -84,8 +84,10 @@ def main() -> None:
                         assert translated['language'] == code, translated.get('problems')
                         assert translated['rtl'] == (locale['direction'] == 'rtl'), code
                         expected = json.loads((lang_dir / f'{code}.json').read_text(encoding='utf-8'))['strings']
-                        for key in ('ui.signal.input', 'param.strip[].eq.ch[].cell[].type', 'ui.nav.apps'):
-                            assert translated['strings'][key] == expected[key], (code, key)
+                        actual = translated['strings']
+                        differences = actual.keys() ^ expected.keys()
+                        differences.update(key for key in actual.keys() & expected.keys() if actual[key] != expected[key])
+                        assert not differences, (code, len(differences), sorted(differences)[:8])
                     assert request('app_enable', app='sb.language-pack', enabled=False)['ok']
                     assert request('i18n', language='de')['language'] == 'en'
                     assert request('app_enable', app='sb.language-pack', enabled=True)['ok']

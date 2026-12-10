@@ -626,6 +626,8 @@ def base_catalog(params: list[Param], feats: list[dict], apps: list[dict], adoc:
     s: dict[str, object] = {}
     for p in params:
         s[f"param.{p.path}"] = p.spec.get("name", "")
+        if p.spec.get("note"):
+            s[f"param.{p.path}.note"] = p.spec["note"]
         s.setdefault(f"group.{p.group}", p.group_name)
         for k, label in (p.spec.get("values") or {}).items():
             s[f"enum.{p.path}.{k}"] = label

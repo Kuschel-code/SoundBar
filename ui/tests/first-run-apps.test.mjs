@@ -3,7 +3,8 @@ import test from 'node:test';
 import { matchesAppFilter } from '../js/apps.js';
 import { mediaForDevice, mediaMatchesDevice, mediaPosition } from '../js/nowplaying.js';
 import { planDevices, preferredLanguage } from '../js/welcome.js';
-import { referenceMatches } from '../js/reference.js';
+import { setCatalog } from '../js/i18n.js';
+import { parameterNote, referenceMatches } from '../js/reference.js';
 
 test('media sessions match the intended application and keep their position while paused', () => {
   assert.ok(mediaMatchesDevice('app:spotify.exe', 'SpotifyAB.SpotifyMusic_zpdnekdrzrea0!Spotify'));
@@ -63,4 +64,18 @@ test('setup resolves regional locales against the packaged language index', () =
 test('reference search combines tokens and folds Latin accents', () => {
   assert.ok(referenceMatches('equaliseur param.strip freq', 'fréq Équal'));
   assert.ok(!referenceMatches('equaliseur param.strip freq', 'freq gain'));
+});
+
+test('parameter notes use the installed language and fall back for an older engine', (t) => {
+  const document = globalThis.document;
+  globalThis.document = { documentElement: {} };
+  t.after(() => {
+    setCatalog({});
+    globalThis.document = document;
+  });
+  const entry = { id: 'strip[].in.source', description: 'Source selected for this input.' };
+  assert.equal(parameterNote(entry), entry.description);
+  setCatalog({ language: 'de', strings: { 'param.strip[].in.source.note': 'Quelle für diesen Eingang.' } });
+  assert.equal(parameterNote(entry), 'Quelle für diesen Eingang.');
+  assert.equal(parameterNote({ id: 'ui.scale' }), undefined);
 });

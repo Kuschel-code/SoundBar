@@ -63,15 +63,15 @@
 | `ui.view` | View | `console` | `console` · `simple` · `expert` · `compact` · `matrix` · `cables` | = |  |  |  |  |  |
 | `ui.pinned_tracks` | Pinned tracks | empty | text | = |  |  |  |  |  |
 | `ui.track_order` | Track order | empty | text | = |  |  |  |  |  |
-| `ui.console_design` | Console design<br><sub>Chosen on the welcome screen at the first start; can be changed any time in the settings</sub> | `strips` | `strips` · `matrix` · `focus` | = |  |  |  |  |  |
+| `ui.console_design` | Console design<br><sub>Current SoundBar builds use the track list.</sub> | `strips` | `strips` · `matrix` · `focus` | = |  |  |  |  |  |
 | `ui.welcome_done` | Welcome screen seen<br><sub>Set after the first-start welcome screen; turn off to see it again</sub> | off | on/off | = |  |  |  |  |  |
 | `ui.theme` | Theme | `dark` | `dark` · `light` · `contrast` · `custom` | = |  |  |  |  |  |
 | `ui.theme_file` | Custom theme (JSON) | empty | file/folder | = |  |  |  |  |  |
-| `ui.accent` | Accent color<br><sub>Value depends on the approved design</sub> | “#7FA7E8” | #RRGGBB | = |  |  |  |  |  |
+| `ui.accent` | Accent color | “#7FA7E8” | #RRGGBB | = |  |  |  |  |  |
 | `ui.density` | Density | `compact` | `compact` · `comfortable` | = |  |  |  |  |  |
 | `ui.scale` | Scaling | 100 | 75 … 200 | 50 … 300 | 5 | % |  |  |  |
 | `ui.animations` | Animations | on | on/off | = |  |  |  |  |  |
-| `ui.now_playing` | Show what is playing<br><sub>Cover, title and artist of the music or video that plays on this PC, bottom left</sub> | on | on/off | = |  |  |  |  |  |
+| `ui.now_playing` | Show what is playing<br><sub>Shows the cover, title and artist on the corresponding app track.</sub> | on | on/off | = |  |  |  |  |  |
 | `ui.anim_ms` | Expand/collapse duration | 120 | 100 … 150 | 0 … 1000 | 10 | ms |  |  |  |
 | `ui.disabled_mode` | Disabled modules | `hide` | `hide` · `grey` | = |  |  |  |  |  |
 

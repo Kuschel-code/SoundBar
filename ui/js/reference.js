@@ -1,5 +1,5 @@
 import { h } from './dom.js';
-import { enumLabel, t } from './i18n.js';
+import { enumLabel, hasKey, t } from './i18n.js';
 
 let index;
 export function referenceData() {
@@ -15,6 +15,11 @@ const labels = { all: 'ui.apps.filter_all', parameter: 'ui.reference.parameters'
 
 export function referenceMatches(text, query) {
   return fold(query).trim().split(/\s+/).every((part) => text.includes(part));
+}
+
+export function parameterNote(entry) {
+  const key = `param.${entry.id}.note`;
+  return hasKey(key) ? t(key) : entry.description;
 }
 
 export function renderReference(scope, ctx) {
@@ -52,7 +57,7 @@ export function renderReference(scope, ctx) {
       const key = `${entry.kind === 'parameter' ? 'param' : entry.kind}.${entry.id}`;
       const title = t(key);
       const group = t(entry.group);
-      const detail = entry.kind === 'parameter' ? entry.description : t(`${key}.${entry.kind === 'feature' ? 'desc' : 'summary'}`);
+      const detail = entry.kind === 'parameter' ? parameterNote(entry) : t(`${key}.${entry.kind === 'feature' ? 'desc' : 'summary'}`);
       const options = entry.values ? Object.keys(entry.values).map((value) => enumLabel(entry.id, value)).join(' · ') :
         [entry.range?.join(' – '), entry.unit].filter(Boolean).join(' ');
       const search = fold([entry.id, entry.name, title, detail, entry.description, group, options, ...(entry.aliases || [])].join(' '));
