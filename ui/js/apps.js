@@ -3,6 +3,7 @@
 import { h } from './dom.js';
 import { t, tp } from './i18n.js';
 import { setInstalledApps } from './features.js';
+import { referenceData } from './reference.js';
 import { reveal } from './motion.js';
 
 const FILTERS = {
@@ -42,6 +43,12 @@ export function renderApps(scope, ctx, updateNav) {
   let reading = 0, closed = false, timer, restored = false;
   let detailId, detailState;
   let catalogWaits = 0;
+  let appFeatures = new Map();  // app id → feature ids (from the generated reference data)
+  referenceData().then(({ entries }) => {
+    appFeatures = new Map(entries.filter((e) => e.kind === 'app').map((e) => [e.id, e.features || []]));
+    detailState = undefined;
+    if (!closed) draw();
+  }).catch(() => {});
   const pending = appView.pending ??= new Map();
   const actionErrors = appView.actionErrors ??= new Map();
   const list = h('div', { class: 'sb-applist sb-scroll', role: 'list' });
@@ -87,7 +94,13 @@ export function renderApps(scope, ctx, updateNav) {
   const drawDetail = (a) => {
     if (!a) { detailId = detailState = undefined; content.replaceChildren(); return; }
     const error = errorFor(a.id);
-    const snapshot = JSON.stringify([a, error, pending.get(a.id), data.signed]);
+    const features = appFeatures.get(a.id) || [];
+    const tabs = [['overview', t('ui.apps.tab_overview')],
+      features.length ? ['features', t('ui.apps.tab_features')] : null,
+      a.permissions?.length ? ['permissions', t('ui.apps.tab_permissions')] : null,
+      a.changelog ? ['changes', t('ui.apps.tab_changes')] : null].filter(Boolean);
+    const tab = tabs.some(([id]) => id === appView.detailTab) ? appView.detailTab : 'overview';
+    const snapshot = JSON.stringify([a, error, pending.get(a.id), data.signed, tab, features]);
     if (snapshot === detailState) return;
     const changed = detailId !== a.id;
     const top = detail.scrollTop;
@@ -97,10 +110,13 @@ export function renderApps(scope, ctx, updateNav) {
       h('div', { class: 'sb-app-detail-head' }, h('span', { class: 'sb-app-icon big', 'aria-hidden': 'true' }, [...appName(a)][0]?.toUpperCase() || ''),
         h('h2', { class: 'sb-insp-title' }, appName(a)),
         h('span', { class: 'sb-app-state', role: 'status' }, stateLabel(a))),
-      h('p', null, appSummary(a)),
       h('div', { class: 'sb-row-3 sb-app-actions' }, actions(a)),
       error ? h('p', { class: 'sb-app-status', role: 'status' }, error) : null,
-      h('dl', { class: 'sb-facts' },
+      tabs.length > 1 ? h('div', { class: 'sb-apptabs', role: 'tablist', 'aria-label': t('ui.apps.tab_overview') },
+        tabs.map(([id, label]) => h('button', { type: 'button', class: 'sb-apptab', role: 'tab', 'aria-selected': String(id === tab), 'data-tab': id,
+          onclick: () => { appView.detailTab = id; detailState = undefined; draw(); } }, label))) : null,
+      tab === 'overview' ? h('p', null, appSummary(a)) : null,
+      tab === 'overview' ? h('dl', { class: 'sb-facts' },
         h('dt', null, t('ui.apps.publisher')), h('dd', null, a.publisher || 'SoundBar'),
         a.latest || a.installed ? h('dt', null, t('ui.apps.version')) : null,
         a.latest || a.installed ? h('dd', { class: 'sb-mono' }, [a.installed, a.latest !== a.installed && a.latest].filter(Boolean).join(' → ')) : null,
@@ -109,11 +125,11 @@ export function renderApps(scope, ctx, updateNav) {
         a.needs ? h('dt', null, t('ui.apps.needs')) : null,
         a.needs ? h('dd', null, `SoundBar ${a.needs}`) : null,
         a.state !== 'builtin' && !a.bundled && data.signed && a.latest ? h('dt', null, t('ui.apps.verification')) : null,
-        a.state !== 'builtin' && !a.bundled && data.signed && a.latest ? h('dd', null, t('ui.apps.signed')) : null),
-      a.permissions?.length ? h('h3', { class: 'sb-label' }, t('ui.apps.tab_permissions')) : null,
-      a.permissions?.length ? h('ul', { class: 'sb-perms' }, a.permissions.map((p) => h('li', null, t('permission.' + p)))) : null,
-      a.changelog ? h('h3', { class: 'sb-label' }, t('ui.apps.tab_changes')) : null,
-      a.changelog ? h('pre', { class: 'sb-changelog' }, a.changelog) : null,
+        a.state !== 'builtin' && !a.bundled && data.signed && a.latest ? h('dd', null, t('ui.apps.signed')) : null) : null,
+      tab === 'features' ? h('ul', { class: 'sb-appfeats' }, features.map((id) =>
+        h('li', null, h('strong', null, t('feature.' + id)), h('span', { class: 'sb-hint' }, t(`feature.${id}.desc`))))) : null,
+      tab === 'permissions' ? h('ul', { class: 'sb-perms' }, a.permissions.map((p) => h('li', null, t('permission.' + p)))) : null,
+      tab === 'changes' ? h('pre', { class: 'sb-changelog' }, a.changelog) : null,
     ].filter(Boolean));
     detail.scrollTop = changed ? 0 : top;
     if (changed) reveal(content);
