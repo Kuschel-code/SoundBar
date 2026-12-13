@@ -43,30 +43,29 @@ function grid(width, height, gainY) {
   return lines;
 }
 
-function slider(field, { min, max, digits, unit = '', log = false }, commit) {
+// A rotary dial with an invisible range input on top (drag, wheel, keyboard); log scale for frequency and Q.
+function dial(band, field, { min, max, digits, log = false, def, fmt }, commit) {
   const label = paramLabel(SECTION + field);
-  const range = h('input', { class: 'sb-eq2-slider', 'data-focus': field, type: 'range', min: log ? 0 : min, max: log ? 1000 : max,
-    step: log ? 1 : 0.1, 'aria-label': label });
-  const number = h('input', { class: 'sb-in sb-mono sb-eq2-num-in', type: 'number', min, max, step: 10 ** -digits, 'aria-label': label });
-  const syncNumber = (value) => { number.value = String(decimals(value, digits)); };
-  range.addEventListener('input', () => {
-    const value = Number(range.value);
-    const actual = decimals(log ? fromLog(value, min, max) : value, digits);
-    syncNumber(actual);
-    commit(field, actual);
-  });
-  number.addEventListener('change', () => {
-    if (!number.value || !Number.isFinite(number.valueAsNumber)) return;
-    const value = decimals(clamp(number.valueAsNumber, min, max), digits);
-    syncNumber(value);
-    commit(field, value);
-  });
-  return { el: h('div', { class: 'sb-eq2-row' }, h('span', { class: 'sb-eq2-lab' }, label),
-    h('div', { class: 'sb-eq2-val' }, number, unit ? h('span', { class: 'sb-unit' }, unit) : null), range),
-  update(value, disabled, force) {
-    range.value = String(log ? logPos(value, min, max) : value);
-    if (force || document.activeElement !== number) syncNumber(value);
-    range.disabled = number.disabled = disabled;
+  const tick = h('i');
+  const range = h('input', { class: 'sb-eq3-in', 'data-focus': `${field}-${band}`, type: 'range', min: 0, max: 1000, step: 1, 'aria-label': `${label} ${band + 1}` });
+  const value = h('span', { class: 'sb-eq3-dv sb-mono' });
+  const toValue = (position) => decimals(log ? fromLog(position, min, max) : min + (max - min) * position / 1000, digits);
+  const toPosition = (v) => log ? logPos(v, min, max) : Math.round((clamp(v, min, max) - min) / (max - min) * 1000);
+  range.addEventListener('input', () => commit(band, field, toValue(Number(range.value))));
+  range.addEventListener('dblclick', () => commit(band, field, def));
+  range.addEventListener('wheel', (event) => {
+    event.preventDefault();
+    commit(band, field, toValue(clamp(Number(range.value) + (event.deltaY < 0 ? 12 : -12), 0, 1000)));
+  }, { passive: false });
+  return { el: h('div', { class: 'sb-eq3-knob' }, h('div', { class: 'sb-eq3-face' }, tick, range),
+    h('span', { class: 'sb-eq3-dl' }, label.split(/[ (]/)[0]), value),
+  update(v, disabled) {
+    const position = toPosition(v);
+    range.value = String(position);
+    range.disabled = disabled;
+    range.setAttribute('aria-valuetext', fmt(v));
+    tick.style.transform = `rotate(${(-135 + position * 0.27).toFixed(1)}deg)`;
+    value.textContent = fmt(v);
   } };
 }
 
@@ -90,11 +89,15 @@ export function renderEq(scope, ctx) {
     const key = cellKey(band, field);
     if (store.get(key) !== value) store.setLive(key, value);
   };
-  const commit = (field, value) => setBand(selected, field, value);
-  const select = h('select', { class: 'sb-sel sb-eq2-target', 'aria-label': t('ui.nav.eq') },
-    targets.map((target, i) => h('option', { value: String(i) }, target.label)));
-  select.value = String(current);
-  const power = h('input', { type: 'checkbox', 'aria-label': paramLabel('strip[0].eq.on') });
+  const commit = (band, field, value) => { if (band !== selected) selectBand(band); setBand(band, field, value); };
+  const listed = targets.map((target, i) => {
+    const state = h('span', { class: 'sb-eq3-state' });
+    const button = h('button', { type: 'button', class: 'sb-eq3-target', onclick: () => chooseTarget(i) },
+      h('span', { class: 'sb-eq3-name sb-ellipsis' }, target.label), state);
+    return { button, state, target };
+  });
+  const title = h('h2', { class: 'sb-eq3-title sb-ellipsis' });
+  const power = h('input', { type: 'checkbox', class: 'sb-eq3-sw', role: 'switch', 'aria-label': paramLabel('strip[0].eq.on') });
   power.addEventListener('change', () => store.set(`${base()}eq.on`, power.checked));
 
   let width = 900, height = 340;
@@ -111,34 +114,37 @@ export function renderEq(scope, ctx) {
   svgEl('text', { y: 1, 'dominant-baseline': 'middle', class: 'sb-eq2-num' }, String(band + 1))));
   const svg = svgEl('svg', { class: 'sb-eq2-svg', role: 'group', 'aria-label': t('ui.nav.eq') },
     axes, fill, curve, guide, ...points);
-  const bands = TYPES.map((_, band) => {
-    const frequency = h('span', { class: 'sb-eq2-bt sb-mono' });
-    const gain = h('span', { class: 'sb-eq2-bg sb-mono' });
-    const button = h('button', { type: 'button', class: 'sb-eq2-band',
-      onclick: () => selectBand(band) }, h('span', { class: 'sb-eq2-dot' }, String(band + 1)), frequency, gain);
-    return { button, frequency, gain };
-  });
-  const makeSelect = (field, values) => {
-    const select = h('select', { class: 'sb-sel', 'aria-label': paramLabel(SECTION + field) },
+  const makeSelect = (band, field, values) => {
+    const select = h('select', { class: 'sb-sel', 'aria-label': `${paramLabel(SECTION + field)} ${band + 1}` },
       values.map((value) => h('option', { value }, enumLabel(SECTION + field, value))));
-    select.addEventListener('change', () => commit(field, select.value));
+    select.addEventListener('change', () => commit(band, field, select.value));
     return select;
   };
-  const type = makeSelect('type', EQ_TYPES), slope = makeSelect('slope', SLOPES);
-  const slopeRow = h('label', { class: 'sb-eq2-field' }, paramLabel(SECTION + 'slope'), slope);
-  const bandOn = h('input', { type: 'checkbox', 'aria-label': paramLabel(SECTION + 'on') });
-  bandOn.addEventListener('change', () => commit('on', bandOn.checked));
-  const frequency = slider('freq', { min: 20, max: 20000, digits: 0, unit: 'Hz', log: true }, commit);
-  const gain = slider('gain', { min: MIN_GAIN, max: MAX_GAIN, digits: 1, unit: 'dB' }, commit);
-  const q = slider('q', { min: 0.1, max: 100, digits: 2, log: true }, commit);
-  const badge = h('span', { class: 'sb-eq2-dot' });
+  const bands = TYPES.map((_, band) => {
+    const type = makeSelect(band, 'type', EQ_TYPES);
+    const on = h('input', { type: 'checkbox', class: 'sb-eq3-sw', role: 'switch', 'aria-label': `${paramLabel(SECTION + 'on')} ${band + 1}` });
+    on.addEventListener('change', () => commit(band, 'on', on.checked));
+    const knobs = {
+      freq: dial(band, 'freq', { min: 20, max: 20000, digits: 0, log: true, def: FREQ[band], fmt: fmtFreq }, commit),
+      gain: dial(band, 'gain', { min: MIN_GAIN, max: MAX_GAIN, digits: 1, def: 0, fmt: (v) => `${v > 0 ? '+' : ''}${v.toFixed(1)}` }, commit),
+      q: dial(band, 'q', { min: 0.1, max: 100, digits: 2, log: true, def: band === 0 || band === BANDS - 1 ? 1 : 1.41, fmt: (v) => v.toFixed(1) }, commit),
+    };
+    const slopes = SLOPES.map((value) => h('button', { type: 'button', class: 'sb-eq3-seg', onclick: () => commit(band, 'slope', value) }, value));
+    const slopeBox = h('div', { class: 'sb-eq3-slope' },
+      h('span', { class: 'sb-eq3-dl' }, paramLabel(SECTION + 'slope')), h('div', { class: 'sb-eq3-segs', role: 'group' }, slopes));
+    const card = h('section', { class: 'sb-eq3-card', 'data-band': String(band), 'aria-label': `${t('ui.console.eq')} ${band + 1}` },
+      h('div', { class: 'sb-eq3-head' }, h('span', { class: 'sb-eq2-dot' }, String(band + 1)),
+        h('b', { class: 'sb-eq3-bn' }, `${t('ui.console.eq')} ${band + 1}`), on),
+      h('label', { class: 'sb-eq3-field' }, h('span', { class: 'sb-eq3-dl' }, paramLabel(SECTION + 'type')), type),
+      h('div', { class: 'sb-eq3-knobs' }, knobs.freq.el, knobs.gain.el, knobs.q.el), slopeBox);
+    card.addEventListener('pointerdown', () => { if (selected !== band) selectBand(band); });
+    return { card, type, on, knobs, slopes, slopeBox };
+  });
   const reset = h('button', { type: 'button', class: 'sb-btn', onclick: () => {
-    for (const [field, value] of Object.entries({ freq: FREQ[selected], gain: 0, q: selected === 0 || selected === BANDS - 1 ? 1 : 1.41,
-      type: TYPES[selected], slope: '12', on: true })) commit(field, value);
+    for (let band = 0; band < BANDS; band++)
+      for (const [field, value] of Object.entries({ freq: FREQ[band], gain: 0, q: band === 0 || band === BANDS - 1 ? 1 : 1.41,
+        type: TYPES[band], slope: '12', on: true })) setBand(band, field, value);
   } }, t('ui.action.reset'));
-  const detail = h('section', { class: 'sb-eq2-detail' }, h('div', { class: 'sb-eq2-dhead' }, badge,
-    h('label', { class: 'sb-eq2-field' }, paramLabel(SECTION + 'type'), type), slopeRow,
-    h('label', { class: 'sb-eq2-on' }, bandOn, t('ui.state.on')), reset), frequency.el, gain.el, q.el);
 
   const frequencies = Array.from({ length: 241 }, (_, i) => xToFreq(i, 240));
   let frame = 0, request = 0, closed = false, drag = null;
@@ -171,24 +177,27 @@ export function renderEq(scope, ctx) {
       point.setAttribute('aria-valuetext', `${fmtFreq(value.freq)}, ${fmtGain(value.gain)}`);
       point.classList.toggle('sel', i === selected);
       point.classList.toggle('off', !value.on);
-      band.button.setAttribute('aria-pressed', String(i === selected));
-      band.button.classList.toggle('off', !value.on);
-      band.frequency.textContent = fmtFreq(value.freq);
-      band.gain.textContent = dbTypes.has(value.type) ? fmtGain(value.gain) : enumLabel(SECTION + 'type', value.type);
+      band.card.classList.toggle('sel', i === selected);
+      band.card.classList.toggle('off', !value.on);
+      if (force || document.activeElement !== band.type) band.type.value = value.type;
+      band.on.checked = value.on;
+      band.knobs.freq.update(value.freq, false);
+      band.knobs.gain.update(value.gain, !dbTypes.has(value.type));
+      band.knobs.q.update(value.q, false);
+      band.slopeBox.classList.toggle('na', !cutTypes.has(value.type));
+      band.slopes.forEach((button) => button.setAttribute('aria-pressed', String(button.textContent === String(value.slope))));
+      band.slopes.forEach((button) => { button.disabled = !cutTypes.has(value.type); });
       if (i === selected) {
         guide.setAttribute('x1', String(x));
         guide.setAttribute('x2', String(x));
       }
     });
-    const value = cells[selected];
-    badge.textContent = String(selected + 1);
-    type.value = value.type;
-    slope.value = value.slope;
-    slope.disabled = slopeRow.hidden = !cutTypes.has(value.type);
-    bandOn.checked = value.on;
-    frequency.update(value.freq, false, force);
-    gain.update(value.gain, !dbTypes.has(value.type), force);
-    q.update(value.q, false, force);
+    title.textContent = targets[current].label;
+    listed.forEach((item, i) => {
+      item.button.setAttribute('aria-pressed', String(i === current));
+      const on = store.get(`${item.target.prefix}eq.on`, undefined);
+      item.state.textContent = on === undefined ? '' : t(on ? 'ui.state.on' : 'ui.state.off').toLowerCase();
+    });
     drawAb();
   }
   function schedule() {
@@ -277,17 +286,20 @@ export function renderEq(scope, ctx) {
     await store.load([`${target}eq`, `${target}eq.ch[0].cell[*]`]);
     if (!closed && request === generation) sync();
   };
-  select.addEventListener('change', () => {
+  function chooseTarget(index) {
     if (drag) { cancelAnimationFrame(drag.frame); drag = null; }
-    current = Number(select.value);
+    current = index;
     eqView.target = base();
     load();
-  });
+  }
   load();
-  return h('div', { class: 'sb-eq2 sb-scroll' },
-    h('section', { class: 'sb-eq2-rack', 'aria-label': t('ui.nav.eq') },
-    h('div', { class: 'sb-eq2-top' }, h('label', { class: 'sb-eq2-track' }, t('ui.console.channels'), select),
-      h('label', { class: 'sb-eq2-power' }, power, t('ui.nav.eq')),
-      hasApp(ctx, 'sb.ab-compare') ? h('div', { class: 'sb-row-3', role: 'group', 'aria-label': paramLabel('strip[0].eq.ab') }, abButtons) : null),
-    h('div', { class: 'sb-eq2-graph' }, svg), h('div', { class: 'sb-eq2-bands' }, bands.map((band) => band.button)), detail));
+  return h('div', { class: 'sb-eq2 sb-eq3 sb-scroll' },
+    h('aside', { class: 'sb-eq3-list', 'aria-label': t('ui.console.channels') },
+      h('div', { class: 'sb-eq3-cap' }, t('ui.console.channels')), listed.map((item) => item.button)),
+    h('section', { class: 'sb-eq3-main', 'aria-label': t('ui.nav.eq') },
+      h('div', { class: 'sb-eq3-bar' }, title,
+        hasApp(ctx, 'sb.ab-compare') ? h('div', { class: 'sb-row-3', role: 'group', 'aria-label': paramLabel('strip[0].eq.ab') }, abButtons) : null,
+        reset, h('label', { class: 'sb-eq3-power' }, t('ui.nav.eq'), power)),
+      h('div', { class: 'sb-eq2-graph' }, svg)),
+    h('div', { class: 'sb-eq3-cards' }, bands.map((band) => band.card)));
 }
