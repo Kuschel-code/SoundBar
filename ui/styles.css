@@ -150,8 +150,10 @@ h3 { margin: 12px 0 4px; }
 
 /* Routing matrix */
 .sb-routing { display: flex; flex: 1; flex-direction: column; min-width: 0; min-height: 0; }
-.sb-matrix-header { padding: 14px 18px 10px; border-bottom: 1px solid var(--line); }
-.sb-matrix-header h1 { font-size: 19px; margin: 0 0 8px; }
+.sb-matrix-header { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; padding: 16px 16px 12px; }
+.sb-matrix-header h1 { font-size: 22px; font-weight: 650; margin: 0; }
+.sb-matrix-sub { margin: 0; color: var(--text2); flex: 1 1 240px; min-width: 0; }
+.sb-matrix-filters { margin-inline-start: auto; }
 .sb-matrix-filters, .sb-matrix-filter, .sb-matrix-page { display: flex; flex-wrap: wrap; align-items: center; gap: 7px; }
 .sb-matrix-filters { gap: 7px 18px; }
 .sb-matrix-filter .sb-search { width: min(185px, 52vw); min-width: 0; }
@@ -159,18 +161,21 @@ h3 { margin: 12px 0 4px; }
 .sb-matrix-page button:disabled { visibility: hidden; }
 .sb-matrix-page output { min-width: 8ch; text-align: center; }
 [dir=rtl] .sb-matrix-page button { transform: scaleX(-1); }
-.sb-matrix-wrap { flex: 1; overflow: auto; padding: 0 18px 18px; }
-.sb-matrix { border-collapse: separate; border-spacing: 0; table-layout: fixed; width: max-content; }
+.sb-matrix-wrap { flex: 1; min-height: 0; overflow: auto; margin: 0 16px 16px; border: 1px solid var(--line); border-radius: 6px; background: var(--panel); }
+.sb-matrix { border-collapse: separate; border-spacing: 0; table-layout: fixed; width: 100%; min-width: 760px; }
 .sb-matrix th, .sb-matrix td { border-bottom: 1px solid var(--line); border-inline-end: 1px solid var(--line); }
+.sb-matrix tr > :last-child { border-inline-end: 0; }
+.sb-matrix tbody tr:last-child > * { border-bottom: 0; }
 .sb-matrix th { position: sticky; z-index: 1; background: var(--panel); text-align: start; font-weight: 600; padding: 7px 8px; }
-.sb-matrix thead th { top: 0; z-index: 2; border-top: 1px solid var(--line2); }
+.sb-matrix thead th { top: 0; z-index: 2; padding-block: 12px; }
+.sb-matrix thead th:not(.sb-matrix-corner) bdi::before { content: ''; display: inline-block; width: 7px; height: 7px; margin-inline-end: 7px; border-radius: 50%; background: var(--accent); vertical-align: 1px; }
 .sb-matrix tbody th, .sb-matrix .sb-matrix-corner { inset-inline-start: 0; width: clamp(110px, 22vw, 182px); }
-.sb-matrix .sb-matrix-corner { z-index: 3; color: var(--text2); }
+.sb-matrix .sb-matrix-corner { z-index: 3; color: var(--text3); font-size: 11px; font-weight: 500; letter-spacing: .08em; text-transform: uppercase; }
 .sb-matrix th bdi { display: block; max-width: 100%; }
 .sb-matrix th .sb-hmeter { height: 4px; margin-block-start: 4px; }
-.sb-matrix-crossing { width: 108px; padding: 4px; background: var(--panel); }
+.sb-matrix-crossing { padding: 6px; background: var(--panel); }
 .sb-matrix-crossing.is-routed { background: var(--accent-tint); }
-.sb-matrix-route { width: 100%; min-height: 24px; }
+.sb-matrix-route { width: 100%; min-height: 28px; border-radius: 4px; }
 .sb-matrix-crossing .sb-bar { margin-block-start: 3px; width: 100%; height: 19px; }
 .sb-matrix-crossing .sb-bar-row > span:first-child { display: none; }
 .sb-matrix-crossing .sb-bar-row { height: 17px; justify-content: center; padding: 0 2px; }
