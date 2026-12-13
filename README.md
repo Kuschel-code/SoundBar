@@ -22,6 +22,7 @@
 - **Shape the sound.** Adjust gain, mute, solo and routing from the console. Use the per-track and bus equalizer, compressor, gate and other built-in effects. Open **Matrix** to compare routes and change their individual levels.
 - **Record with the cassette.** Record a mix with optional pre-roll and separate files for armed inputs. Play the latest take and seek through its waveform in the mixer.
 - **Mix two songs.** Install [DJ Decks](apps/sb.dj/README.md) in the App Manager on SoundBar alpha.21 or later. Play local files and route the mix to an output bus.
+- **Stay up to date.** SoundBar looks for new releases at every start and while it runs, and installs them by itself (default mode **auto**, Windows). Your settings stay. Change the mode, time window and restart behaviour in **Settings → Updates**.
 - **Connect other audio tools.** On Windows, map physical ASIO channels, connect DAWs through SoundBar Virtual ASIO or send separate mixes to apps through installed VB-CABLE devices.
 
 ## Get started
@@ -42,7 +43,7 @@ The CI builds packages for all three platforms. Hands-on testing with Windows au
 
 [SoundBar website](https://kuschel-code.github.io/SoundBar/)
 
-[Settings reference](docs/parameters.md) · [Add-on catalog](docs/app-catalog.md) · [Development and local preview](docs/development.md) · [Releases](https://github.com/Kuschel-code/SoundBar/releases)
+[Settings reference](docs/parameters.md) · [Add-on catalog](docs/app-catalog.md) · [Development and local preview](docs/development.md) · [Pro design boards](docs/design/pro/README.md) · [Releases](https://github.com/Kuschel-code/SoundBar/releases)
 
 Development requires Python 3.11+, CMake and a C++20 compiler.
 
