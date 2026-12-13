@@ -60,8 +60,9 @@ export function renderMacros(scope, ctx) {
       buttons.map((b, i) => {
         const el = h('button', { type: 'button', class: 'sb-macro', 'aria-pressed': b.mode === 'toggle' ? String(!!b.state) : null,
           style: b.color ? { '--macro': b.color } : null },
-        h('span', { class: 'sb-macro-label' }, b.label || `${t('ui.macros.button')} ${i + 1}`),
-        b.hotkey ? h('span', { class: 'sb-macro-key sb-mono' }, b.hotkey) : null);
+        h('div', { class: 'sb-macro-top' }, h('span', { class: 'sb-macro-dot', 'aria-hidden': 'true' }),
+          b.hotkey ? h('span', { class: 'sb-macro-key sb-mono' }, b.hotkey) : null),
+        h('span', { class: 'sb-macro-label' }, b.label || `${t('ui.macros.button')} ${i + 1}`));
         if (b.mode === 'toggle') el.addEventListener('click', () => press(i, true));
         else {
           let held = false;
@@ -103,7 +104,7 @@ export function renderMacros(scope, ctx) {
   }
 
   function draw() {
-    const edit = h('button', { type: 'button', class: 'sb-btn', 'aria-pressed': String(editing), onclick: async () => {
+    const edit = h('button', { type: 'button', class: 'sb-btn sb-primary', 'aria-pressed': String(editing), onclick: async () => {
       if (editing) {
         const r = await conn.request('macro', { action: 'set', buttons });
         status.textContent = r.ok ? '' : (r.error || '');
@@ -114,7 +115,8 @@ export function renderMacros(scope, ctx) {
     } }, editing ? t('ui.action.save') : t('ui.macros.edit'));
     const cancel = editing ? h('button', { type: 'button', class: 'sb-btn', onclick: () => { editing = false; load(); } }, t('ui.action.cancel')) : null;
     root.replaceChildren(
-      h('div', { class: 'sb-macro-bar' }, h('h1', null, t('ui.nav.macros')), h('span', { class: 'sb-spacer' }), cancel, edit),
+      h('div', { class: 'sb-macro-bar' }, h('h1', null, t('ui.nav.macros')), h('p', { class: 'sb-macro-sub' }, t('ui.macros.script_hint')),
+        h('span', { class: 'sb-spacer' }), cancel, edit),
       status,
       editing ? editor() : grid());
   }

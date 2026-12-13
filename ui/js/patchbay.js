@@ -24,7 +24,7 @@ export function cablePoint(x1, y1, x2, y2, t) {
 // Level (dB) → 0 … 1 like the meters (−60 … +6 dB).
 export const levelPos = (db) => Math.max(0, Math.min(1, (db + 60) / 66));
 
-export function cableLayer(scope, { root, store, hub, strips, buses, nameOf, rail, label }) {
+export function cableLayer(scope, { root, store, hub, strips, buses, nameOf, label }) {
   const svg = document.createElementNS(NS, 'svg');
   svg.setAttribute('class', 'sb-cables');
   svg.setAttribute('aria-hidden', 'true');
@@ -41,11 +41,21 @@ export function cableLayer(scope, { root, store, hub, strips, buses, nameOf, rai
     return { x: a.left + a.width / 2 - b.left, y: a.top + a.height / 2 - b.top };
   };
 
+  let chosen = null, peeked = null;
+  const lit = (c) => c === peeked || (chosen && (chosen.kind === 'strip' ? c.strip.index === chosen.index : c.bus.index === chosen.index));
+  const light = (c) => {
+    const on = lit(c);
+    c.path.classList.toggle('on', on);
+    c.button.classList.toggle('on', on);
+    if (on) svg.append(c.path);  // highlighted cables are drawn on top
+  };
+  const mark = (c, on) => { peeked = on ? c : (peeked === c ? null : peeked); for (const x of cables.values()) light(x); };
+
   const paint = (strip) => {
     const v = level.get(strip) ?? 0;
     for (const c of cables.values()) if (c.strip.index === strip) {
       c.path.style.strokeWidth = (2 + v * 3).toFixed(1);
-      c.path.style.opacity = (0.4 + v * 0.6).toFixed(2);
+      c.path.style.opacity = (0.65 + v * 0.35).toFixed(2);
     }
   };
 
@@ -64,16 +74,19 @@ export function cableLayer(scope, { root, store, hub, strips, buses, nameOf, rai
       if (!c) {
         const path = document.createElementNS(NS, 'path');
         path.setAttribute('class', 'sb-cable');
-        path.style.stroke = rail(s);
         svg.insertBefore(path, drag);
         const button = h('button', { type: 'button', class: 'sb-cable-x',
           'aria-label': `${label}: ${nameOf('strip', s)} → ${nameOf('bus', b)}`, title: `${nameOf('strip', s)} → ${nameOf('bus', b)}`,
           onclick: () => store.set(key, false) }, '×');
-        button.style.setProperty('--rail', rail(s));
         el.append(button);
         c = { path, button, strip: s, bus: b };
+        // A cable shows its remove button only while it is highlighted (its track is selected) or the pointer is on it.
+        let leave = 0;
+        const peek = (on) => { clearTimeout(leave); if (on) mark(c, true); else leave = setTimeout(() => mark(c, false), 160); };
+        for (const node of [path, button]) { node.addEventListener('pointerenter', () => peek(true)); node.addEventListener('pointerleave', () => peek(false)); }
         cables.set(key, c);
         paint(s.index);
+        light(c);
       }
       c.path.setAttribute('d', cablePath(a.x, a.y, z.x, z.y));
       const m = cablePoint(a.x, a.y, z.x, z.y, 0.5 + 0.07 * (s.index % 5));
@@ -149,5 +162,7 @@ export function cableLayer(scope, { root, store, hub, strips, buses, nameOf, rai
   document.addEventListener('keydown', escape);
   scope.add(() => document.removeEventListener('keydown', escape));
 
-  return { el, redraw };
+  // The selected track (kind, index): its cables are highlighted and show their remove buttons.
+  const select = (sel) => { chosen = sel; for (const c of cables.values()) light(c); };
+  return { el, redraw, select };
 }
