@@ -9,7 +9,17 @@ import { hasApp } from './features.js';
 import { vmImportGroup } from './vmimport.js';
 import { fold, parameterNote, referenceData, referenceMatches } from './reference.js';
 
+// A choice with a few values is a row of segment buttons; with more it stays a drop-down.
+const ACCENTS = ['#7FA7E8', '#5BC0D8', '#A78BFA', '#E879B9', '#A3C85A', '#E89A5A', '#D4C4A0'];
+
 function enumSelect(scope, store, key, values) {
+  if (values.length <= 3) {
+    const buttons = values.map((v) => h('button', { type: 'button', class: 'sb-seg', 'aria-pressed': 'false', 'data-value': v,
+      onclick: () => store.set(key, v) }, enumLabel(key, v)));
+    const group = h('div', { class: 'sb-segs', role: 'group', 'aria-label': paramLabel(key), 'data-setting': key }, buttons);
+    scope.add(store.watch(key, (v) => { for (const b of buttons) b.setAttribute('aria-pressed', String(b.dataset.value === v)); }));
+    return group;
+  }
   const sel = h('select', { class: 'sb-sel', 'aria-label': paramLabel(key), 'data-setting': key }, values.map((v) => h('option', { value: v }, enumLabel(key, v))));
   sel.addEventListener('change', () => store.set(key, sel.value));
   scope.add(store.watch(key, (v) => { sel.value = v; }));
@@ -563,9 +573,16 @@ export function renderSettings(scope, ctx) {
     lang.value = [...lang.options].some((option) => option.value === v) ? v : currentLanguage();
   }));
 
-  const accent = h('input', { type: 'color', class: 'sb-color', 'aria-label': t('ui.settings.accent_color') });
-  accent.addEventListener('change', () => store.set('ui.accent', accent.value));
-  scope.add(store.watch('ui.accent', (v) => { accent.value = v || '#7FA7E8'; }));
+  const picker = h('input', { type: 'color', class: 'sb-color', 'aria-label': t('ui.settings.accent_color') });
+  picker.addEventListener('change', () => store.set('ui.accent', picker.value));
+  const swatches = ACCENTS.map((hex) => h('button', { type: 'button', class: 'sb-accent-dot', style: `--sw:${hex}`, 'aria-label': hex, title: hex,
+    'aria-pressed': 'false', 'data-value': hex, onclick: () => store.set('ui.accent', hex) }));
+  const accent = h('div', { class: 'sb-accents', role: 'group', 'aria-label': t('ui.settings.accent_color') }, swatches, picker);
+  scope.add(store.watch('ui.accent', (v) => {
+    const now = (v || ACCENTS[0]).toLowerCase();
+    picker.value = now;
+    for (const b of swatches) b.setAttribute('aria-pressed', String(b.dataset.value.toLowerCase() === now));
+  }));
 
   const scale = h('select', { class: 'sb-sel', 'aria-label': t('ui.settings.scaling') }, [75, 100, 125, 150, 175, 200].map((v) => h('option', { value: v }, v + ' %')));
   scale.addEventListener('change', () => store.set('ui.scale', Number(scale.value)));

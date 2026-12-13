@@ -62,6 +62,15 @@ h3 { margin: 12px 0 4px; }
 .sb-btn, .sb-tg, .sb-winbtn, .sb-set-tab, .sb-appname { transition: background-color var(--motion-feedback) ease, border-color var(--motion-feedback) ease, color var(--motion-feedback) ease; }
 .sb-sel { height: 24px; width: 100%; border: 1px solid var(--line2); border-radius: 2px; background: var(--bg); color: var(--text); font-size: 12px; padding: 0 2px; }
 .sb-search { height: 28px; min-width: 200px; flex: 1 1 240px; border: 1px solid var(--line2); border-radius: 3px; background: var(--bg); padding: 0 8px; }
+.sb-segs { display: flex; width: 100%; border: 1px solid var(--line2); border-radius: 4px; overflow: hidden; }
+.sb-seg { flex: 1; min-width: 0; height: 26px; padding: 0 8px; border: 0; background: transparent; color: var(--text2); cursor: pointer; font-size: 12px; }
+.sb-seg + .sb-seg { border-inline-start: 1px solid var(--line2); }
+.sb-seg:hover { background: var(--hover); color: var(--text); }
+.sb-seg[aria-pressed="true"] { background: var(--accent); color: var(--on-accent); }
+.sb-accents { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.sb-accent-dot { width: 24px; height: 24px; padding: 0; border-radius: 50%; border: 2px solid var(--line2); background: var(--sw); cursor: pointer; }
+.sb-accent-dot:hover { border-color: var(--text2); }
+.sb-accent-dot[aria-pressed="true"] { border-color: var(--text); box-shadow: 0 0 0 2px var(--bg), 0 0 0 4px var(--sw); }
 .sb-color { width: 48px; height: 24px; border: 1px solid var(--line2); background: var(--bg); padding: 0; }
 .sb-field { display: flex; flex-direction: column; gap: 2px; margin: 8px 0; }
 .sb-edit { position: absolute; inset-inline-start: 50%; bottom: 6px; transform: translateX(-50%); width: 74px; height: 26px; border: 1px solid var(--accent); border-radius: 2px; background: var(--bg); text-align: end; padding: 0 6px; font-size: 12px; z-index: 2; }
