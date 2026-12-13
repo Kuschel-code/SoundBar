@@ -236,17 +236,19 @@ export function mount(view, { h, t, outputs, request }) {
       'aria-label': prefix + ' · ' + t('ui.console.level') });
     liveControl(volume, 'volume', 'value', { deck: i });
     const el = h('section', { class: 'dj-deck deck-' + letter, 'aria-label': prefix },
-      h('header', { class: 'dj-deck-top' },
-        h('span', { class: 'dj-deck-letter' }, letter),
-        h('div', { class: 'dj-deck-title' }, title),
-        h('div', { class: 'dj-bpm-group' }, bpmReadout, h('span', { class: 'dj-unit' }, 'BPM'))),
-      h('div', { class: 'dj-trackline' }, waveform, seek),
-      h('div', { class: 'dj-timeline' }, timeline, bpmEdit),
-      h('div', { class: 'dj-transport' }, play, cue, setCue, eject),
-      h('div', { class: 'dj-controls' },
-        h('div', { class: 'dj-pitch' }, output(text('tempo'), rate), h('div', { class: 'dj-pitch-row' }, rateText, rateReset, match)),
-        output(t('ui.console.level'), volume)),
-      h('div', { class: 'dj-file' }, chooser, loader, h('span', { class: 'dj-drop-copy sb-hint' }, text('drop_track'))));
+      h('div', { class: 'dj-strip' },
+        h('header', { class: 'dj-deck-top' },
+          h('span', { class: 'dj-deck-letter' }, letter),
+          h('div', { class: 'dj-deck-title' }, title),
+          h('div', { class: 'dj-bpm-group' }, bpmReadout, h('span', { class: 'dj-unit' }, 'BPM'))),
+        h('div', { class: 'dj-trackline' }, waveform, seek),
+        h('div', { class: 'dj-timeline' }, timeline, bpmEdit)),
+      h('div', { class: 'dj-panel' },
+        h('div', { class: 'dj-transport' }, cue, play, setCue, eject),
+        h('div', { class: 'dj-controls' },
+          h('div', { class: 'dj-pitch' }, output(text('tempo'), rate), h('div', { class: 'dj-pitch-row' }, rateText, rateReset, match)),
+          output(t('ui.console.level'), volume)),
+        h('div', { class: 'dj-file' }, chooser, loader, h('span', { class: 'dj-drop-copy sb-hint' }, text('drop_track')))));
     let inside = 0;
     el.addEventListener('dragenter', (event) => {
       if (!event.dataTransfer?.types.includes('Files')) return;
@@ -357,12 +359,22 @@ export function mount(view, { h, t, outputs, request }) {
 
 const STYLE = `
 .sb-dj { flex: 1; min-height: 0; overflow: auto; padding: 18px clamp(12px, 2.5vw, 36px) 28px; color: var(--text); }
-.dj-header { max-width: 1340px; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 24px; margin: 0 auto 13px; }
+.dj-header { max-width: 1640px; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 24px; margin: 0 auto 13px; }
 .dj-header h1 { margin: 0; font-size: 21px; font-weight: 650; letter-spacing: -.025em; }
 .dj-header .dj-field { display: flex; align-items: center; gap: 8px; }
 .dj-header .sb-sel { width: min(230px, 55vw); }
-.dj-stage { max-width: 1340px; margin-inline: auto; display: grid; grid-template-columns: minmax(0, 1fr) clamp(118px, 15vw, 205px) minmax(0, 1fr); align-items: stretch; gap: 12px; }
-.dj-deck { min-width: 0; --deck: #74d5cf; display: grid; gap: 10px; padding: 14px; border: 1px solid var(--line); border-top: 2px solid var(--deck); border-radius: 4px; background: var(--panel); }
+.dj-stage { max-width: 1640px; margin-inline: auto; display: grid; grid-template-columns: minmax(0, 1fr) clamp(118px, 15vw, 205px) minmax(0, 1fr); align-items: stretch; gap: 12px; }
+.dj-deck { display: contents; --deck: #74d5cf; }
+.dj-strip { grid-column: 1 / -1; min-width: 0; display: grid; gap: 8px; padding: 12px 16px 10px; border: 1px solid var(--line); border-radius: 6px; background: var(--panel); }
+.dj-deck.deck-A .dj-strip { grid-row: 1; }
+.dj-deck.deck-B .dj-strip { grid-row: 2; }
+.dj-panel { min-width: 0; display: grid; gap: 10px; align-content: start; padding: 14px 16px; border: 1px solid var(--line); border-radius: 6px; background: var(--panel); grid-row: 3; }
+.dj-deck.deck-A .dj-panel { grid-column: 1; }
+.dj-deck.deck-B .dj-panel { grid-column: 3; }
+.dj-mixer { grid-row: 3; grid-column: 2; }
+.dj-deck.dropping .dj-strip, .dj-deck.dropping .dj-panel { outline: 2px solid var(--deck); outline-offset: -2px; }
+.dj-strip .dj-bpm { font-size: 34px; }
+.dj-strip .dj-wave { height: 96px; }
 .dj-deck.deck-B { --deck: #e5ad68; }
 .dj-deck.dropping { outline: 2px solid var(--deck); outline-offset: -2px; }
 .dj-deck-top { min-width: 0; display: grid; grid-template-columns: auto minmax(0,1fr) auto; gap: 9px; align-items: center; padding-bottom: 10px; border-bottom: 1px solid var(--line); }
@@ -387,7 +399,8 @@ const STYLE = `
 .dj-bpm-edit { width: 84px; margin-inline-start: auto; }
 .dj-timeline { color: var(--text2); }
 .dj-timeline output:first-child { color: var(--text); font-size: 18px; letter-spacing: -.01em; }
-.dj-transport { padding: 8px 0; border-top: 1px solid var(--line); }
+.dj-transport { padding: 0; }
+.dj-transport .dj-play { min-width: 110px; }
 .dj-transport .sb-btn { min-height: 32px; }
 .dj-play[aria-pressed="true"] { background: var(--deck); color: var(--on-accent); border-color: var(--deck); }
 .dj-mixer { align-self: stretch; display: flex; flex-direction: column; justify-content: flex-end; gap: 9px; padding: 12px; border: 1px solid var(--line); border-radius: 6px; }
@@ -395,10 +408,11 @@ const STYLE = `
 .dj-balance { display: flex; align-items: center; justify-content: space-between; font-size: 11px; }
 .dj-balance > span:first-child { color: #74d5cf; }
 .dj-balance > span:last-child { color: #e5ad68; }
-.dj-message { max-width: 1340px; margin: 10px auto 0; color: var(--text2); }
+.dj-message { max-width: 1640px; margin: 10px auto 0; color: var(--text2); }
 .dj-message:empty { display: none; }
 @media (max-width: 900px) { .dj-stage { grid-template-columns: repeat(2, minmax(0,1fr)); align-items: start; }
-  .dj-mixer { grid-column: 1 / -1; grid-row: 2; } }
+  .dj-deck.deck-A .dj-panel { grid-row: 3; grid-column: 1; } .dj-deck.deck-B .dj-panel { grid-row: 3; grid-column: 2; }
+  .dj-mixer { grid-column: 1 / -1; grid-row: 4; } }
 @media (max-width: 530px) { .dj-stage { grid-template-columns: minmax(0,1fr); }
-  .dj-mixer { grid-row: 3; } .dj-header .sb-sel { width: auto; max-width: 70vw; } }
+  .dj-deck.deck-A .dj-panel, .dj-deck.deck-B .dj-panel { grid-column: 1; } .dj-deck.deck-A .dj-panel { grid-row: 3; } .dj-deck.deck-B .dj-panel { grid-row: 5; } .dj-mixer { grid-row: 4; } .dj-header .sb-sel { width: auto; max-width: 70vw; } }
 `;
