@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { cellResponseDb, totalResponseDb, freqToX, xToFreq, gainToY, yToGain } from '../js/eqmath.js';
+import { parseTyped, cellResponseDb, totalResponseDb, freqToX, xToFreq, gainToY, yToGain } from '../js/eqmath.js';
 
 const near = (a, b, tol = 0.05) => assert.ok(Math.abs(a - b) <= tol, `${a} is not near ${b}`);
 
@@ -40,4 +40,14 @@ test('axis mapping round-trips', () => {
   near(yToGain(gainToY(6, 300, 18), 300, 18), 6, 0.01);
   assert.equal(Math.round(freqToX(20, 800)), 0);
   assert.equal(Math.round(freqToX(20000, 800)), 800);
+});
+
+test('typed dial values accept comma, units and k', () => {
+  assert.equal(parseTyped('2,5'), 2.5);
+  assert.equal(parseTyped('-3 dB'), -3);
+  assert.equal(parseTyped('1.5k'), 1500);
+  assert.equal(parseTyped('2 kHz'), 2000);
+  assert.equal(parseTyped('440 Hz'), 440);
+  assert.equal(parseTyped('abc'), null);
+  assert.equal(parseTyped(''), null);
 });
