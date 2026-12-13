@@ -164,3 +164,29 @@ export function hmeter() {
     },
   };
 }
+
+// Rotary knob bound to a store key: a drawn knob with an invisible range input on top (keyboard, drag, wheel).
+// Double click resets; the value shows below. Used for trim and pan on the channel strips.
+export function knob(store, key, { min = -1, max = 1, def = 0, step = 0.01, label = paramLabel(key), name = '', fmt = (v) => String(v) } = {}) {
+  const dial = h('div', { class: 'sb-knob-dial', 'aria-hidden': 'true' }, h('i'));
+  const input = h('input', { class: 'sb-knob-in', 'data-focus': key, type: 'range', min, max, step, 'aria-label': label, title: label });
+  const valueEl = h('span', { class: 'sb-mono sb-knob-val' });
+  const el = h('div', { class: 'sb-knob' }, h('div', { class: 'sb-knob-body' }, dial, input), h('span', { class: 'sb-knob-name' }, name || label), valueEl);
+  const show = (v) => {
+    const n = Math.max(min, Math.min(max, Number(v)));
+    dial.style.setProperty('--turn', `${-135 + ((n - min) / (max - min)) * 270}deg`);
+    input.value = String(n);
+    input.setAttribute('aria-valuetext', fmt(n));
+    valueEl.textContent = fmt(n);
+  };
+  input.addEventListener('input', () => store.setLive(key, Number(input.value)));
+  input.addEventListener('change', () => store.set(key, Number(input.value)));
+  input.addEventListener('dblclick', () => store.set(key, def));
+  input.addEventListener('wheel', (e) => {
+    e.preventDefault();
+    const n = Number(store.get(key, def)) + (e.deltaY < 0 ? step : -step) * (e.shiftKey ? 1 : 5);
+    store.set(key, Math.round(Math.max(min, Math.min(max, n)) / step) * step);
+  }, { passive: false });
+  const unwatch = store.watch(key, show);
+  return { el, dispose: unwatch };
+}
