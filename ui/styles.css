@@ -767,6 +767,7 @@ h3 { margin: 12px 0 4px; }
 .sb-cable-drag { stroke: var(--text2); stroke-dasharray: 5 5; opacity: .9; }
 .sb-cable-drag[hidden] { display: none; }
 .sb-cable-hit { fill: none; stroke: transparent; stroke-width: 16; pointer-events: stroke; cursor: pointer; }
+.sb-cable-hit:focus { outline: none; }
 .sb-cable-x[hidden] { display: none; }
 .sb-cable-x { position: absolute; width: 26px; height: 26px; margin: -13px 0 0 -13px; z-index: 4; font-size: 16px; padding: 0; border-radius: 50%; pointer-events: auto;
   border: 1px solid var(--accent); background: var(--panel); color: var(--text); line-height: 1; cursor: pointer; }

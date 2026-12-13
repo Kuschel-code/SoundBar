@@ -49,7 +49,7 @@ export function cableLayer(scope, { root, store, hub, strips, buses, nameOf, lab
   const light = (c) => {
     const on = lit(c);
     c.path.classList.toggle('on', on);
-    if (on) { svg.append(c.path); svg.append(c.hit); }  // highlighted cables are drawn on top
+    if (on) { svg.append(c.path); if (c.hit !== document.activeElement) svg.append(c.hit); }  // highlighted cables are drawn on top
   };
   const mark = (c, on) => { peeked = on ? c : (peeked === c ? null : peeked); for (const x of cables.values()) light(x); };
 
@@ -95,6 +95,19 @@ export function cableLayer(scope, { root, store, hub, strips, buses, nameOf, lab
         hit.setAttribute('class', 'sb-cable-hit');
         svg.insertBefore(hit, drag);
         c = { path, hit, key, strip: s, bus: b };
+        // Keyboard: Tab reaches a cable, Enter picks it (shows the button), Delete removes it at once.
+        hit.setAttribute('tabindex', '0');
+        hit.setAttribute('role', 'button');
+        hit.addEventListener('focus', () => mark(c, true));
+        hit.addEventListener('blur', () => mark(c, false));
+        hit.addEventListener('keydown', (e) => {
+          if (e.key === 'Delete' || e.key === 'Backspace') { e.preventDefault(); e.stopPropagation(); unpick(); store.set(c.key, false); }
+          else if (e.key === 'Enter' || e.key === ' ') {
+            e.preventDefault();
+            pick(c, cablePoint(...c.ends, 0.5));
+            x.focus();
+          }
+        });
         hit.addEventListener('pointerenter', () => mark(c, true));
         hit.addEventListener('pointerleave', () => mark(c, false));
         hit.addEventListener('click', (e) => {
@@ -109,6 +122,8 @@ export function cableLayer(scope, { root, store, hub, strips, buses, nameOf, lab
       const d = cablePath(a.x, a.y, z.x, z.y);
       c.path.setAttribute('d', d);
       c.hit.setAttribute('d', d);
+      c.hit.setAttribute('aria-label', `${label}: ${nameOf('strip', s)} → ${nameOf('bus', b)}`);
+      c.ends = [a.x, a.y, z.x, z.y];
     }
     for (const [key, c] of cables) if (!seen.has(key)) { if (c === picked) unpick(); c.path.remove(); c.hit.remove(); cables.delete(key); }
   };
