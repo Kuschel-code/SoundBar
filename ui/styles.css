@@ -652,6 +652,31 @@ h3 { margin: 12px 0 4px; }
   .sb-eq2, .sb-reference { padding-inline: 10px; }
 }
 
+/* Settings (Pro design): title, left panel with search and list, right panel with the groups as sections, switches. */
+.sb-settings-page { display: grid; grid-template-columns: 260px minmax(0, 1fr); grid-template-rows: auto auto minmax(0, 1fr); column-gap: 16px; padding: 0 16px 16px; }
+.sb-settings-title { grid-column: 1 / -1; margin: 0; padding: 16px 0 12px; font-size: 22px; font-weight: 650; }
+.sb-settings-search-wrap { grid-column: 1; grid-row: 2; border: 1px solid var(--line); border-bottom: 0; border-radius: 6px 6px 0 0; }
+.sb-settings-search { width: 100%; }
+.sb-settings { display: contents; }
+.sb-set-nav { grid-column: 1; grid-row: 3; border: 1px solid var(--line); border-top: 0; border-radius: 0 0 6px 6px; }
+.sb-set-tab { border-radius: 4px; }
+.sb-set-content { grid-column: 2; grid-row: 2 / span 2; max-width: none; padding: 8px 28px 24px; border: 1px solid var(--line); border-radius: 6px; background: var(--panel); }
+.sb-set-content .sb-set-group { border: 0; background: transparent; padding: 16px 0 4px; margin: 0; }
+.sb-set-content .sb-set-group h2 { font-size: 20px; font-weight: 600; margin: 0 0 8px; }
+.sb-set-content .sb-set-group + .sb-set-group { border-top: 1px solid var(--line); margin-top: 8px; }
+.sb-set-row { padding: 12px 0; }
+.sb-switch { appearance: none; width: 34px; height: 20px; margin: 0; border-radius: 10px; border: 1px solid var(--line2); background: var(--bg); position: relative; cursor: pointer; flex: none; }
+.sb-switch::after { content: ''; position: absolute; top: 2px; inset-inline-start: 2px; width: 14px; height: 14px; border-radius: 50%; background: var(--text2); transition: transform var(--motion-feedback, 120ms) ease; }
+.sb-switch:checked { background: color-mix(in srgb, var(--accent) 45%, var(--bg)); border-color: var(--accent); }
+.sb-switch:checked::after { transform: translateX(14px); background: var(--text); }
+:root[dir="rtl"] .sb-switch:checked::after { transform: translateX(-14px); }
+.sb-switch:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+@media (max-width: 900px) {
+  .sb-settings-page { display: flex; flex-direction: column; padding: 0 10px 10px; }
+  .sb-settings { display: flex; }
+  .sb-set-content { padding: 8px 14px 16px; }
+}
+
 @media (max-width: 900px) { .sb-reference-body { grid-template-columns: minmax(0, 1fr); } .sb-reference-side { position: static; max-height: none; } .sb-reference-entry { grid-template-columns: minmax(0, 1fr); } }
 
 /* Equalizer (Pro design): channel list on the left, curve with colored band points, one card per band with dials. */

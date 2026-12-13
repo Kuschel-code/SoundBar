@@ -43,7 +43,7 @@ export function paramControl(scope, store, key, spec, { label = paramLabel(key) 
   let el;
   const type = spec.type;
   if (type === 'bool') {
-    el = h('input', { type: 'checkbox', 'aria-label': label });
+    el = h('input', { type: 'checkbox', class: 'sb-switch', role: 'switch', 'aria-label': label });
     el.addEventListener('change', () => store.set(key, el.checked));
     scope.add(store.watch(key, (v) => { el.checked = !!v; }));
     return el;
