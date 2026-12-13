@@ -14,8 +14,6 @@ import { reveal } from './motion.js';
 import { trackAppIcon } from './app-icon.js';
 import { cassette } from './cassette.js';
 
-const RAIL = ['#e0875f', '#7fa7e8', '#5cc08a', '#e0b050', '#c77fa8', '#4fb8c4', '#9a86d8'];  // channel colors of the Pro design
-
 export function layoutInfo(store, counts) {
   const strips = [], buses = [];
   let hw = 0, vin = 0, a = 0, b = 0;
@@ -373,7 +371,6 @@ function trackRow(scope, ctx, kind, item, select) {
       isStrip ? bind(scope, toggle(store, k('solo'), 'S', { cls: 'sb-s', title: t('ui.console.solo') })) : null),
     h('button', { type: 'button', class: 'sb-jack', 'data-kind': kind, 'data-index': String(item.index), 'data-focus': `jack-${kind}-${item.index}`,
       'aria-label': `${t('ui.console.bus_assignment')} · ${name}`, title: `${t('ui.console.bus_assignment')} · ${name}` }));
-  row.style.setProperty('--rail', isStrip ? RAIL[item.index % RAIL.length] : 'var(--accent)');
   row.addEventListener('pointerdown', () => select(kind, item.index), true);
   row.addEventListener('keydown', (e) => { if ((e.key === 'Enter' || e.key === ' ') && e.target === row) { select(kind, item.index); e.preventDefault(); } });
   return row;
@@ -709,9 +706,11 @@ function designTracks(scope, ctx) {
     sel = { kind, index };
     ctx.console.selected = sel;
     for (const [key, el] of rows) el.classList.toggle('sel', key === `${kind}:${index}`);
+    cables?.select(sel);
     drawInspector(true);
   };
 
+  let cables = null;
   const inCol = h('div', { class: 'sb-patch-in' });
   const outCol = h('div', { class: 'sb-patch-out' });
   const tracks = h('div', { class: 'sb-patch' }, inCol, h('div', { class: 'sb-patch-gap' }), outCol);
@@ -813,7 +812,6 @@ function designTracks(scope, ctx) {
   };
   strips.forEach((s) => make('strip', s));
   buses.forEach((b) => make('bus', b));
-  let cables = null;
   const place = (order) => {
     for (const key of orderedTracks(order, keys)) if (rows.has(key)) (key.startsWith('strip:') ? inCol : outCol).append(rows.get(key));
     cables?.redraw();
@@ -825,9 +823,10 @@ function designTracks(scope, ctx) {
   }));
   place(store.get('ui.track_order'));
   cables = cableLayer(scope, { root: tracks, store, hub: ctx.hub, strips, buses,
-    nameOf: (kind, item) => kind === 'strip' ? stripName(store, item) : busName(store, item), rail: (item) => RAIL[item.index % RAIL.length],
+    nameOf: (kind, item) => kind === 'strip' ? stripName(store, item) : busName(store, item),
     label: t('ui.console.bus_assignment') });
   tracks.append(cables.el);
+  cables.select(sel);
 
   drawInspector();
   return h('div', { class: 'sb-console sb-design-tracks' },
