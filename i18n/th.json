@@ -192,6 +192,8 @@
   "ui.console.enter_value": "ป้อนค่า",
   "ui.console.eq": "EQ",
   "ui.console.expand": "ขยาย",
+  "ui.console.gain_knob": "เกน",
+  "ui.console.pan_knob": "แพน",
   "ui.console.fader": "เฟดเดอร์",
   "ui.console.fx": "เอฟเฟกต์",
   "ui.console.gate": "เกต",

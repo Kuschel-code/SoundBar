@@ -194,6 +194,8 @@
   "ui.console.enter_value": "Değer girin",
   "ui.console.eq": "EQ",
   "ui.console.expand": "Genişlet",
+  "ui.console.gain_knob": "Kazanç",
+  "ui.console.pan_knob": "Pan",
   "ui.console.fader": "Fader",
   "ui.console.fx": "Efekt",
   "ui.console.gate": "Kapı",

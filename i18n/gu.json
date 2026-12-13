@@ -194,6 +194,8 @@
   "ui.console.enter_value": "મૂલ્ય દાખલ કરો",
   "ui.console.eq": "EQ",
   "ui.console.expand": "વિસ્તૃત કરો",
+  "ui.console.gain_knob": "ગેઇન",
+  "ui.console.pan_knob": "પૅન",
   "ui.console.fader": "ફેડર",
   "ui.console.fx": "ઇફેક્ટ",
   "ui.console.gate": "ગેટ",

@@ -194,6 +194,8 @@
   "ui.console.enter_value": "மதிப்பை உள்ளிடு",
   "ui.console.eq": "EQ",
   "ui.console.expand": "விரி",
+  "ui.console.gain_knob": "கெயின்",
+  "ui.console.pan_knob": "பான்",
   "ui.console.fader": "ஃபேடர்",
   "ui.console.fx": "விளைவுகள்",
   "ui.console.gate": "கேட்",

@@ -194,6 +194,8 @@
   "ui.console.enter_value": "मान दर्ज करें",
   "ui.console.eq": "EQ",
   "ui.console.expand": "विस्तृत करें",
+  "ui.console.gain_knob": "गेन",
+  "ui.console.pan_knob": "पैन",
   "ui.console.fader": "फ़ेडर",
   "ui.console.fx": "इफ़ेक्ट",
   "ui.console.gate": "गेट",

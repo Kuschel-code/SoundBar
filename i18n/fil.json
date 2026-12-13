@@ -194,6 +194,8 @@
   "ui.console.enter_value": "Maglagay ng value",
   "ui.console.eq": "EQ",
   "ui.console.expand": "Palawakin",
+  "ui.console.gain_knob": "Gain",
+  "ui.console.pan_knob": "Pan",
   "ui.console.fader": "Fader",
   "ui.console.fx": "Effects",
   "ui.console.gate": "Gate",

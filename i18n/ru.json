@@ -1262,6 +1262,8 @@
   "ui.console.enter_value": "Введите значение",
   "ui.console.eq": "Эквалайзер",
   "ui.console.expand": "Развернуть",
+  "ui.console.gain_knob": "Гейн",
+  "ui.console.pan_knob": "Пан",
   "ui.console.fader": "Фейдер",
   "ui.console.fx": "Эффекты",
   "ui.console.gate": "Гейт",

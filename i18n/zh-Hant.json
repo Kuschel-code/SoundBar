@@ -192,6 +192,8 @@
   "ui.console.enter_value": "輸入數值",
   "ui.console.eq": "等化器",
   "ui.console.expand": "展開",
+  "ui.console.gain_knob": "增益",
+  "ui.console.pan_knob": "聲像",
   "ui.console.fader": "推桿",
   "ui.console.fx": "效果",
   "ui.console.gate": "噪音閘",
