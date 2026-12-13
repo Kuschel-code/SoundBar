@@ -2,7 +2,7 @@
    signal colors only with meaning, IBM Plex with tabular figures, 4 px grid, 2–3 px radii, 1 px lines. */
 
 :root {
-  --bg: #121110; --panel: #181715; --raised: #201e1b; --hover: #25231f; --line: #2e2b27; --line2: #3e3b35;
+  --bg: #0e0d0c; --panel: #161513; --raised: #1d1b18; --hover: #221f1c; --line: #2a2824; --line2: #3e3b35;
   --text: #ece8e1; --text2: #b3ada4; --text3: #8e887e; --ok: #5cc08a; --warn: #e0b050; --clip: #e5674f;
   --mute: #e06a55; --on-mute: #14110d; --solo: #e0b050; --on-solo: #14110d; --meter-bg: #0b0a09;
   --accent: #7fa7e8; --accent-tint: rgba(127, 167, 232, 0.18); --on-accent: #0e1014; --scale: 1;
