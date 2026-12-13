@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>SoundBar Matrix Pro</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600;650&display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+button{font-family:inherit;cursor:pointer}
+</style>
+</helmet>
+<div style="position:relative;width:1600px;height:1000px;box-sizing:border-box;background:#0e0d0c;color:#ece8e1;font-family:'IBM Plex Sans','Segoe UI',system-ui,sans-serif;font-size:13px;line-height:1.4;overflow:hidden">
+  <div style="position:absolute;left:0;top:0;width:1600px;height:45px;box-sizing:border-box;display:flex;align-items:center;gap:16px;padding:0 12px;border-bottom:1px solid #2a2824;background:#161513">
+    <div style="display:flex;align-items:center;gap:8px;font-size:14px;font-weight:600"><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><rect x="1" y="8" width="3.5" height="7" fill="#ece8e1"/><rect x="6.2" y="2" width="3.5" height="13" fill="#ece8e1"/><rect x="11.5" y="6" width="3.5" height="9" fill="#ece8e1"/></svg>SoundBar</div>
+    <div style="display:flex"><span style="display:inline-flex;align-items:center;height:44px;padding:0 12px;box-sizing:border-box;border-top:2px solid transparent;color:#b3ada4">Console</span><span style="display:inline-flex;align-items:center;height:44px;padding:0 12px;box-sizing:border-box;border-top:2px solid transparent;color:#b3ada4">Equalizer</span><span style="display:inline-flex;align-items:center;height:44px;padding:0 12px;box-sizing:border-box;border-top:2px solid #7fa7e8;color:#ece8e1">Matrix</span><span style="display:inline-flex;align-items:center;height:44px;padding:0 12px;box-sizing:border-box;border-top:2px solid transparent;color:#b3ada4">Macros</span><span style="display:inline-flex;align-items:center;height:44px;padding:0 12px;box-sizing:border-box;border-top:2px solid transparent;color:#b3ada4">DJ</span><span style="display:inline-flex;align-items:center;height:44px;padding:0 12px;box-sizing:border-box;border-top:2px solid transparent;color:#b3ada4">Apps</span><span style="display:inline-flex;align-items:center;height:44px;padding:0 12px;box-sizing:border-box;border-top:2px solid transparent;color:#b3ada4">Reference</span><span style="display:inline-flex;align-items:center;height:44px;padding:0 12px;box-sizing:border-box;border-top:2px solid transparent;color:#b3ada4">Settings</span></div>
+    <div style="margin-left:auto;font-family:'IBM Plex Mono',ui-monospace,monospace;font-size:12px;color:#b3ada4">48000 Hz · Engine running</div></div>
+  <div style="position:absolute;left:16px;top:60px;width:1568px;display:flex;align-items:center;gap:12px"><h1 style="margin:0;font-size:21px;font-weight:650;letter-spacing:-.025em">Matrix</h1><span style="color:#8e887e">Click a crosspoint to send an input to an output.</span><span style="flex:1"></span>
+    <div style="width:200px;height:28px;box-sizing:border-box;border:1px solid #3e3b35;border-radius:2px;background:#0e0d0c;display:flex;align-items:center;padding:0 8px;color:#8e887e;font-size:12px">Filter inputs</div><div style="width:200px;height:28px;box-sizing:border-box;border:1px solid #3e3b35;border-radius:2px;background:#0e0d0c;display:flex;align-items:center;padding:0 8px;color:#8e887e;font-size:12px">Filter outputs</div>
+    <button style="height:28px;padding:0 10px;border:1px solid #3e3b35;border-radius:3px;background:transparent;color:#b3ada4">‹</button><button style="height:28px;padding:0 10px;border:1px solid #3e3b35;border-radius:3px;background:transparent;color:#b3ada4">›</button></div>
+  <section style="position:absolute;left:16px;top:108px;width:1130px;height:654px;box-sizing:border-box;border:1px solid #2a2824;border-radius:6px;background:#161513;overflow:hidden">
+    <div style="display:grid;grid-template-columns:230px repeat(5,1fr);height:64px;border-bottom:1px solid #2a2824;align-items:end;padding-bottom:10px">
+      <div style="padding-left:16px;font-size:11px;color:#8e887e;letter-spacing:.08em;text-transform:uppercase">Input / Output</div>
+      <div style="text-align:center;font-weight:600;font-size:12px"><span style="display:block;width:8px;height:8px;border-radius:50%;margin:0 auto 6px;background:#7fa7e8"></span>A1 Headphones</div><div style="text-align:center;font-weight:600;font-size:12px"><span style="display:block;width:8px;height:8px;border-radius:50%;margin:0 auto 6px;background:#7fa7e8"></span>A2 Speakers</div><div style="text-align:center;font-weight:600;font-size:12px"><span style="display:block;width:8px;height:8px;border-radius:50%;margin:0 auto 6px;background:#7fa7e8"></span>B1 Stream</div><div style="text-align:center;font-weight:600;font-size:12px"><span style="display:block;width:8px;height:8px;border-radius:50%;margin:0 auto 6px;background:#7fa7e8"></span>B2 Virtual mic</div><div style="text-align:center;font-weight:600;font-size:12px"><span style="display:block;width:8px;height:8px;border-radius:50%;margin:0 auto 6px;background:#7fa7e8"></span>Record</div></div>
+    <sc-for list="{{rows}}" as="r" hint-placeholder-count="7">
+      <div style="display:grid;grid-template-columns:230px repeat(5,1fr);height:84px;align-items:center;border-bottom:1px solid #2a2824;background:{{r.bg}}">
+        <div style="display:flex;align-items:center;gap:10px;padding-left:16px"><span style="width:8px;height:30px;border-radius:2px;background:{{r.color}}"></span><div><div style="font-weight:600">{{r.name}}</div><div style="font-size:11px;color:#8e887e">{{r.sub}}</div></div></div>
+        <sc-for list="{{r.cells}}" as="c" hint-placeholder-count="5"><div style="display:grid;place-items:center"><button aria-label="{{c.label}}" aria-pressed="{{c.on}}" onClick="{{c.toggle}}" style="width:60px;height:44px;border-radius:4px;border:1px solid {{c.bd}};background:{{c.bg}};color:{{c.fg}};font-size:11px;font-weight:700">{{c.text}}</button></div></sc-for>
+      </div>
+    </sc-for></section>
+  <section style="position:absolute;left:1162px;top:108px;width:422px;height:654px;box-sizing:border-box;padding:16px;border:1px solid #2a2824;border-radius:6px;background:#161513">
+    <div style="font-size:18px;font-weight:650">{{selName}}</div><div style="color:#8e887e;margin-bottom:12px">{{selCount}} active sends</div>
+    <div style="font-size:11px;font-weight:500;letter-spacing:.08em;text-transform:uppercase;color:#8e887e;">Level per output</div>
+    <sc-for list="{{sends}}" as="s" hint-placeholder-count="5"><div style="display:grid;grid-template-columns:130px 1fr 56px;gap:10px;align-items:center;margin-top:10px;font-size:12px;opacity:{{s.op}}"><span>{{s.name}}</span><div style="position:relative;height:18px;border:1px solid #2a2824;border-radius:2px;background:#0e0d0c"><div style="position:absolute;left:0;top:0;bottom:0;width:{{s.w}};background:rgba(127,167,232,.35)"></div></div><span style="font-family:'IBM Plex Mono',ui-monospace,monospace;text-align:right">{{s.db}}</span></div></sc-for>
+    <div style="margin-top:18px;display:flex;gap:8px"><button onClick="{{clearRow}}" style="height:28px;padding:0 12px;border:1px solid #3e3b35;border-radius:3px;background:transparent;color:#ece8e1;font-size:12px">Clear row</button><button onClick="{{allRow}}" style="height:28px;padding:0 12px;border:1px solid #3e3b35;border-radius:3px;background:transparent;color:#ece8e1;font-size:12px">Send to all</button></div>
+  </section>
+  <div style="position:absolute;left:0;top:975px;width:1600px;height:25px;box-sizing:border-box;display:flex;gap:16px;padding:4px 12px;border-top:1px solid #2a2824;background:#161513;color:#8e887e;font-family:'IBM Plex Mono',ui-monospace,monospace;font-size:11px"><span>Matrix</span><span>{{total}} crosspoints active</span></div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"live":{"editor":"boolean","default":true},"$preview":{"width":1600,"height":1000}}'>
+const INS = ["Microphone", "Discord", "Spotify", "Game", "Browser", "DJ Decks", "System sounds"], SUB = ['Shure MV7', 'Discord.exe', 'Night Drive', 'eurotrucks2.exe', 'firefox.exe', 'DJ Decks', 'Windows'];
+const OUTS = ["A1 Headphones", "A2 Speakers", "B1 Stream", "B2 Virtual mic", "Record"], COL = ["#e0875f", "#7fa7e8", "#5cc08a", "#e0b050", "#c77fa8", "#4fb8c4", "#9a86d8"];
+const INIT = [[1,0,1,0,0],[1,0,0,0,0],[1,0,1,0,0],[1,0,0,0,0],[0,0,1,0,0],[1,0,1,0,1],[1,0,0,0,0]];
+class Component extends DCLogic {
+  ensure() { if (!this.state || !this.state.g) this.state = { g: INIT.map(r => r.slice()), sel: 0 }; }
+  renderVals() {
+    this.ensure(); const S = this.state;
+    const rows = INS.map((name, i) => ({ name, sub: SUB[i], color: COL[i], bg: S.sel === i ? 'rgba(127,167,232,.08)' : 'transparent',
+      cells: OUTS.map((o, j) => { const on = !!S.g[i][j]; return { on: on ? 'true' : 'false', label: name + ' to ' + o, text: on ? '0 dB' : '', bd: on ? '#7fa7e8' : '#3e3b35', bg: on ? 'rgba(127,167,232,.22)' : 'transparent', fg: on ? '#ece8e1' : '#8e887e',
+        toggle: () => this.setState({ sel: i, g: S.g.map((r, a) => a === i ? r.map((v, b) => b === j ? (v ? 0 : 1) : v) : r) }) }; }) }));
+    const cnt = S.g[S.sel].reduce((a, b) => a + b, 0);
+    return { rows, selName: INS[S.sel], selCount: cnt, total: S.g.flat().reduce((a, b) => a + b, 0),
+      sends: OUTS.map((o, j) => ({ name: o, w: S.g[S.sel][j] ? '78%' : '0%', db: S.g[S.sel][j] ? '0.0 dB' : '–', op: S.g[S.sel][j] ? '1' : '0.45' })),
+      clearRow: () => this.setState({ g: S.g.map((r, a) => a === S.sel ? r.map(() => 0) : r) }), allRow: () => this.setState({ g: S.g.map((r, a) => a === S.sel ? r.map(() => 1) : r) }) };
+  }
+}
+</script>
+</body>
+</html>

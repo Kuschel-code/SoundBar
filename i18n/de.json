@@ -1507,7 +1507,7 @@
   "param.ui.console_design.note": "Aktuelle SoundBar-Versionen verwenden die Spurliste.",
   "param.ui.now_playing.note": "Zeigt Cover, Titel und Interpret auf der zugehörigen Programmspur.",
   "param.ui.welcome_done.note": "Wird nach dem ersten Start gesetzt. Ausschalten, um den Willkommensbildschirm erneut anzuzeigen.",
-  "param.update.mode.note": "Im Modus „auto“ sucht SoundBar beim Start nach Updates und installiert sie sofort. Die Einstellungen bleiben erhalten.",
+  "param.update.mode.note": "auto: SoundBar sucht bei jedem Start und im Betrieb nach neuen Versionen und installiert sie selbst (Einstellungen bleiben)",
   "param.update.proxy.note": "Leer verwendet die Windows-Einstellung.",
   "param.update.window.note": "Beispiel: „02:00-05:00“. Leer erlaubt Updates jederzeit.",
   "param.vban.in[].ip.note": "Leer erlaubt jede Quelle.",

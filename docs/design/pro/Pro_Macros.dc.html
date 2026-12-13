@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>SoundBar Macros Pro</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600;650&display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+button{font-family:inherit;cursor:pointer}
+</style>
+</helmet>
+<div style="position:relative;width:1600px;height:1000px;box-sizing:border-box;background:#0e0d0c;color:#ece8e1;font-family:'IBM Plex Sans','Segoe UI',system-ui,sans-serif;font-size:13px;line-height:1.4;overflow:hidden">
+  <div style="position:absolute;left:0;top:0;width:1600px;height:45px;box-sizing:border-box;display:flex;align-items:center;gap:16px;padding:0 12px;border-bottom:1px solid #2a2824;background:#161513">
+    <div style="display:flex;align-items:center;gap:8px;font-size:14px;font-weight:600"><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><rect x="1" y="8" width="3.5" height="7" fill="#ece8e1"/><rect x="6.2" y="2" width="3.5" height="13" fill="#ece8e1"/><rect x="11.5" y="6" width="3.5" height="9" fill="#ece8e1"/></svg>SoundBar</div>
+    <div style="display:flex"><span style="display:inline-flex;align-items:center;height:44px;padding:0 12px;box-sizing:border-box;border-top:2px solid transparent;color:#b3ada4">Console</span><span style="display:inline-flex;align-items:center;height:44px;padding:0 12px;box-sizing:border-box;border-top:2px solid transparent;color:#b3ada4">Equalizer</span><span style="display:inline-flex;align-items:center;height:44px;padding:0 12px;box-sizing:border-box;border-top:2px solid transparent;color:#b3ada4">Matrix</span><span style="display:inline-flex;align-items:center;height:44px;padding:0 12px;box-sizing:border-box;border-top:2px solid #7fa7e8;color:#ece8e1">Macros</span><span style="display:inline-flex;align-items:center;height:44px;padding:0 12px;box-sizing:border-box;border-top:2px solid transparent;color:#b3ada4">DJ</span><span style="display:inline-flex;align-items:center;height:44px;padding:0 12px;box-sizing:border-box;border-top:2px solid transparent;color:#b3ada4">Apps</span><span style="display:inline-flex;align-items:center;height:44px;padding:0 12px;box-sizing:border-box;border-top:2px solid transparent;color:#b3ada4">Reference</span><span style="display:inline-flex;align-items:center;height:44px;padding:0 12px;box-sizing:border-box;border-top:2px solid transparent;color:#b3ada4">Settings</span></div>
+    <div style="margin-left:auto;font-family:'IBM Plex Mono',ui-monospace,monospace;font-size:12px;color:#b3ada4">48000 Hz · Engine running</div></div>
+  <div style="position:absolute;left:16px;top:60px;width:1568px;display:flex;align-items:center;gap:12px"><h1 style="margin:0;font-size:21px;font-weight:650;letter-spacing:-.025em">Macros</h1><span style="color:#8e887e">Buttons run scripts. Hotkeys work in every program.</span><span style="flex:1"></span>
+    <button style="height:28px;padding:0 12px;border:1px solid #7fa7e8;border-radius:3px;background:#7fa7e8;color:#0e1014;font-size:12px;font-weight:600">Edit</button><button style="height:28px;padding:0 12px;border:1px solid #3e3b35;border-radius:3px;background:transparent;color:#ece8e1;font-size:12px">Add button</button></div>
+  <div style="position:absolute;left:16px;top:108px;width:1090px;display:grid;grid-template-columns:repeat(4,1fr);gap:14px">
+    <sc-for list="{{btns}}" as="b" hint-placeholder-count="8"><button onClick="{{b.pick}}" style="position:relative;height:210px;box-sizing:border-box;padding:16px;text-align:left;border-radius:8px;border:2px solid {{b.bd}};background:{{b.bg}};color:{{b.fg}};display:flex;flex-direction:column;justify-content:space-between">
+      <span style="display:flex;justify-content:space-between;align-items:center"><span style="width:12px;height:12px;border-radius:50%;background:{{b.color}};box-shadow:0 0 0 2px rgba(0,0,0,.35)"></span><span style="font-family:'IBM Plex Mono',ui-monospace,monospace;font-size:11px;padding:2px 6px;border-radius:3px;border:1px solid {{b.chipBd}}">{{b.key}}</span></span>
+      <span><span style="display:block;font-size:17px;font-weight:650">{{b.label}}</span><span style="display:block;font-size:11px;margin-top:2px;opacity:.75">{{b.mode}} · {{b.state}}</span></span></button></sc-for></div>
+  <section style="position:absolute;left:1122px;top:108px;width:462px;height:700px;box-sizing:border-box;padding:16px;border:1px solid #2a2824;border-radius:6px;background:#161513;display:flex;flex-direction:column;gap:12px">
+    <div style="font-size:18px;font-weight:650">{{selLabel}}</div>
+    <div><div style="font-size:11px;font-weight:500;letter-spacing:.08em;text-transform:uppercase;color:#8e887e;">Label</div><div style="margin-top:4px;height:28px;box-sizing:border-box;border:1px solid #3e3b35;border-radius:2px;background:#0e0d0c;display:flex;align-items:center;padding:0 8px">{{selLabel}}</div></div>
+    <div><div style="font-size:11px;font-weight:500;letter-spacing:.08em;text-transform:uppercase;color:#8e887e;">Color</div><div style="display:flex;gap:8px;margin-top:6px"><span style="width:24px;height:24px;border-radius:50%;background:#e0875f;box-shadow:0 0 0 2px #0e0d0c"></span><span style="width:24px;height:24px;border-radius:50%;background:#7fa7e8;box-shadow:0 0 0 2px #0e0d0c"></span><span style="width:24px;height:24px;border-radius:50%;background:#5cc08a;box-shadow:0 0 0 2px #0e0d0c"></span><span style="width:24px;height:24px;border-radius:50%;background:#e0b050;box-shadow:0 0 0 2px #0e0d0c"></span><span style="width:24px;height:24px;border-radius:50%;background:#c77fa8;box-shadow:0 0 0 2px #0e0d0c"></span><span style="width:24px;height:24px;border-radius:50%;background:#4fb8c4;box-shadow:0 0 0 2px #0e0d0c"></span><span style="width:24px;height:24px;border-radius:50%;background:#9a86d8;box-shadow:0 0 0 2px #0e0d0c"></span></div></div>
+    <div style="display:flex;gap:12px"><div style="flex:1"><div style="font-size:11px;font-weight:500;letter-spacing:.08em;text-transform:uppercase;color:#8e887e;">Hotkey</div><div style="margin-top:4px;height:28px;box-sizing:border-box;border:1px solid #3e3b35;border-radius:2px;background:#0e0d0c;display:flex;align-items:center;padding:0 8px;font-family:'IBM Plex Mono',ui-monospace,monospace;font-size:12px">{{selKey}}</div><div style="font-size:11px;color:#8e887e;margin-top:3px">Click and press keys</div></div>
+      <div><div style="font-size:11px;font-weight:500;letter-spacing:.08em;text-transform:uppercase;color:#8e887e;">Mode</div><div style="margin-top:4px"><div style="display:inline-flex;border:1px solid #3e3b35;border-radius:3px;overflow:hidden"><span style="padding:0 12px;height:26px;display:inline-flex;align-items:center;font-size:12px;background:#7fa7e8;color:#0e1014;font-weight:600">Toggle</span><span style="padding:0 12px;height:26px;display:inline-flex;align-items:center;font-size:12px;background:transparent;color:#b3ada4;font-weight:500">Push</span></div></div></div></div>
+    <div><div style="font-size:11px;font-weight:500;letter-spacing:.08em;text-transform:uppercase;color:#8e887e;">Script when pressed / on</div><div style="margin-top:4px;height:84px;box-sizing:border-box;border:1px solid #3e3b35;border-radius:2px;background:#0e0d0c;padding:8px;font-family:'IBM Plex Mono',ui-monospace,monospace;font-size:12px;color:#b3ada4">{{selOn}}</div></div>
+    <div><div style="font-size:11px;font-weight:500;letter-spacing:.08em;text-transform:uppercase;color:#8e887e;">Script when released / off</div><div style="margin-top:4px;height:84px;box-sizing:border-box;border:1px solid #3e3b35;border-radius:2px;background:#0e0d0c;padding:8px;font-family:'IBM Plex Mono',ui-monospace,monospace;font-size:12px;color:#b3ada4">{{selOff}}</div></div>
+    <div style="font-size:11px;color:#8e887e">Scripts use the remote syntax, e.g. Strip(0).Mute = 1; Bus(0).Gain += 3.</div>
+    <div style="margin-top:auto;display:flex;gap:8px"><button style="height:28px;padding:0 12px;border:1px solid #3e3b35;border-radius:3px;background:transparent;color:#ece8e1;font-size:12px">Duplicate</button><button style="height:28px;padding:0 12px;border:1px solid #e5674f;border-radius:3px;background:transparent;color:#e5674f;font-size:12px">Delete</button></div>
+  </section>
+  <div style="position:absolute;left:0;top:975px;width:1600px;height:25px;box-sizing:border-box;display:flex;gap:16px;padding:4px 12px;border-top:1px solid #2a2824;background:#161513;color:#8e887e;font-family:'IBM Plex Mono',ui-monospace,monospace;font-size:11px"><span>Macros</span><span>{{activeCount}} active</span></div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"live":{"editor":"boolean","default":true},"$preview":{"width":1600,"height":1000}}'>
+const M = [
+ { label: 'Mute mic', key: 'F9', mode: 'Toggle', color: '#e5674f', on: 'Strip(0).Mute = 1', off: 'Strip(0).Mute = 0' },
+ { label: 'Game mode', key: 'Ctrl+1', mode: 'Toggle', color: '#e0b050', on: 'Strip(3).Gain = 0; Strip(4).Mute = 1', off: 'Strip(4).Mute = 0' },
+ { label: 'Stream scene', key: 'Ctrl+2', mode: 'Toggle', color: '#7fa7e8', on: 'Bus(1).Gain = 0; Strip(5).Gain -= 6', off: 'Bus(1).Gain = -6' },
+ { label: 'Push to talk', key: 'Mouse 4', mode: 'Push', color: '#5cc08a', on: 'Strip(0).Mute = 0', off: 'Strip(0).Mute = 1' },
+ { label: 'Night volume', key: 'Ctrl+N', mode: 'Toggle', color: '#9a86d8', on: 'Bus(0).Gain = -18', off: 'Bus(0).Gain = 0' },
+ { label: 'Music duck', key: 'F10', mode: 'Push', color: '#4fb8c4', on: 'Strip(2).Gain -= 12', off: 'Strip(2).Gain += 12' },
+ { label: 'DJ on air', key: 'Ctrl+D', mode: 'Toggle', color: '#c77fa8', on: 'Strip(5).Mute = 0; Bus(1).Mute = 0', off: 'Strip(5).Mute = 1' },
+ { label: 'Cough', key: 'F8', mode: 'Push', color: '#e0875f', on: 'Strip(0).Mute = 1', off: 'Strip(0).Mute = 0' },
+ { label: 'Record on/off', key: 'Ctrl+R', mode: 'Toggle', color: '#e5674f', on: 'Recorder.Record = 1', off: 'Recorder.Record = 0' },
+ { label: 'Reset EQ', key: 'Ctrl+E', mode: 'Push', color: '#7fa7e8', on: 'Strip(0).EQ.Band(2).Gain = 0', off: '' },
+ { label: 'Panic mute', key: 'Esc', mode: 'Push', color: '#e0875f', on: 'Bus(0).Mute = 1; Bus(1).Mute = 1', off: 'Bus(0).Mute = 0; Bus(1).Mute = 0' }];
+class Component extends DCLogic {
+  ensure() { if (!this.state || !this.state.on) this.state = { on: [true, false, false, false, false, false, true, false, false, false, false, false], sel: 0 }; }
+  renderVals() {
+    this.ensure(); const S = this.state;
+    return { btns: M.map((m, i) => ({ label: m.label, key: m.key, mode: m.mode, color: m.color, state: S.on[i] ? 'on' : 'off',
+        bg: S.on[i] ? m.color : '#161513', fg: S.on[i] ? '#14110d' : '#ece8e1', bd: S.sel === i ? '#ece8e1' : (S.on[i] ? m.color : '#2a2824'), chipBd: S.on[i] ? 'rgba(20,17,13,.5)' : '#3e3b35',
+        pick: () => this.setState({ sel: i, on: S.on.map((v, k) => k === i ? !v : v) }) })),
+      selLabel: M[S.sel].label, selKey: M[S.sel].key, selOn: M[S.sel].on, selOff: M[S.sel].off, activeCount: S.on.filter(Boolean).length };
+  }
+}
+</script>
+</body>
+</html>
