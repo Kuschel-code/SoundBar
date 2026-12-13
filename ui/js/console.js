@@ -4,13 +4,15 @@
 import { paramRows } from './forms.js';
 import { h, Scope } from './dom.js';
 import { t, tp, enumLabel, paramLabel } from './i18n.js';
-import { levelBar, toggle, hfader, hmeter, fmtDb } from './controls.js';
+import { levelBar, toggle, fader, meter, knob, fmtDb } from './controls.js';
 import { onMedia, mediaForDevice, mediaPosition } from './nowplaying.js';
 import { deviceLabel } from './devicelabels.js';
 import { hasApp } from './features.js';
 import { reveal } from './motion.js';
 import { trackAppIcon } from './app-icon.js';
 import { cassette } from './cassette.js';
+
+const RAIL = ['#e0875f', '#7fa7e8', '#5cc08a', '#e0b050', '#c77fa8', '#4fb8c4', '#9a86d8'];  // channel colors of the Pro design
 
 export function layoutInfo(store, counts) {
   const strips = [], buses = [];
@@ -348,25 +350,40 @@ function trackRow(scope, ctx, kind, item, select) {
   else scope.add(onMedia(media.setMedia));
   const timer = setInterval(media.tick, 500);
   scope.add(() => clearInterval(timer));
-  const f = hfader(store, k('gain'), { label: `${name} · ${t('ui.console.fader')}` });
+  const f = fader(store, k('gain'), { label: `${name} · ${t('ui.console.fader')}`, height: 0 });
   scope.add(f.dispose);
   const channels = isStrip ? ctx.stripChannels(item.index) : 2;
-  const meterBox = h('div', { class: 'sb-hmeters' });
+  const meterBox = h('div', { class: 'sb-vmeters' });
   for (let c = 0; c < Math.min(2, channels); c++) {
-    const m = hmeter();
+    const m = meter();
     meterBox.append(m.el);
     scope.add(hub.add(kind, item.index, c, m));
   }
   const lufs = !isStrip && hasApp(ctx, 'sb.loudness') ? h('span', { class: 'sb-mono sb-lufs', title: 'LUFS' }, '') : null;
   if (lufs) scope.add(hub.onData((d) => { const v = d.lufs?.buses?.[item.index]; lufs.textContent = v > -100 ? `${v.toFixed(1)} LUFS` : ''; }));
+  const knobs = [];
+  if (isStrip) {
+    const trim = knob(store, k('in.trim'), { min: -24, max: 24, def: 0, step: 0.1, name: t('ui.console.gain_knob'), fmt: (v) => fmtDb(v) });
+    const pan = knob(store, k('pan.x'), { min: -0.5, max: 0.5, def: 0, step: 0.01, name: t('ui.console.pan_knob'),
+      fmt: (v) => (Math.abs(v) < 0.005 ? 'C' : (v < 0 ? 'L' : 'R') + Math.round(Math.abs(v) * 200)) });
+    scope.add(trim.dispose);
+    scope.add(pan.dispose);
+    knobs.push(trim.el, pan.el);
+  }
+  const routes = isStrip ? ctx.allBuses.filter((b) => !b.removed).map((b) => bind(scope, toggle(store, k(`route[${b.index}]`), b.short,
+    { cls: 'sb-route', title: `${t('ui.console.bus_assignment')} ${busName(store, b)}` }))) : [];
   const row = h('section', { class: 'sb-track ' + (isStrip ? 'is-in' : 'is-out'), 'aria-label': name, tabindex: 0, role: 'group' },
-    media.el,
-    h('div', { class: 'sb-track-main' },
-      h('div', { class: 'sb-track-head' }, h('span', { class: 'sb-track-name sb-ellipsis' }, name), lufs, f.valueEl),
-      h('div', { class: 'sb-track-level' }, h('div', { class: 'sb-track-bar' }, meterBox, f.el), media.appIcon)),
-    h('div', { class: 'sb-track-btns' },
+    h('div', { class: 'sb-track-top' },
+      h('div', { class: 'sb-track-id' }, h('span', { class: 'sb-track-name sb-ellipsis' }, name), lufs, media.el),
+      h('div', { class: 'sb-track-btns' })),
+    knobs.length ? h('div', { class: 'sb-track-knobs' }, knobs) : null,
+    routes.length ? h('div', { class: 'sb-track-routes', role: 'group', 'aria-label': t('ui.console.bus_assignment') }, routes) : null,
+    h('div', { class: 'sb-track-ms' },
       bind(scope, toggle(store, k('mute'), 'M', { cls: 'sb-m', title: t('ui.console.mute') })),
-      isStrip ? bind(scope, toggle(store, k('solo'), 'S', { cls: 'sb-s', title: t('ui.console.solo') })) : null));
+      isStrip ? bind(scope, toggle(store, k('solo'), 'S', { cls: 'sb-s', title: t('ui.console.solo') })) : null),
+    h('div', { class: 'sb-track-level' }, h('div', { class: 'sb-track-bar' }, meterBox), f.el, media.appIcon),
+    f.valueEl);
+  row.style.setProperty('--rail', isStrip ? RAIL[item.index % RAIL.length] : 'var(--accent)');
   row.addEventListener('pointerdown', () => select(kind, item.index), true);
   row.addEventListener('keydown', (e) => { if ((e.key === 'Enter' || e.key === ' ') && e.target === row) { select(kind, item.index); e.preventDefault(); } });
   return row;
@@ -766,7 +783,7 @@ function designTracks(scope, ctx) {
     const handle = h('button', { type: 'button', class: 'sb-track-drag', draggable: true, 'aria-label': move, title: move,
       'data-focus': 'move-' + key, 'aria-keyshortcuts': 'Alt+ArrowUp Alt+ArrowDown' }, '⠿');
     const localName = kind === 'strip' ? stripName(store, item) : busName(store, item);
-    el.querySelector('.sb-track-btns').prepend(h('div', { class: 'sb-track-utilities' },
+    el.querySelector('.sb-track-btns').append(h('div', { class: 'sb-track-utilities' },
       trackActions(ctx, kind, item, select, edit, localName), handle));
     rows.set(key, el);
     if (sel && sel.kind === kind && sel.index === item.index) el.classList.add('sel');
@@ -779,7 +796,7 @@ function designTracks(scope, ctx) {
     handle.addEventListener('dragend', () => { dragging = ''; clearDrop(); });
     const insertAfter = (event) => {
       const rect = el.getBoundingClientRect();
-      return event.clientY > rect.top + rect.height / 2;
+      return event.clientX > rect.left + rect.width / 2;
     };
     el.addEventListener('dragover', (event) => {
       if (!dragging || dragging === key) { clearDrop(); return; }

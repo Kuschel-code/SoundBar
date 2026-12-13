@@ -194,6 +194,8 @@
   "ui.console.enter_value": "একটি মান লিখুন",
   "ui.console.eq": "EQ",
   "ui.console.expand": "প্রসারিত করুন",
+  "ui.console.gain_knob": "গেইন",
+  "ui.console.pan_knob": "প্যান",
   "ui.console.fader": "ফেডার",
   "ui.console.fx": "ইফেক্ট",
   "ui.console.gate": "গেট",

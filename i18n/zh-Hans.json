@@ -1256,6 +1256,8 @@
   "ui.console.enter_value": "输入数值",
   "ui.console.eq": "均衡器",
   "ui.console.expand": "展开",
+  "ui.console.gain_knob": "增益",
+  "ui.console.pan_knob": "声像",
   "ui.console.fader": "推子",
   "ui.console.fx": "效果",
   "ui.console.gate": "噪声门",

@@ -194,6 +194,8 @@
   "ui.console.enter_value": "مقدار را وارد کنید",
   "ui.console.eq": "اکولایزر",
   "ui.console.expand": "باز کردن",
+  "ui.console.gain_knob": "گین",
+  "ui.console.pan_knob": "پن",
   "ui.console.fader": "فیدر",
   "ui.console.fx": "افکت‌ها",
   "ui.console.gate": "گیت",

@@ -192,6 +192,8 @@
   "ui.console.enter_value": "Nhập giá trị",
   "ui.console.eq": "EQ",
   "ui.console.expand": "Mở rộng",
+  "ui.console.gain_knob": "Gain",
+  "ui.console.pan_knob": "Pan",
   "ui.console.fader": "Cần gạt",
   "ui.console.fx": "Hiệu ứng",
   "ui.console.gate": "Cổng ồn",

@@ -1258,6 +1258,8 @@
   "ui.console.enter_value": "Digite um valor",
   "ui.console.eq": "EQ",
   "ui.console.expand": "Expandir",
+  "ui.console.gain_knob": "Ganho",
+  "ui.console.pan_knob": "Pan",
   "ui.console.fader": "Fader",
   "ui.console.fx": "Efeitos",
   "ui.console.gate": "Gate",

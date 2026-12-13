@@ -194,6 +194,8 @@
   "ui.console.enter_value": "Weka thamani",
   "ui.console.eq": "EQ",
   "ui.console.expand": "Panua",
+  "ui.console.gain_knob": "Gain",
+  "ui.console.pan_knob": "Pan",
   "ui.console.fader": "Fader",
   "ui.console.fx": "Athari",
   "ui.console.gate": "Lango",

@@ -198,6 +198,8 @@
   "ui.console.enter_value": "Wpisz wartość",
   "ui.console.eq": "Korektor",
   "ui.console.expand": "Rozwiń",
+  "ui.console.gain_knob": "Gain",
+  "ui.console.pan_knob": "Pan",
   "ui.console.fader": "Suwak",
   "ui.console.fx": "Efekty",
   "ui.console.gate": "Bramka",

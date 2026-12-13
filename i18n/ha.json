@@ -194,6 +194,8 @@
   "ui.console.enter_value": "Shigar da ƙima",
   "ui.console.eq": "EQ",
   "ui.console.expand": "Faɗaɗa",
+  "ui.console.gain_knob": "Gain",
+  "ui.console.pan_knob": "Pan",
   "ui.console.fader": "Fader",
   "ui.console.fx": "Tasiri",
   "ui.console.gate": "Gate",

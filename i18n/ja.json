@@ -1256,6 +1256,8 @@
   "ui.console.enter_value": "値を入力",
   "ui.console.eq": "EQ",
   "ui.console.expand": "展開",
+  "ui.console.gain_knob": "ゲイン",
+  "ui.console.pan_knob": "パン",
   "ui.console.fader": "フェーダー",
   "ui.console.fx": "エフェクト",
   "ui.console.gate": "ゲート",

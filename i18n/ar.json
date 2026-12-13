@@ -202,6 +202,8 @@
   "ui.console.enter_value": "أدخل قيمة",
   "ui.console.eq": "المعادل",
   "ui.console.expand": "توسيع",
+  "ui.console.gain_knob": "كسب",
+  "ui.console.pan_knob": "بان",
   "ui.console.fader": "المنزلق",
   "ui.console.fx": "المؤثرات",
   "ui.console.gate": "البوابة",

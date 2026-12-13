@@ -192,6 +192,8 @@
   "ui.console.enter_value": "값 입력",
   "ui.console.eq": "EQ",
   "ui.console.expand": "펼치기",
+  "ui.console.gain_knob": "게인",
+  "ui.console.pan_knob": "팬",
   "ui.console.fader": "페이더",
   "ui.console.fx": "이펙트",
   "ui.console.gate": "게이트",
