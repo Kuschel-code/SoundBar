@@ -94,7 +94,8 @@ export function renderApps(scope, ctx, updateNav) {
     detailId = a.id;
     detailState = snapshot;
     content.replaceChildren(...[
-      h('div', { class: 'sb-app-detail-head' }, h('h2', { class: 'sb-insp-title' }, appName(a)),
+      h('div', { class: 'sb-app-detail-head' }, h('span', { class: 'sb-app-icon big', 'aria-hidden': 'true' }, [...appName(a)][0]?.toUpperCase() || ''),
+        h('h2', { class: 'sb-insp-title' }, appName(a)),
         h('span', { class: 'sb-app-state', role: 'status' }, stateLabel(a))),
       h('p', null, appSummary(a)),
       h('div', { class: 'sb-row-3 sb-app-actions' }, actions(a)),
@@ -131,9 +132,10 @@ export function renderApps(scope, ctx, updateNav) {
       const category = h('span', { class: 'sb-app-category sb-hint' });
       const state = h('span', { class: 'sb-app-state' });
       const summary = h('span', { class: 'sb-app-summary sb-hint sb-ellipsis' });
+      const icon = h('span', { class: 'sb-app-icon', 'aria-hidden': 'true' });
       const select = h('button', { type: 'button', class: 'sb-appname', 'data-focus': a.id,
-        onclick: () => { appView.selected = a.id; draw(); } }, title, category, state, summary);
-      row = { title, category, state, summary, select, el: h('div', { class: 'sb-approw', role: 'listitem' }, select) };
+        onclick: () => { appView.selected = a.id; draw(); } }, icon, title, category, state, summary);
+      row = { title, category, state, summary, select, icon, el: h('div', { class: 'sb-approw', role: 'listitem' }, select) };
       rows.set(a.id, row);
     }
     for (const [node, label] of [[row.title, appName(a)], [row.category, t('category.' + a.category)],
@@ -141,6 +143,8 @@ export function renderApps(scope, ctx, updateNav) {
       if (node.textContent !== label) node.textContent = label;
     }
     row.summary.title = row.summary.textContent;
+    row.icon.textContent = [...appName(a)][0]?.toUpperCase() || '';
+    row.select.dataset.state = a.busy ? 'busy' : a.state;
     if (current) row.select.setAttribute('aria-current', 'true');
     else row.select.removeAttribute('aria-current');
     return row.el;
