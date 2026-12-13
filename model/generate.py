@@ -1090,7 +1090,7 @@ def render_docs(r: dict) -> dict[Path, str]:
     entries += [{"kind": "feature", "id": f["id"], "name": f["name"], "description": f["desc"], "group": f"feature_group.{f['group']}"}
                 for f in r["feats"]]
     entries += [{"kind": "app", "id": a["id"], "name": a["name"], "description": a["summary"],
-                 "group": f"category.{a['category']}"} for a in r["apps"]]
+                 "group": f"category.{a['category']}", "features": a.get("features")} for a in r["apps"]]
     languages = [{k: l[k] for k in ("code", "native")} for l in r["languages"]]
     entries = [{k: v for k, v in entry.items() if v is not None and v != [] and v != ""} for entry in entries]
     data = {"languages": languages, "entries": entries}
