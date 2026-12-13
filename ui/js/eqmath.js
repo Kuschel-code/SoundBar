@@ -46,3 +46,11 @@ export const freqToX = (f, w) => ((Math.log10(Math.max(20, Math.min(20000, f))) 
 export const xToFreq = (x, w) => 10 ** (LOG_MIN + (Math.max(0, Math.min(w, x)) / w) * (LOG_MAX - LOG_MIN));
 export const gainToY = (g, h, range) => ((range - Math.max(-range, Math.min(range, g))) / (2 * range)) * h;
 export const yToGain = (y, h, range) => range - (Math.max(0, Math.min(h, y)) / h) * 2 * range;
+
+// Typed value of a dial ("2,5", "-3 dB", "1.5k", "2 kHz") → number, or null when it is not one.
+export function parseTyped(text) {
+  const m = /^\s*([+-]?\d*[.,]?\d+)\s*(k)?\s*(?:hz|db)?\s*$/i.exec(String(text));
+  if (!m) return null;
+  const n = Number(m[1].replace(',', '.')) * (m[2] ? 1000 : 1);
+  return Number.isFinite(n) ? n : null;
+}

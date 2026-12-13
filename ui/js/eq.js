@@ -2,7 +2,7 @@
 import { h } from './dom.js';
 import { t, enumLabel, paramLabel } from './i18n.js';
 import { layoutInfo, stripName, busName } from './console.js';
-import { totalResponseDb, freqToX, xToFreq, EQ_TYPES } from './eqmath.js';
+import { totalResponseDb, freqToX, xToFreq, parseTyped, EQ_TYPES } from './eqmath.js';
 import { hasApp } from './features.js';
 
 const MIN_GAIN = -36, MAX_GAIN = 18, BANDS = 6;
@@ -48,7 +48,21 @@ function dial(band, field, { min, max, digits, log = false, def, fmt }, commit) 
   const label = paramLabel(SECTION + field);
   const tick = h('i');
   const range = h('input', { class: 'sb-eq3-in', 'data-focus': `${field}-${band}`, type: 'range', min: 0, max: 1000, step: 1, 'aria-label': `${label} ${band + 1}` });
-  const value = h('span', { class: 'sb-eq3-dv sb-mono' });
+  const value = h('input', { class: 'sb-eq3-dv sb-mono', type: 'text', inputmode: 'decimal', autocomplete: 'off', spellcheck: false,
+    'aria-label': `${label} ${band + 1}` });
+  let shown = '';
+  // Exact value: type it and press Enter (or leave the field); Esc puts the old value back.
+  value.addEventListener('focus', () => value.select());
+  value.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') value.blur();
+    else if (e.key === 'Escape') { value.value = shown; value.blur(); }
+  });
+  value.addEventListener('blur', () => { value.value = shown; });
+  value.addEventListener('change', () => {
+    const n = parseTyped(value.value);
+    if (n === null) value.value = shown;
+    else commit(band, field, decimals(clamp(n, min, max), digits));
+  });
   const toValue = (position) => decimals(log ? fromLog(position, min, max) : min + (max - min) * position / 1000, digits);
   const toPosition = (v) => log ? logPos(v, min, max) : Math.round((clamp(v, min, max) - min) / (max - min) * 1000);
   range.addEventListener('input', () => commit(band, field, toValue(Number(range.value))));
@@ -65,7 +79,9 @@ function dial(band, field, { min, max, digits, log = false, def, fmt }, commit) 
     range.disabled = disabled;
     range.setAttribute('aria-valuetext', fmt(v));
     tick.style.transform = `rotate(${(-135 + position * 0.27).toFixed(1)}deg)`;
-    value.textContent = fmt(v);
+    shown = fmt(v);
+    if (document.activeElement !== value) value.value = shown;
+    value.disabled = disabled;
   } };
 }
 
