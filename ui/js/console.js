@@ -857,7 +857,7 @@ function recorderBar(scope, ctx) {
   scope.add(store.watch('recorder.source', showSource));
   showSource();
   const tape = cassette(scope, { conn, hub, store }, source);
-  const details = h('label', { class: 'sb-details-toggle' }, h('input', { type: 'checkbox', checked: ctx.details }), t('ui.console.details'));
+  const details = h('label', { class: 'sb-details-toggle' }, h('input', { type: 'checkbox', class: 'sb-switch', role: 'switch', checked: ctx.details }), t('ui.console.details'));
   details.querySelector('input').addEventListener('change', (e) => {
     try { localStorage.setItem('sb-details', e.target.checked ? '1' : '0'); } catch { /* storage unavailable */ }
     window.dispatchEvent(new Event('sb-rerender'));

@@ -426,7 +426,9 @@ h3 { margin: 12px 0 4px; }
 @media (max-width: 580px) {
   .sb-pads { grid-template-columns: repeat(min(var(--cols, 4), 4), minmax(0, 1fr)); gap: 6px; }
 }
-.sb-details-toggle { margin-inline-start: auto; display: flex; gap: 6px; align-items: center; color: var(--text2); font-size: 12px; cursor: pointer; }
+.sb-details-toggle { margin-inline-start: auto; align-self: flex-start; display: flex; gap: 8px; align-items: center; height: 32px; padding: 0 12px; border: 1px solid var(--line); border-radius: 16px; background: var(--panel); color: var(--text); font-size: 13px; cursor: pointer; }
+.sb-details-toggle:hover { border-color: var(--line2); }
+.sb-toolbar { padding: 10px 16px; gap: 10px 12px; }
 .sb-update-badge { margin-inline-start: auto; padding: 3px 10px; border-radius: 12px; background: var(--accent); color: var(--on-accent); font-size: 12px; font-weight: 600; text-decoration: none; }
 .sb-update-badge:not([hidden]) + .sb-conn { margin-inline-start: 12px; }
 .sb-primary { background: var(--accent); color: var(--on-accent); border-color: var(--accent); }
