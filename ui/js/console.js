@@ -1,10 +1,12 @@
-// The console: every track is a row from left to right (picture of what plays on it, name, level bar); a click on a
-// track opens its settings on the right. One design (decision 2026-12-06).
+// The console as a patchbay (design F2a-3): inputs in rows on the left, outputs on the right, a cable for every route
+// between them (drag from the dot of a row to the dot of an output); the level of an input runs through its cables.
+// A click on a track opens its settings on the right.
 
 import { paramRows } from './forms.js';
 import { h, Scope } from './dom.js';
 import { t, tp, enumLabel, paramLabel } from './i18n.js';
-import { levelBar, toggle, fader, meter, knob, fmtDb } from './controls.js';
+import { levelBar, toggle, hfader, hmeter, fmtDb } from './controls.js';
+import { cableLayer } from './patchbay.js';
 import { onMedia, mediaForDevice, mediaPosition } from './nowplaying.js';
 import { deviceLabel } from './devicelabels.js';
 import { hasApp } from './features.js';
@@ -350,39 +352,27 @@ function trackRow(scope, ctx, kind, item, select) {
   else scope.add(onMedia(media.setMedia));
   const timer = setInterval(media.tick, 500);
   scope.add(() => clearInterval(timer));
-  const f = fader(store, k('gain'), { label: `${name} · ${t('ui.console.fader')}`, height: 0 });
+  const f = hfader(store, k('gain'), { label: `${name} · ${t('ui.console.fader')}` });
   scope.add(f.dispose);
   const channels = isStrip ? ctx.stripChannels(item.index) : 2;
-  const meterBox = h('div', { class: 'sb-vmeters' });
+  const meterBox = h('div', { class: 'sb-hmeters' });
   for (let c = 0; c < Math.min(2, channels); c++) {
-    const m = meter();
+    const m = hmeter();
     meterBox.append(m.el);
     scope.add(hub.add(kind, item.index, c, m));
   }
   const lufs = !isStrip && hasApp(ctx, 'sb.loudness') ? h('span', { class: 'sb-mono sb-lufs', title: 'LUFS' }, '') : null;
   if (lufs) scope.add(hub.onData((d) => { const v = d.lufs?.buses?.[item.index]; lufs.textContent = v > -100 ? `${v.toFixed(1)} LUFS` : ''; }));
-  const knobs = [];
-  if (isStrip) {
-    const trim = knob(store, k('in.trim'), { min: -24, max: 24, def: 0, step: 0.1, name: t('ui.console.gain_knob'), fmt: (v) => fmtDb(v) });
-    const pan = knob(store, k('pan.x'), { min: -0.5, max: 0.5, def: 0, step: 0.01, name: t('ui.console.pan_knob'),
-      fmt: (v) => (Math.abs(v) < 0.005 ? 'C' : (v < 0 ? 'L' : 'R') + Math.round(Math.abs(v) * 200)) });
-    scope.add(trim.dispose);
-    scope.add(pan.dispose);
-    knobs.push(trim.el, pan.el);
-  }
-  const routes = isStrip ? ctx.allBuses.filter((b) => !b.removed).map((b) => bind(scope, toggle(store, k(`route[${b.index}]`), b.short,
-    { cls: 'sb-route', title: `${t('ui.console.bus_assignment')} ${busName(store, b)}` }))) : [];
   const row = h('section', { class: 'sb-track ' + (isStrip ? 'is-in' : 'is-out'), 'aria-label': name, tabindex: 0, role: 'group' },
-    h('div', { class: 'sb-track-top' },
-      h('div', { class: 'sb-track-id' }, h('span', { class: 'sb-track-name sb-ellipsis' }, name), lufs, media.el),
-      h('div', { class: 'sb-track-btns' })),
-    knobs.length ? h('div', { class: 'sb-track-knobs' }, knobs) : null,
-    routes.length ? h('div', { class: 'sb-track-routes', role: 'group', 'aria-label': t('ui.console.bus_assignment') }, routes) : null,
-    h('div', { class: 'sb-track-ms' },
+    media.el,
+    h('div', { class: 'sb-track-main' },
+      h('div', { class: 'sb-track-head' }, h('span', { class: 'sb-track-name sb-ellipsis' }, name), lufs, f.valueEl),
+      h('div', { class: 'sb-track-level' }, h('div', { class: 'sb-track-bar' }, meterBox, f.el), media.appIcon)),
+    h('div', { class: 'sb-track-btns' },
       bind(scope, toggle(store, k('mute'), 'M', { cls: 'sb-m', title: t('ui.console.mute') })),
       isStrip ? bind(scope, toggle(store, k('solo'), 'S', { cls: 'sb-s', title: t('ui.console.solo') })) : null),
-    h('div', { class: 'sb-track-level' }, h('div', { class: 'sb-track-bar' }, meterBox), f.el, media.appIcon),
-    f.valueEl);
+    h('button', { type: 'button', class: 'sb-jack', 'data-kind': kind, 'data-index': String(item.index), 'data-focus': `jack-${kind}-${item.index}`,
+      'aria-label': `${t('ui.console.bus_assignment')} · ${name}`, title: `${t('ui.console.bus_assignment')} · ${name}` }));
   row.style.setProperty('--rail', isStrip ? RAIL[item.index % RAIL.length] : 'var(--accent)');
   row.addEventListener('pointerdown', () => select(kind, item.index), true);
   row.addEventListener('keydown', (e) => { if ((e.key === 'Enter' || e.key === ' ') && e.target === row) { select(kind, item.index); e.preventDefault(); } });
@@ -722,7 +712,9 @@ function designTracks(scope, ctx) {
     drawInspector(true);
   };
 
-  const tracks = h('div', { class: 'sb-tracks' });
+  const inCol = h('div', { class: 'sb-patch-in' });
+  const outCol = h('div', { class: 'sb-patch-out' });
+  const tracks = h('div', { class: 'sb-patch' }, inCol, h('div', { class: 'sb-patch-gap' }), outCol);
   const setBusy = (busy) => {
     ctx.console.adding = busy;
     tracks.inert = busy;
@@ -796,17 +788,17 @@ function designTracks(scope, ctx) {
     handle.addEventListener('dragend', () => { dragging = ''; clearDrop(); });
     const insertAfter = (event) => {
       const rect = el.getBoundingClientRect();
-      return event.clientX > rect.left + rect.width / 2;
+      return event.clientY > rect.top + rect.height / 2;
     };
     el.addEventListener('dragover', (event) => {
-      if (!dragging || dragging === key) { clearDrop(); return; }
+      if (!dragging || dragging === key || dragging.split(':')[0] !== kind) { clearDrop(); return; }
       event.preventDefault();
       clearDrop();
       marked = el;
       el.dataset.drop = insertAfter(event) ? 'after' : 'before';
     });
     el.addEventListener('drop', (event) => {
-      if (!dragging) return;
+      if (!dragging || dragging.split(':')[0] !== kind) return;
       event.preventDefault();
       clearDrop();
       saveOrder(dragging, key, insertAfter(event));
@@ -815,18 +807,27 @@ function designTracks(scope, ctx) {
       if (!event.altKey || !['ArrowUp', 'ArrowDown'].includes(event.key)) return;
       const visible = orderedTracks(store.get('ui.track_order'), keys).filter((k) => rows.has(k));
       const after = event.key === 'ArrowDown';
-      const target = visible[visible.indexOf(key) + (after ? 1 : -1)];
+      const target = visible.filter((k) => k.startsWith(kind + ':'))[visible.filter((k) => k.startsWith(kind + ':')).indexOf(key) + (after ? 1 : -1)];
       if (target) { event.preventDefault(); saveOrder(key, target, after); }
     });
   };
   strips.forEach((s) => make('strip', s));
   buses.forEach((b) => make('bus', b));
+  let cables = null;
+  const place = (order) => {
+    for (const key of orderedTracks(order, keys)) if (rows.has(key)) (key.startsWith('strip:') ? inCol : outCol).append(rows.get(key));
+    cables?.redraw();
+  };
   scope.add(store.watch('ui.track_order', (order) => {
     const active = document.activeElement;
-    for (const key of orderedTracks(order, keys)) if (rows.has(key)) tracks.append(rows.get(key));
+    place(order);
     if (active && tracks.contains(active)) active.focus({ preventScroll: true });
   }));
-  for (const key of orderedTracks(store.get('ui.track_order'), keys)) if (rows.has(key)) tracks.append(rows.get(key));
+  place(store.get('ui.track_order'));
+  cables = cableLayer(scope, { root: tracks, store, hub: ctx.hub, strips, buses,
+    nameOf: (kind, item) => kind === 'strip' ? stripName(store, item) : busName(store, item), rail: (item) => RAIL[item.index % RAIL.length],
+    label: t('ui.console.bus_assignment') });
+  tracks.append(cables.el);
 
   drawInspector();
   return h('div', { class: 'sb-console sb-design-tracks' },
