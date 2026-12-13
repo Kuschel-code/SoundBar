@@ -284,15 +284,19 @@ h3 { margin: 12px 0 4px; }
 
 /* Macro buttons */
 .sb-macros { padding: 16px; height: 100%; }
-.sb-macro-bar { display: flex; align-items: center; gap: 8px; margin-bottom: 12px; }
-.sb-macro-bar h1 { font-size: 16px; margin: 0; }
+.sb-macro-bar { display: flex; align-items: center; gap: 8px 16px; margin-bottom: 14px; flex-wrap: wrap; }
+.sb-macro-bar h1 { font-size: 22px; font-weight: 650; margin: 0; }
+.sb-macro-sub { margin: 0; color: var(--text2); flex: 1 1 320px; min-width: 0; }
 .sb-spacer { flex: 1; }
-.sb-macro-grid { display: grid; gap: 8px; }
+.sb-macro-grid { display: grid; gap: 12px; align-content: start; }
 .sb-macro { --macro: var(--accent); min-height: 64px; border-radius: 4px; border: 1px solid var(--line2); background: var(--panel); color: var(--text);
-  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; padding: 8px; border-top: 3px solid var(--macro); touch-action: none; }
+  display: flex; flex-direction: column; align-items: stretch; justify-content: space-between; gap: 10px; min-height: 120px; padding: 12px 14px; border-radius: 6px; border-top: 3px solid var(--macro); touch-action: none; text-align: start; }
 .sb-macro:hover { background: var(--hover); }
 .sb-macro.is-down, .sb-macro[aria-pressed="true"] { background: color-mix(in srgb, var(--macro) 30%, var(--panel)); border-color: var(--macro); }
-.sb-macro-label { font-weight: 600; text-align: center; overflow-wrap: anywhere; }
+.sb-macro-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.sb-macro-dot { width: 14px; height: 14px; border-radius: 50%; border: 2px solid var(--text3); flex: none; }
+.sb-macro.is-down .sb-macro-dot, .sb-macro[aria-pressed="true"] .sb-macro-dot { background: var(--macro); border-color: var(--macro); }
+.sb-macro-label { font-weight: 650; font-size: 16px; text-align: start; overflow-wrap: anywhere; }
 .sb-macro-key { font-size: 11px; color: var(--text3); }
 .sb-macro-edit { border: 1px solid var(--line); border-radius: 3px; padding: 8px 10px 10px; margin: 0 0 10px; display: grid; gap: 4px; }
 .sb-macro-edit legend { color: var(--text2); font-size: 12px; padding: 0 4px; }
