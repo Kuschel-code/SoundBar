@@ -94,5 +94,6 @@ export function renderMatrix(scope, { store, strips, buses, hub, matrixView }) {
   const filters = [inputFilters('strip', t('ui.matrix.filter_inputs')), inputFilters('bus', t('ui.matrix.filter_outputs'))];
   scope.add(store.watch('ui.track_order', draw));
   return h('section', { class: 'sb-routing' }, h('header', { class: 'sb-matrix-header' },
-    h('h1', null, t('ui.nav.matrix')), h('div', { class: 'sb-matrix-filters' }, filters)), content);
+    h('h1', null, t('ui.nav.matrix')), h('p', { class: 'sb-matrix-sub' }, t('ui.welcome.matrix_desc')),
+    h('div', { class: 'sb-matrix-filters' }, filters)), content);
 }
