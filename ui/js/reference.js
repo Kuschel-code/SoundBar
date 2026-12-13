@@ -28,21 +28,36 @@ export function renderReference(scope, ctx) {
   const input = h('input', { class: 'sb-search', type: 'search', 'aria-label': t('ui.action.search'), placeholder: t('ui.action.search') });
   input.value = view.query || '';
   const list = h('div', { class: 'sb-reference-results', role: 'list' });
+  const groupList = h('nav', { class: 'sb-reference-groups', 'aria-label': t('ui.nav.reference') });
+  const heading = h('h2', { class: 'sb-reference-group-title' });
   const state = h('p', { class: 'sb-hint', role: 'status' });
   const filters = Object.entries(labels).map(([kind, key]) => h('button', { type: 'button', class: 'sb-btn', 'data-kind': kind,
     onclick: () => { view.kind = kind; draw(); } }, t(key)));
 
+  function drawGroups(base) {
+    const counts = new Map();
+    for (const entry of base) counts.set(entry.group, (counts.get(entry.group) || 0) + 1);
+    const names = [...counts.keys()].sort((a, b) => a.localeCompare(b));
+    if (view.group && !counts.has(view.group)) view.group = '';
+    const item = (value, label, count) => h('button', { type: 'button', class: 'sb-reference-group', 'aria-pressed': String((view.group || '') === value),
+      onclick: () => { view.group = value; draw(); } }, h('span', { class: 'sb-ellipsis' }, label), h('span', { class: 'sb-reference-count' }, String(count)));
+    groupList.replaceChildren(item('', t('ui.apps.filter_all'), base.length), ...names.map((name) => item(name, name, counts.get(name))));
+  }
+
   function draw() {
     const kind = view.kind || 'all';
     for (const button of filters) button.setAttribute('aria-pressed', String(button.dataset.kind === kind));
-    const hits = entries.filter((entry) => (kind === 'all' || entry.kind === kind) && referenceMatches(entry.search, input.value));
+    const base = entries.filter((entry) => (kind === 'all' || entry.kind === kind) && referenceMatches(entry.search, input.value));
+    drawGroups(base);
+    heading.textContent = view.group || t('ui.nav.reference');
+    const hits = view.group ? base.filter((entry) => entry.group === view.group) : base;
     state.textContent = hits.length ? hits.length.toLocaleString() : t('ui.reference.empty');
     state.classList.toggle('sb-vis-hidden', hits.length > 0);
     list.replaceChildren(...hits.map((entry) => h('article', { class: 'sb-reference-entry', role: 'listitem' },
-      h('div', { class: 'sb-reference-entry-head' }, h('h2', null, entry.title), h('span', { class: 'sb-hint' }, entry.group)),
+      h('h3', { class: 'sb-reference-title' }, entry.title),
       h('code', { class: 'sb-mono', dir: 'ltr' }, entry.id),
-      entry.detail ? h('p', null, entry.detail) : null,
-      entry.options ? h('p', { class: 'sb-hint' }, entry.options) : null)));
+      h('div', { class: 'sb-reference-text' }, entry.detail ? h('p', null, entry.detail) : null,
+        entry.options ? h('p', { class: 'sb-hint' }, entry.options) : null))));
   }
 
   input.addEventListener('input', () => {
@@ -66,6 +81,10 @@ export function renderReference(scope, ctx) {
     draw();
   }).catch(() => { if (!closed) state.textContent = t('ui.reference.error'); });
   return h('section', { class: 'sb-reference sb-scroll' },
-    h('header', { class: 'sb-reference-bar' }, h('h1', null, t('ui.nav.reference')), input,
-      h('div', { class: 'sb-filters', role: 'group', 'aria-label': t('ui.nav.reference') }, filters), state), list);
+    h('header', { class: 'sb-reference-bar' }, h('h1', null, t('ui.nav.reference'))),
+    h('div', { class: 'sb-reference-body' },
+      h('aside', { class: 'sb-reference-side' }, input, groupList),
+      h('div', { class: 'sb-reference-main' },
+        h('div', { class: 'sb-reference-head' }, heading,
+          h('div', { class: 'sb-filters', role: 'group', 'aria-label': t('ui.nav.reference') }, filters), state), list)));
 }
