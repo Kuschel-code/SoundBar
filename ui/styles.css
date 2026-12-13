@@ -217,23 +217,29 @@ h3 { margin: 12px 0 4px; }
 .sb-set-label { font-weight: 500; }
 
 /* App Manager */
-.sb-apps { flex: 1; min-height: 0; display: flex; flex-direction: column; }
-.sb-apps-top { display: flex; gap: 8px; align-items: center; padding: 10px 16px; border-bottom: 1px solid var(--line); flex-wrap: wrap; }
+.sb-apps { flex: 1; min-height: 0; display: flex; flex-direction: column; padding: 0 16px 16px; }
+.sb-apps-top { display: flex; gap: 8px; align-items: center; padding: 16px 0 12px; flex-wrap: wrap; }
 .sb-filters { display: flex; gap: 4px; flex-wrap: wrap; }
-.sb-apps-body { flex: 1; min-height: 0; display: flex; }
-.sb-applist { flex: 1; min-height: 0; min-width: 0; overflow-y: auto; }
+.sb-apps-body { flex: 1; min-height: 0; display: flex; gap: 16px; }
+.sb-applist { flex: 1; min-height: 0; min-width: 0; overflow-y: auto; border: 1px solid var(--line); border-radius: 6px; background: var(--panel); }
+.sb-approw:last-child { border-bottom: 0; }
 .sb-approw { border-bottom: 1px solid var(--line); }
-.sb-appname { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 3px 8px; align-items: center; text-align: start; background: transparent; border: 0; border-inline-start: 3px solid transparent; padding: 10px 16px 10px 13px; width: 100%; }
+.sb-appname { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 3px 14px; align-items: center; text-align: start; background: transparent; border: 0; border-inline-start: 3px solid transparent; padding: 10px 16px 10px 13px; width: 100%; }
 .sb-appname:hover { background: var(--hover); }
 .sb-appname[aria-current="true"] { background: var(--raised); border-inline-start-color: var(--accent); }
 .sb-appname:focus-visible { outline-offset: -2px; }
-.sb-app-title { grid-row: 1; font-weight: 650; font-size: 14px; }
-.sb-app-category { grid-row: 2; }
-.sb-app-summary { grid-column: 1 / -1; color: var(--text2); }
+.sb-app-icon { grid-column: 1; grid-row: 1 / span 3; width: 40px; height: 40px; border-radius: 6px; background: var(--bg); border: 1px solid var(--line); display: grid; place-items: center; font-weight: 650; font-size: 16px; color: var(--accent); }
+.sb-app-icon.big { width: 52px; height: 52px; font-size: 22px; flex: none; }
+.sb-app-title { grid-column: 2; grid-row: 1; font-weight: 650; font-size: 14px; }
+.sb-app-category { grid-column: 2; grid-row: 2; }
+.sb-app-summary { grid-column: 2; grid-row: 3; color: var(--text2); }
 .sb-app-state { color: var(--text2); font-size: 12px; }
-.sb-appname .sb-app-state { grid-column: 2; grid-row: 1 / span 2; text-align: end; }
-.sb-appdetail { width: min(390px, 42%); flex: none; border-inline-start: 1px solid var(--line); background: var(--panel); padding: 20px; overflow-y: auto; }
-.sb-app-detail-head { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
+.sb-appname .sb-app-state { grid-column: 3; grid-row: 1 / span 3; text-align: end; font-weight: 600; }
+.sb-appname[data-state="installed"] .sb-app-state { color: var(--ok); }
+.sb-appname[data-state="update"] .sb-app-state, .sb-appname[data-state="busy"] .sb-app-state { color: var(--warn); }
+.sb-appdetail { width: min(420px, 42%); flex: none; border: 1px solid var(--line); border-radius: 6px; background: var(--panel); padding: 20px; overflow-y: auto; }
+.sb-app-detail-head { display: flex; align-items: center; gap: 12px; }
+.sb-app-detail-head .sb-insp-title { flex: 1; min-width: 0; }
 .sb-app-detail-head .sb-insp-title { font-size: 20px; }
 .sb-app-status { color: var(--warn); overflow-wrap: anywhere; }
 .sb-apps-top .sb-app-status { flex-basis: 100%; }
@@ -268,7 +274,8 @@ h3 { margin: 12px 0 4px; }
 /* Phone and narrow windows */
 @media (max-width: 900px) {
   .sb-design-b, .sb-focus-body, .sb-apps-body { flex-direction: column; }
-  .sb-inspector, .sb-focus-buses, .sb-appdetail { width: auto; border-inline-start: 0; border-top: 1px solid var(--line); }
+  .sb-inspector, .sb-focus-buses { width: auto; border-inline-start: 0; border-top: 1px solid var(--line); }
+  .sb-appdetail { width: auto; }
   .sb-applist, .sb-appdetail { flex: 1 1 50%; min-height: 0; }
   .sb-set-row { grid-template-columns: 1fr; }
   .sb-settings { flex-direction: column; }
