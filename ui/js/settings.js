@@ -651,6 +651,6 @@ export function renderSettings(scope, ctx) {
     nav.append(h('button', { type: 'button', class: 'sb-set-tab', 'data-key': key, onclick: () => show(key) }, labels[key]));
   }
   show(current);
-  return h('div', { class: 'sb-settings-page' }, settingsSearch(scope, ctx, labels, content, show),
+  return h('div', { class: 'sb-settings-page' }, h('h1', { class: 'sb-settings-title' }, t('ui.nav.settings')), settingsSearch(scope, ctx, labels, content, show),
     h('div', { class: 'sb-settings' }, nav, content));
 }
