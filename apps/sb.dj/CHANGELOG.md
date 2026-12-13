@@ -1,5 +1,9 @@
 # Changes – DJ Decks
 
+## 1.0.2
+
+- Pro layout: two wide waveform strips with big BPM and time on top, deck controls below with the mixer in the middle.
+
 ## 1.0.1
 
 - New layout: large waveform, big BPM and time readout, deck color rail; the vinyl platter is gone.
