@@ -3,7 +3,6 @@ const WINDOW = 441;
 const PEAKS = 192;
 const MAX_SECONDS = 720;
 const FRAMES_PER_CHUNK = 65536;
-const RADIAL_SPEED = 200;
 
 export function waveformAndBpm(left, right = left, rate = RATE) {
   const count = left.length;
@@ -78,7 +77,6 @@ export function mount(view, { h, t, outputs, request }) {
   view.classList.add('sb-dj');
   view.dir = 'ltr';  // A/B and the left-to-right crossfader match a physical controller.
   const text = (key) => t('ui.dj.' + key);
-  const media = window.matchMedia('(prefers-reduced-motion: reduce)');
   const messages = new Set(['app_required', 'file_limit', 'file_error', 'deck_empty', 'recording_active',
     'output_unavailable', 'track_limit', 'upload_expired']);
   const message = h('div', { class: 'dj-message', role: 'status' });
@@ -208,12 +206,10 @@ export function mount(view, { h, t, outputs, request }) {
     const bpmEdit = h('input', { class: 'sb-in sb-mono dj-bpm-edit', type: 'number', min: 40, max: 300, step: 0.1,
       placeholder: 'BPM', 'aria-label': prefix + ' · ' + text('original_bpm') });
     bpmEdit.addEventListener('change', () => send('bpm', { deck: i, value: bpmEdit.valueAsNumber || 0 }));
-    const disc = h('div', { class: 'dj-disc', 'aria-hidden': 'true' },
-      h('div', { class: 'dj-vinyl' }, h('i'), h('i'), h('i')), h('div', { class: 'dj-spindle' }), h('div', { class: 'dj-needle' }));
     const chooser = h('input', { type: 'file', accept: 'audio/*,.mp3,.wav,.flac,.ogg,.opus,.aac,.m4a,.aif,.aiff', hidden: true });
     chooser.addEventListener('change', () => { const [file] = chooser.files; chooser.value = ''; allocate(i, file); });
     const loader = button(text('load_track'), () => chooser.click(), { class: 'sb-btn dj-load' });
-    const waveform = h('canvas', { width: 640, height: 66, class: 'dj-wave', 'aria-hidden': 'true' });
+    const waveform = h('canvas', { width: 960, height: 132, class: 'dj-wave', 'aria-hidden': 'true' });
     const seek = h('input', { type: 'range', min: 0, max: 1, value: '0', step: 0.1, 'aria-label': prefix + ' · ' + t('ui.recorder.position') });
     let seeking = false;
     seek.addEventListener('input', () => { seeking = true; });
@@ -244,14 +240,13 @@ export function mount(view, { h, t, outputs, request }) {
         h('span', { class: 'dj-deck-letter' }, letter),
         h('div', { class: 'dj-deck-title' }, title),
         h('div', { class: 'dj-bpm-group' }, bpmReadout, h('span', { class: 'dj-unit' }, 'BPM'))),
-      h('div', { class: 'dj-platter-zone' },
-        h('div', { class: 'dj-platter' }, disc),
-        h('div', { class: 'dj-pitch' }, output(text('tempo'), rate), rateText, rateReset, match)),
-      h('div', { class: 'dj-file' }, chooser, loader, h('span', { class: 'dj-drop-copy sb-hint' }, text('drop_track'))),
       h('div', { class: 'dj-trackline' }, waveform, seek),
       h('div', { class: 'dj-timeline' }, timeline, bpmEdit),
       h('div', { class: 'dj-transport' }, play, cue, setCue, eject),
-      output(t('ui.console.level'), volume));
+      h('div', { class: 'dj-controls' },
+        h('div', { class: 'dj-pitch' }, output(text('tempo'), rate), h('div', { class: 'dj-pitch-row' }, rateText, rateReset, match)),
+        output(t('ui.console.level'), volume)),
+      h('div', { class: 'dj-file' }, chooser, loader, h('span', { class: 'dj-drop-copy sb-hint' }, text('drop_track'))));
     let inside = 0;
     el.addEventListener('dragenter', (event) => {
       if (!event.dataTransfer?.types.includes('Files')) return;
@@ -269,7 +264,7 @@ export function mount(view, { h, t, outputs, request }) {
       el.classList.remove('dropping');
       if (event.dataTransfer.files.length) allocate(i, event.dataTransfer.files[0]);
     });
-    return { i, el, title, disc, waveform, seek, timeline, rate, rateText, rateReset, match, volume, bpmEdit,
+    return { i, el, title, waveform, seek, timeline, rate, rateText, rateReset, match, volume, bpmEdit,
       bpmReadout, play, cue, setCue, eject, loader, seeking: () => seeking, last: null };
   }
   const decks = [buildDeck(0), buildDeck(1)];
@@ -334,7 +329,6 @@ export function mount(view, { h, t, outputs, request }) {
       const position = deck.seeking() ? Number(deck.seek.value) :
         Math.min(d.duration, d.seconds + (d.playing ? Math.min(0.3, (now - d.seen) / 1000) * d.speed : 0));
       if (!deck.seeking()) deck.seek.value = String(position);
-      if (!media.matches) deck.disc.style.setProperty('--angle', (position * RADIAL_SPEED % 360) + 'deg');
       const display = clock(position) + ' / ' + clock(d.duration);
       if (deck.timeline.textContent !== display) deck.timeline.textContent = display;
       drawWave(deck, d.duration ? position / d.duration : 0);
@@ -367,40 +361,32 @@ const STYLE = `
 .dj-header h1 { margin: 0; font-size: 21px; font-weight: 650; letter-spacing: -.025em; }
 .dj-header .dj-field { display: flex; align-items: center; gap: 8px; }
 .dj-header .sb-sel { width: min(230px, 55vw); }
-.dj-stage { max-width: 1340px; margin-inline: auto; display: grid; grid-template-columns: minmax(0, 1fr) clamp(118px, 15vw, 205px) minmax(0, 1fr); align-items: center; gap: 12px; }
-.dj-deck { min-width: 0; --deck: #74d5cf; display: grid; gap: 10px; padding: 14px; border: 1px solid var(--line); border-radius: 6px; background: var(--panel); }
+.dj-stage { max-width: 1340px; margin-inline: auto; display: grid; grid-template-columns: minmax(0, 1fr) clamp(118px, 15vw, 205px) minmax(0, 1fr); align-items: stretch; gap: 12px; }
+.dj-deck { min-width: 0; --deck: #74d5cf; display: grid; gap: 10px; padding: 14px; border: 1px solid var(--line); border-top: 2px solid var(--deck); border-radius: 4px; background: var(--panel); }
 .dj-deck.deck-B { --deck: #e5ad68; }
 .dj-deck.dropping { outline: 2px solid var(--deck); outline-offset: -2px; }
 .dj-deck-top { min-width: 0; display: grid; grid-template-columns: auto minmax(0,1fr) auto; gap: 9px; align-items: center; padding-bottom: 10px; border-bottom: 1px solid var(--line); }
 .dj-deck-letter { color: var(--on-accent); font-weight: 700; background: var(--deck); border-radius: 3px; min-width: 26px; padding: 5px 7px; text-align: center; }
 .dj-song { font-size: 13px; font-weight: 650; margin: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .dj-bpm-group { display: flex; align-items: baseline; gap: 5px; }
-.dj-bpm { font-size: 20px; line-height: 1; }
+.dj-bpm { font-size: 26px; line-height: 1; }
 .dj-unit,.dj-field span { color: var(--text2); font-size: 11px; }
-.dj-platter-zone { display: grid; grid-template-columns: minmax(0, 1fr) minmax(74px, .34fr); gap: 12px; align-items: center; }
-.dj-platter { justify-self: center; width: min(100%, 236px); aspect-ratio: 1; padding: 8px; }
-.dj-disc { position: relative; width: 100%; height: 100%; border: 2px solid var(--line2); border-radius: 50%; background: var(--raised); display: grid; place-items: center; box-shadow: 0 0 0 4px var(--meter-bg); }
-.dj-vinyl { position: absolute; inset: 5%; border-radius: 50%; background: repeating-radial-gradient(circle, var(--meter-bg) 0 3px, var(--hover) 4px 5px, var(--panel) 6px 9px); transform: rotate(var(--angle, 0deg)); }
-.dj-vinyl::before { content: ''; position: absolute; inset: 29%; border-radius: 50%; background: var(--deck); opacity: .8; }
-.dj-vinyl i:first-child { position: absolute; z-index: 1; top: 16%; left: calc(50% - 1px); width: 2px; height: 13%; background: var(--text); }
-.dj-vinyl i:nth-child(2) { position: absolute; inset: 33%; border: 1px solid var(--bg); border-radius: 50%; }
-.dj-vinyl i:nth-child(3) { position: absolute; inset: 39%; border: 1px solid var(--bg); border-radius: 50%; }
-.dj-spindle { position: relative; width: 8%; aspect-ratio: 1; border-radius: 50%; background: var(--panel); border: 1px solid var(--text2); }
-.dj-needle { position: absolute; top: -4px; left: calc(50% - 7px); width: 14px; height: 3px; border-radius: 2px; background: var(--text3); }
-.playing .dj-needle { background: var(--deck); }
-.dj-pitch { display: grid; gap: 8px; min-width: 0; }
-.dj-pitch .sb-btn { justify-self: start; white-space: normal; text-align: start; font-size: 11px; }
+.dj-controls { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); gap: 16px; align-items: start; }
+.dj-pitch { display: grid; gap: 6px; min-width: 0; }
+.dj-pitch-row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; }
+.dj-pitch .sb-btn { white-space: normal; text-align: start; font-size: 11px; }
 .dj-field { display: grid; gap: 3px; min-width: 0; }
 .dj-pitch input,.dj-field input,.dj-trackline input { width: 100%; margin: 0; accent-color: var(--deck, var(--accent)); }
 .dj-rate-value { color: var(--text2); font-size: 11px; }
 .dj-file,.dj-transport,.dj-timeline { display: flex; align-items: center; gap: 6px 10px; flex-wrap: wrap; }
 .dj-file .dj-load.loading { background-image: linear-gradient(90deg, var(--accent-tint) var(--uploaded, 0%), transparent 0); }
-.dj-wave { width: 100%; height: 52px; display: block; border: 1px solid var(--line); background: var(--meter-bg); border-radius: 4px; }
+.dj-wave { width: 100%; height: 108px; display: block; border: 1px solid var(--line); background: var(--meter-bg); border-radius: 4px; }
 .dj-trackline { position: relative; }
 .dj-trackline input { position: absolute; inset: 0; height: 100%; opacity: 0; cursor: ew-resize; }
 .dj-trackline:focus-within { outline: 2px solid var(--deck); }
 .dj-bpm-edit { width: 84px; margin-inline-start: auto; }
 .dj-timeline { color: var(--text2); }
+.dj-timeline output:first-child { color: var(--text); font-size: 18px; letter-spacing: -.01em; }
 .dj-transport { padding: 8px 0; border-top: 1px solid var(--line); }
 .dj-transport .sb-btn { min-height: 32px; }
 .dj-play[aria-pressed="true"] { background: var(--deck); color: var(--on-accent); border-color: var(--deck); }
