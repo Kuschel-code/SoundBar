@@ -1,6 +1,7 @@
 // Cables of the patchbay console: one cable for every route from an input row to an output. A cable is drawn between
-// the two dots, the level of the input runs through it, and a small button on it removes the route. A new cable is
-// made by dragging from the dot of an input to the dot of an output (or by clicking one dot, then the other).
+// the two dots and the level of the input runs through it. Click a cable to pick it: one remove button then shows at
+// the click, and Delete does the same. Only one cable is picked at a time, so crossing cables never pile up buttons.
+// A new cable is made by dragging from the dot of an input to the dot of an output (or by clicking one dot, then the other).
 
 import { h } from './dom.js';
 
@@ -33,7 +34,9 @@ export function cableLayer(scope, { root, store, hub, strips, buses, nameOf, lab
   drag.setAttribute('hidden', '');
   svg.append(drag);
   const el = h('div', { class: 'sb-cable-layer' }, svg);
-  const cables = new Map();  // route key → { path, button, strip, bus }
+  const cables = new Map();  // route key → { path, hit, key, strip, bus }
+  const x = h('button', { type: 'button', class: 'sb-cable-x', hidden: true, onclick: () => removePicked() }, '×');
+  el.append(x);
   const level = new Map();   // strip index → 0 … 1
   const jack = (kind, index) => root.querySelector(`.sb-jack[data-kind="${kind}"][data-index="${index}"]`);
   const where = (node) => {
@@ -41,15 +44,27 @@ export function cableLayer(scope, { root, store, hub, strips, buses, nameOf, lab
     return { x: a.left + a.width / 2 - b.left, y: a.top + a.height / 2 - b.top };
   };
 
-  let chosen = null, peeked = null;
-  const lit = (c) => c === peeked || (chosen && (chosen.kind === 'strip' ? c.strip.index === chosen.index : c.bus.index === chosen.index));
+  let chosen = null, peeked = null, picked = null;
+  const lit = (c) => c === peeked || c === picked || (chosen && (chosen.kind === 'strip' ? c.strip.index === chosen.index : c.bus.index === chosen.index));
   const light = (c) => {
     const on = lit(c);
     c.path.classList.toggle('on', on);
-    c.button.classList.toggle('on', on);
-    if (on) svg.append(c.path);  // highlighted cables are drawn on top
+    if (on) { svg.append(c.path); svg.append(c.hit); }  // highlighted cables are drawn on top
   };
   const mark = (c, on) => { peeked = on ? c : (peeked === c ? null : peeked); for (const x of cables.values()) light(x); };
+
+  const unpick = () => { if (!picked) return; picked = null; x.hidden = true; for (const c of cables.values()) light(c); };
+  const pick = (c, at) => {
+    picked = c;
+    const name = `${nameOf('strip', c.strip)} → ${nameOf('bus', c.bus)}`;
+    x.setAttribute('aria-label', `${label}: ${name}`);
+    x.title = name;
+    x.style.left = `${at.x.toFixed(1)}px`;
+    x.style.top = `${at.y.toFixed(1)}px`;
+    x.hidden = false;
+    for (const k of cables.values()) light(k);
+  };
+  const removePicked = () => { const c = picked; unpick(); if (c) store.set(c.key, false); };
 
   const paint = (strip) => {
     const v = level.get(strip) ?? 0;
@@ -75,25 +90,27 @@ export function cableLayer(scope, { root, store, hub, strips, buses, nameOf, lab
         const path = document.createElementNS(NS, 'path');
         path.setAttribute('class', 'sb-cable');
         svg.insertBefore(path, drag);
-        const button = h('button', { type: 'button', class: 'sb-cable-x',
-          'aria-label': `${label}: ${nameOf('strip', s)} → ${nameOf('bus', b)}`, title: `${nameOf('strip', s)} → ${nameOf('bus', b)}`,
-          onclick: () => store.set(key, false) }, '×');
-        el.append(button);
-        c = { path, button, strip: s, bus: b };
-        // A cable shows its remove button only while it is highlighted (its track is selected) or the pointer is on it.
-        let leave = 0;
-        const peek = (on) => { clearTimeout(leave); if (on) mark(c, true); else leave = setTimeout(() => mark(c, false), 160); };
-        for (const node of [path, button]) { node.addEventListener('pointerenter', () => peek(true)); node.addEventListener('pointerleave', () => peek(false)); }
+        // A wide, invisible twin of the cable is the click target, so a thin cable is easy to hit.
+        const hit = document.createElementNS(NS, 'path');
+        hit.setAttribute('class', 'sb-cable-hit');
+        svg.insertBefore(hit, drag);
+        c = { path, hit, key, strip: s, bus: b };
+        hit.addEventListener('pointerenter', () => mark(c, true));
+        hit.addEventListener('pointerleave', () => mark(c, false));
+        hit.addEventListener('click', (e) => {
+          e.stopPropagation();
+          const r = root.getBoundingClientRect();
+          pick(c, { x: e.clientX - r.left, y: e.clientY - r.top });
+        });
         cables.set(key, c);
         paint(s.index);
         light(c);
       }
-      c.path.setAttribute('d', cablePath(a.x, a.y, z.x, z.y));
-      const m = cablePoint(a.x, a.y, z.x, z.y, 0.5 + 0.07 * (s.index % 5));
-      c.button.style.left = `${m.x.toFixed(1)}px`;
-      c.button.style.top = `${m.y.toFixed(1)}px`;
+      const d = cablePath(a.x, a.y, z.x, z.y);
+      c.path.setAttribute('d', d);
+      c.hit.setAttribute('d', d);
     }
-    for (const [key, c] of cables) if (!seen.has(key)) { c.path.remove(); c.button.remove(); cables.delete(key); }
+    for (const [key, c] of cables) if (!seen.has(key)) { if (c === picked) unpick(); c.path.remove(); c.hit.remove(); cables.delete(key); }
   };
 
   for (const s of strips) {
@@ -158,9 +175,16 @@ export function cableLayer(scope, { root, store, hub, strips, buses, nameOf, lab
     connect(armed, dot);
     disarm();
   });
-  const escape = (e) => { if (e.key === 'Escape') disarm(); };
-  document.addEventListener('keydown', escape);
-  scope.add(() => document.removeEventListener('keydown', escape));
+  const keys = (e) => {
+    if (e.key === 'Escape') { disarm(); unpick(); }
+    else if ((e.key === 'Delete' || e.key === 'Backspace') && picked) { e.preventDefault(); removePicked(); }
+  };
+  document.addEventListener('keydown', keys);
+  scope.add(() => document.removeEventListener('keydown', keys));
+  // A click anywhere else drops the pick.
+  const away = (e) => { if (picked && !x.contains(e.target)) unpick(); };
+  document.addEventListener('click', away);
+  scope.add(() => document.removeEventListener('click', away));
 
   // The selected track (kind, index): its cables are highlighted and show their remove buttons.
   const select = (sel) => { chosen = sel; for (const c of cables.values()) light(c); };

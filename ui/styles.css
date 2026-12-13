@@ -762,12 +762,13 @@ h3 { margin: 12px 0 4px; }
 .sb-jack:focus-visible { outline: 2px solid var(--text); outline-offset: 3px; }
 .sb-cable-layer { position: absolute; inset: 0; pointer-events: none; z-index: 2; overflow: visible; }
 .sb-cables { position: absolute; inset: 0; overflow: visible; }
-.sb-cable { fill: none; stroke: var(--line2); stroke-width: 2; stroke-linecap: round; pointer-events: stroke; transition: stroke-width 80ms linear, opacity 80ms linear; }
+.sb-cable { fill: none; stroke: var(--line2); stroke-width: 2; stroke-linecap: round; pointer-events: none; transition: stroke-width 80ms linear, opacity 80ms linear; }
 .sb-cable.on { stroke: var(--accent); }
 .sb-cable-drag { stroke: var(--text2); stroke-dasharray: 5 5; opacity: .9; }
 .sb-cable-drag[hidden] { display: none; }
-.sb-cable-x:not(.on) { display: none; }
-.sb-cable-x { position: absolute; width: 20px; height: 20px; margin: -10px 0 0 -10px; padding: 0; border-radius: 50%; pointer-events: auto;
-  border: 1px solid var(--line2); background: var(--panel); color: var(--text2); font-size: 13px; line-height: 1; cursor: pointer; }
+.sb-cable-hit { fill: none; stroke: transparent; stroke-width: 16; pointer-events: stroke; cursor: pointer; }
+.sb-cable-x[hidden] { display: none; }
+.sb-cable-x { position: absolute; width: 26px; height: 26px; margin: -13px 0 0 -13px; z-index: 4; font-size: 16px; padding: 0; border-radius: 50%; pointer-events: auto;
+  border: 1px solid var(--accent); background: var(--panel); color: var(--text); line-height: 1; cursor: pointer; }
 .sb-cable-x:hover, .sb-cable-x:focus-visible { border-color: var(--accent); color: var(--text); }
 @media (max-width: 900px) { .sb-tracklist { overflow-y: auto; } .sb-patch { grid-template-columns: minmax(0, 1fr) 72px minmax(0, 0.9fr); } }
