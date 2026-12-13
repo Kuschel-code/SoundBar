@@ -395,6 +395,11 @@ previous = "Previous page"
 next = "Next page"
 input_output = "Input / Output"
 empty = "No inputs or outputs match the filters."
+inspector = "Selected input"
+active_sends = "Active sends: {n}"
+level_per_output = "Level per output"
+clear_row = "Clear row"
+send_to_all = "Send to all"
 
 [ui.vm_import]
 invalid_file = "Could not read the XML settings file."

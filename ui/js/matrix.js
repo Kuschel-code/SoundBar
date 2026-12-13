@@ -10,6 +10,9 @@ export function matrixPage(items, query, from, size) {
   return { items: matches.slice(offset, offset + size), offset, total: matches.length };
 }
 
+// Number of outputs an input is sent to (removed outputs do not count).
+export const activeSends = (buses, isOn) => buses.filter((bus) => !bus.removed && isOn(bus)).length;
+
 export function renderMatrix(scope, { store, strips, buses, hub, matrixView }) {
   const view = matrixView;
   const content = h('div', { class: 'sb-matrix-wrap sb-scroll', tabindex: 0, role: 'region',
@@ -18,6 +21,48 @@ export function renderMatrix(scope, { store, strips, buses, hub, matrixView }) {
   const cellScope = new Scope();
   scope.add(() => cellScope.dispose());
   const limit = { strip: 16, bus: 8 };
+  const inspectorScope = new Scope();
+  scope.add(() => inspectorScope.dispose());
+  const inspector = h('aside', { class: 'sb-matrix-inspector sb-scroll', 'aria-label': t('ui.matrix.inspector') });
+  let shown = null;  // input the inspector is built for
+  const routeOf = (strip, bus) => `strip[${strip.index}].route[${bus.index}]`;
+
+  // The selected input: its row is marked and the inspector on the right shows its sends.
+  function drawInspector(strip) {
+    inspectorScope.dispose();
+    shown = strip.index;
+    const outs = buses.filter((bus) => !bus.removed).map((bus) => ({ ...bus, name: busName(store, bus) }));
+    const count = h('div', { class: 'sb-hint', role: 'status' });
+    const refresh = () => { count.textContent = t('ui.matrix.active_sends', { n: activeSends(outs, (bus) => store.get(routeOf(strip, bus), false)) }); };
+    const sends = outs.map((bus) => {
+      const level = levelBar(store, `strip[${strip.index}].layer[${bus.index}]`, { label: `${t('ui.console.level')} · ${bus.name}` });
+      const row = h('div', { class: 'sb-matrix-send' }, h('span', { class: 'sb-ellipsis' }, bus.name), level.el);
+      inspectorScope.add(level.dispose);
+      inspectorScope.add(store.watch(routeOf(strip, bus), (on) => { row.classList.toggle('is-off', !on); refresh(); }));
+      return row;
+    });
+    const setAll = (on) => { for (const bus of outs) store.set(routeOf(strip, bus), on); };
+    inspector.replaceChildren(
+      h('h2', { class: 'sb-insp-title' }, h('bdi', null, stripName(store, strip))), count,
+      h('h3', { class: 'sb-label' }, t('ui.matrix.level_per_output')), ...sends,
+      h('div', { class: 'sb-row-3' },
+        h('button', { type: 'button', class: 'sb-btn', onclick: () => setAll(false) }, t('ui.matrix.clear_row')),
+        h('button', { type: 'button', class: 'sb-btn', onclick: () => setAll(true) }, t('ui.matrix.send_to_all'))));
+  }
+  function select(index, inputs) {
+    const strip = inputs.find((s) => s.index === index) || inputs[0];
+    if (!strip) return;
+    view.selected = strip.index;
+    for (const row of content.querySelectorAll('tbody tr')) row.classList.toggle('is-selected', Number(row.dataset.strip) === strip.index);
+    if (shown !== strip.index) drawInspector(strip);
+  }
+  let visibleInputs = [];
+  const pick = (event) => {
+    const row = event.target.closest?.('tbody tr[data-strip]');
+    if (row && Number(row.dataset.strip) !== view.selected) select(Number(row.dataset.strip), visibleInputs);
+  };
+  content.addEventListener('click', pick);
+  content.addEventListener('focusin', pick);
 
   const inputFilters = (kind, label) => {
     const field = h('input', { class: 'sb-search', type: 'search', 'aria-label': label,
@@ -81,19 +126,25 @@ export function renderMatrix(scope, { store, strips, buses, hub, matrixView }) {
     const outputs = page('bus', buses, busName);
     if (!inputs.length || !outputs.length) {
       content.replaceChildren(h('p', { class: 'sb-empty', role: 'status' }, t('ui.matrix.empty')));
+      inspectorScope.dispose();
+      inspector.replaceChildren();
+      shown = null;
       return;
     }
     const heading = h('thead', null, h('tr', null,
       h('th', { scope: 'col', class: 'sb-matrix-corner' }, t('ui.matrix.input_output')),
       outputs.map((bus) => trackHeading('bus', bus))));
-    const rows = h('tbody', null, inputs.map((strip) => h('tr', null,
+    const rows = h('tbody', null, inputs.map((strip) => h('tr', { 'data-strip': String(strip.index) },
       trackHeading('strip', strip), outputs.map((bus) => crossing(strip, bus)))));
     content.replaceChildren(h('table', { class: 'sb-matrix' }, heading, rows));
+    visibleInputs = inputs;
+    select(view.selected, inputs);
   }
 
   const filters = [inputFilters('strip', t('ui.matrix.filter_inputs')), inputFilters('bus', t('ui.matrix.filter_outputs'))];
   scope.add(store.watch('ui.track_order', draw));
   return h('section', { class: 'sb-routing' }, h('header', { class: 'sb-matrix-header' },
     h('h1', null, t('ui.nav.matrix')), h('p', { class: 'sb-matrix-sub' }, t('ui.welcome.matrix_desc')),
-    h('div', { class: 'sb-matrix-filters' }, filters)), content);
+    h('div', { class: 'sb-matrix-filters' }, filters)),
+    h('div', { class: 'sb-matrix-body' }, content, inspector));
 }
