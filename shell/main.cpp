@@ -113,8 +113,8 @@ bool ensure_engine(int& port, std::string& token, std::wstring& error) {
 }
 
 // Fixed window size in 96-DPI pixels, scaled to the monitor and kept inside its work area.
-constexpr int kBaseWidth = 1440;
-constexpr int kBaseHeight = 900;
+constexpr int kBaseWidth = 1700;
+constexpr int kBaseHeight = 930;
 
 SIZE window_size(UINT dpi, const RECT& work) {
     SIZE s{MulDiv(kBaseWidth, static_cast<int>(dpi), 96), MulDiv(kBaseHeight, static_cast<int>(dpi), 96)};
