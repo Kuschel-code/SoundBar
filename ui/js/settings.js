@@ -446,7 +446,7 @@ function updatesGroup(scope, ctx) {
   const version = h('p', { class: 'sb-mono' }, '…');
   conn.request('update', { action: 'status' }).then((s) => { version.textContent = t('ui.update.current', { version: s.current || ctx.status.version || '' }); });
   return group(t('ui.update.title'), version, info, notes, actions,
-    paramRows(scope, ctx, ['update'], { exclude: ['update.repo', 'update.skip', 'update.wifi_only', 'update.window', 'update.proxy', 'update.restart', 'update.delta'] }));
+    paramRows(scope, ctx, ['update'], { exclude: ['update.repo', 'update.skip', 'update.wifi_only', 'update.proxy', 'update.delta'] }));
 }
 
 function profilesGroup(scope, ctx) {

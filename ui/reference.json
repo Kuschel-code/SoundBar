@@ -488,7 +488,7 @@
   {"kind": "parameter", "id": "scene.store_features", "name": "Store feature switches too", "group": "group.scene"},
   {"kind": "parameter", "id": "update.repo", "name": "GitHub repository", "group": "group.update"},
   {"kind": "parameter", "id": "update.channel", "name": "Channel", "group": "group.update", "values": {"stable": "Stable", "beta": "Beta", "nightly": "Nightly"}},
-  {"kind": "parameter", "id": "update.mode", "name": "Mode", "description": "auto: SoundBar looks for a new version at every start and installs it at once (settings stay)", "group": "group.update", "values": {"auto": "install automatically", "download": "download and ask", "notify": "notify only", "off": "off"}},
+  {"kind": "parameter", "id": "update.mode", "name": "Mode", "description": "auto: SoundBar looks for new versions at every start and while running, and installs them by itself (settings stay)", "group": "group.update", "values": {"auto": "install automatically", "download": "download and ask", "notify": "notify only", "off": "off"}},
   {"kind": "parameter", "id": "update.interval_h", "name": "Check interval", "group": "group.update", "unit": "h", "range": [1, 168]},
   {"kind": "parameter", "id": "update.skip", "name": "Skipped version", "group": "group.update"},
   {"kind": "parameter", "id": "update.wifi_only", "name": "Only on unmetered Wi-Fi/LAN", "group": "group.update"},

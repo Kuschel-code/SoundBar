@@ -1128,7 +1128,7 @@
   "param.update.interval_h": "Check interval",
   "param.update.max_attempts": "Start attempts",
   "param.update.mode": "Mode",
-  "param.update.mode.note": "auto: SoundBar looks for a new version at every start and installs it at once (settings stay)",
+  "param.update.mode.note": "auto: SoundBar looks for new versions at every start and while running, and installs them by itself (settings stay)",
   "param.update.proxy": "Proxy",
   "param.update.proxy.note": "empty = Windows setting",
   "param.update.repo": "GitHub repository",

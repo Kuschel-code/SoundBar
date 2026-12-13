@@ -1,7 +1,10 @@
 #include "sb/engine/updater.hpp"
 
+#include <algorithm>
 #include <chrono>
+#include <ctime>
 #include <filesystem>
+#include <cstdio>
 #include <fstream>
 #include <sstream>
 
@@ -23,6 +26,26 @@ namespace fs = std::filesystem;
 namespace {
 std::uint64_t now_s() {
     return static_cast<std::uint64_t>(std::chrono::duration_cast<std::chrono::seconds>(std::chrono::system_clock::now().time_since_epoch()).count());
+}
+
+// "HH:MM-HH:MM" in local time, also over midnight ("22:00-04:00"). Empty or unreadable = any time.
+bool in_window(const std::string& window, int minute_of_day) {
+    int a = 0, b = 0, c = 0, d = 0;
+    if (window.empty() || std::sscanf(window.c_str(), "%d:%d-%d:%d", &a, &b, &c, &d) != 4) return true;
+    const int from = a * 60 + b, to = c * 60 + d;
+    if (from == to) return true;
+    return from < to ? (minute_of_day >= from && minute_of_day < to) : (minute_of_day >= from || minute_of_day < to);
+}
+
+int local_minute_of_day() {
+    const std::time_t t = std::time(nullptr);
+    std::tm tm{};
+#ifdef _WIN32
+    localtime_s(&tm, &t);
+#else
+    localtime_r(&t, &tm);
+#endif
+    return tm.tm_hour * 60 + tm.tm_min;
 }
 }  // namespace
 
@@ -73,9 +96,28 @@ void Updater::loop() {
             }
             startup = false;
         }
+        // Later during the session: in mode "auto" a newer version is installed inside the time window, either at once
+        // ("restart = now") or when SoundBar is closed ("restart = exit": downloaded and verified now, started on exit).
+        if (!startup) {
+            std::string version;
+            if (auto_due(settings_(), version)) {
+                remember_tried(version);
+                install_async(settings_().restart == "now");
+            }
+        }
         std::unique_lock<std::mutex> lk(mutex_);
         cv_.wait_for(lk, std::chrono::seconds(30), [this] { return !run_.load() || check_now_.load(); });
     }
+}
+
+bool Updater::auto_due(const UpdateSettings& s, std::string& version) {
+    if (s.mode != "auto" || !in_window(s.window, local_minute_of_day())) return false;
+    {
+        std::lock_guard<std::mutex> lk(mutex_);
+        if (!available_ || installing_ || checking_ || latest_.empty()) return false;
+        version = latest_;
+    }
+    return !tried_before(version);
 }
 
 bool Updater::tried_before(const std::string& version) const {
@@ -156,7 +198,7 @@ void Updater::check() {
     checked_at_ = now_s();
 }
 
-void Updater::install_async() {
+void Updater::install_async(bool start_now) {
     {
         std::lock_guard<std::mutex> lk(mutex_);
         if (installing_ || !available_) return;
@@ -165,10 +207,41 @@ void Updater::install_async() {
         stage_ = "download";
     }
     if (worker_.joinable()) worker_.join();
-    worker_ = std::thread([this] { install(); });
+    worker_ = std::thread([this, start_now] { install(start_now); });
 }
 
-void Updater::install() {
+bool Updater::launch(const fs::path& file, std::string& error) {
+#ifdef _WIN32
+    const std::wstring w = file.wstring();
+    // In-place update: the installer closes SoundBar, replaces the program files (settings live in the user profile and
+    // stay), and /update=1 makes it start SoundBar again. Windows asks once for administrator approval.
+    const auto rc = reinterpret_cast<INT_PTR>(ShellExecuteW(nullptr, L"open", w.c_str(), L"/SILENT /SUPPRESSMSGBOXES /NORESTART /CLOSEAPPLICATIONS /update=1", nullptr, SW_SHOWNORMAL));
+    if (rc <= 32) {
+        error = "the installer could not be started";
+        return false;
+    }
+    return true;
+#else
+    (void)file;
+    error = "installing updates works on Windows only";
+    return false;
+#endif
+}
+
+void Updater::run_pending_on_exit() {
+    fs::path file;
+    {
+        std::lock_guard<std::mutex> lk(mutex_);
+        file = prepared_;
+        prepared_.clear();
+    }
+    std::error_code ec;
+    if (file.empty() || !fs::exists(file, ec)) return;
+    std::string error;
+    launch(file, error);
+}
+
+void Updater::install(bool start_now) {
     std::string error;
     try {
         std::string url, sums_url, sig_url, name;
@@ -212,19 +285,19 @@ void Updater::install() {
             fs::remove(file, ec);
             throw Error("the downloaded installer has the wrong checksum – discarded");
         }
+        if (!start_now) {  // keep it ready: SoundBar starts it when it is closed
+            std::lock_guard<std::mutex> lk(mutex_);
+            prepared_ = file;
+            stage_ = "ready";
+            installing_ = false;
+            return;
+        }
         {
             std::lock_guard<std::mutex> lk(mutex_);
             stage_ = "start";
         }
-#ifdef _WIN32
-        const std::wstring w = file.wstring();
-        // In-place update: the installer closes SoundBar, replaces the program files (settings live in the user profile and
-        // stay), and /update=1 makes it start SoundBar again. Windows asks once for administrator approval.
-        const auto rc = reinterpret_cast<INT_PTR>(ShellExecuteW(nullptr, L"open", w.c_str(), L"/SILENT /SUPPRESSMSGBOXES /NORESTART /CLOSEAPPLICATIONS /update=1", nullptr, SW_SHOWNORMAL));
-        if (rc <= 32) throw Error("the installer could not be started");
-#else
-        throw Error("installing updates works on Windows only");
-#endif
+        std::string launch_error;
+        if (!launch(file, launch_error)) throw Error(launch_error);
     } catch (const std::exception& e) {
         error = e.what();
     }

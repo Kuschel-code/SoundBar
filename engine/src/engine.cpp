@@ -217,7 +217,7 @@ bool Engine::start(std::string& error) {
         if (!repo.empty()) ao.repo = repo;
         apps_ = std::make_unique<AppManager>(ao);
         apps_->start();
-        if (opt_.fetch_catalog) {  // SoundBar's own updates: look at the releases now and then, install only on request
+        if (opt_.fetch_catalog) {  // SoundBar's own updates: look at the releases now and then; in mode "auto" install by itself, otherwise only on request
             updater_ = std::make_unique<Updater>(opt_.version, opt_.release_pubkey, opt_.apps_root.parent_path() / "downloads", [this] {
                 std::lock_guard<std::recursive_mutex> lock(lock_);
                 UpdateSettings s;
@@ -226,6 +226,9 @@ bool Engine::start(std::string& error) {
                 s.mode = as_str(store_->get("update.mode"));
                 s.skipped = as_str(store_->get("update.skip"));
                 s.interval_h = as_int(store_->get("update.interval_h"), 6);
+                s.restart = as_str(store_->get("update.restart"));
+                s.window = as_str(store_->get("update.window"));
+                if (s.restart.empty()) s.restart = "exit";
                 if (s.channel.empty()) s.channel = "stable";
                 return s;
             });
@@ -280,7 +283,10 @@ void Engine::stop() {
     latency_cancel_.store(true);
     if (scene_fade_.joinable()) scene_fade_.join();
     if (latency_thread_.joinable()) latency_thread_.join();
-    if (updater_) updater_->stop();  // its thread reads parameters under lock_
+    if (updater_) {
+        updater_->stop();  // its thread reads parameters under lock_
+        updater_->run_pending_on_exit();  // an update that was downloaded and verified during the session (restart = exit)
+    }
     if (saver_.joinable()) saver_.join();
     hotkeys_.stop();
     stop_device_test();
