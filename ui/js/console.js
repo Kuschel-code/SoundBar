@@ -12,6 +12,8 @@ import { reveal } from './motion.js';
 import { trackAppIcon } from './app-icon.js';
 import { cassette } from './cassette.js';
 
+const RAIL = ['#e0875f', '#7fa7e8', '#5cc08a', '#e0b050', '#c77fa8', '#4fb8c4', '#9a86d8'];  // channel colors of the Pro design
+
 export function layoutInfo(store, counts) {
   const strips = [], buses = [];
   let hw = 0, vin = 0, a = 0, b = 0;
@@ -367,6 +369,7 @@ function trackRow(scope, ctx, kind, item, select) {
     h('div', { class: 'sb-track-btns' },
       bind(scope, toggle(store, k('mute'), 'M', { cls: 'sb-m', title: t('ui.console.mute') })),
       isStrip ? bind(scope, toggle(store, k('solo'), 'S', { cls: 'sb-s', title: t('ui.console.solo') })) : null));
+  row.style.setProperty('--rail', isStrip ? RAIL[item.index % RAIL.length] : 'var(--accent)');
   row.addEventListener('pointerdown', () => select(kind, item.index), true);
   row.addEventListener('keydown', (e) => { if ((e.key === 'Enter' || e.key === ' ') && e.target === row) { select(kind, item.index); e.preventDefault(); } });
   return row;
