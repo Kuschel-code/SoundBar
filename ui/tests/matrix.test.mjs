@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { matrixPage } from '../js/matrix.js';
+import { matrixPage, activeSends } from '../js/matrix.js';
 
 test('matrix keeps stored strip IDs and excludes removed tracks', () => {
   const page = matrixPage([
@@ -20,4 +20,11 @@ test('matrix pages large layouts and adjusts an offset after removal', () => {
   const filtered = matrixPage(buses, '18', 8, 8);
   assert.equal(filtered.offset, 0);
   assert.deepEqual(filtered.items.map(({ index }) => index), [18]);
+});
+
+test('active sends count the routed outputs and skip removed ones', () => {
+  const buses = [{ index: 0 }, { index: 1 }, { index: 2, removed: true }, { index: 3 }];
+  assert.equal(activeSends(buses, (bus) => bus.index !== 3), 2);
+  assert.equal(activeSends(buses, () => true), 3);
+  assert.equal(activeSends([], () => true), 0);
 });

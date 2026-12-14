@@ -170,7 +170,16 @@ h3 { margin: 12px 0 4px; }
 .sb-matrix-page button:disabled { visibility: hidden; }
 .sb-matrix-page output { min-width: 8ch; text-align: center; }
 [dir=rtl] .sb-matrix-page button { transform: scaleX(-1); }
-.sb-matrix-wrap { flex: 1; min-height: 0; overflow: auto; margin: 0 16px 16px; border: 1px solid var(--line); border-radius: 6px; background: var(--panel); }
+.sb-matrix-body { display: flex; flex: 1; min-height: 0; }
+.sb-matrix-inspector { flex: none; width: clamp(240px, 24vw, 340px); min-height: 0; margin: 0 16px 16px 0; padding: 16px; overflow-y: auto; border: 1px solid var(--line); border-radius: 6px; background: var(--panel); }
+.sb-matrix-inspector:empty { display: none; }
+.sb-matrix-send { display: grid; grid-template-columns: minmax(0, 7em) minmax(0, 1fr); align-items: center; gap: 8px; margin-block: 8px; font-size: 12px; }
+.sb-matrix-send.is-off { opacity: .45; }
+.sb-matrix-send .sb-bar-row > span:first-child { display: none; }
+.sb-matrix-inspector .sb-row-3 { margin-block-start: 16px; }
+.sb-matrix tbody tr.is-selected > th, .sb-matrix tbody tr.is-selected > td { background: color-mix(in srgb, var(--accent) 8%, var(--panel)); }
+.sb-matrix tbody tr.is-selected > th { box-shadow: inset 2px 0 0 var(--accent); }
+.sb-matrix-wrap { flex: 1; min-width: 0; min-height: 0; overflow: auto; margin: 0 16px 16px; border: 1px solid var(--line); border-radius: 6px; background: var(--panel); }
 .sb-matrix { border-collapse: separate; border-spacing: 0; table-layout: fixed; width: 100%; min-width: 760px; }
 .sb-matrix th, .sb-matrix td { border-bottom: 1px solid var(--line); border-inline-end: 1px solid var(--line); }
 .sb-matrix tr > :last-child { border-inline-end: 0; }
@@ -792,3 +801,5 @@ h3 { margin: 12px 0 4px; }
   border: 1px solid var(--accent); background: var(--panel); color: var(--text); line-height: 1; cursor: pointer; }
 .sb-cable-x:hover, .sb-cable-x:focus-visible { border-color: var(--accent); color: var(--text); }
 @media (max-width: 900px) { .sb-tracklist { overflow-y: auto; } .sb-patch { grid-template-columns: minmax(0, 1fr) 72px minmax(0, 0.9fr); } }
+
+@media (max-width: 900px) { .sb-matrix-body { flex-direction: column; } .sb-matrix-inspector { width: auto; margin: 0 16px 16px; max-height: 40vh; } }
