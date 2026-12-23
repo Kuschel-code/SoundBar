@@ -53,6 +53,10 @@ Name: "driver"; Description: "Install the SoundBar virtual audio devices (inputs
 Name: "driver"; Description: "Own virtual audio devices (optional, only in Windows test mode). Not needed: app sound works without a driver, and VB-CABLE gives you a virtual microphone"; GroupDescription: "Driver:"; Flags: unchecked
 #endif
 
+; Package names contain the version, so an update would leave the old ones behind.
+[InstallDelete]
+Type: files; Name: "{app}\bundled-apps\*.sbapp"
+
 [Files]
 Source: "{#SourceDir}\*"; DestDir: "{app}"; Flags: recursesubdirs createallsubdirs ignoreversion
 

@@ -1,6 +1,6 @@
 #pragma once
 // App Manager in the engine (docs/apps.md): signed catalog from GitHub, background installs through the
-// AppHost, enable/disable/remove, bundled apps on first start, language folders of installed apps.
+// AppHost, enable/disable/remove, bundled packages as an offline fallback, language folders of installed apps.
 
 #include <atomic>
 #include <filesystem>

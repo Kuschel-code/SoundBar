@@ -285,9 +285,9 @@ Like installing, into a new version folder. Then switch over: take the old modul
 - **Remove:** like "Off", then delete the version folder; keep the settings if wanted (default).
 - **Repair:** check all files against the manifest, download broken ones again.
 
-### 7.4 Preinstalled apps
+### 7.4 Bundled packages
 
-The installer puts the packages of Macro Buttons, Device Checker, ASIO Bridge and Voicemeeter Import into `Program Files\SoundBar\bundled-apps\`. At the first start the App Manager installs them from these packages (without internet). After that they are updated through the catalog like all apps and can be removed.
+Nothing is installed at the first start. The installer puts the packages of Language Pack, DJ Decks, Soundboard and Noise Filter into `Program Files\SoundBar\bundled-apps\` (an update replaces them), so these apps can be installed without internet. After that they are updated through the catalog like all apps and can be removed.
 
 ### 7.5 SoundBar updates and apps
 
