@@ -25,8 +25,11 @@ function Check([string]$name, [string]$question) {
 
 Note "SoundBar self-test $(Get-Date -Format s)"
 Note ("Windows: {0} build {1}" -f (Get-CimInstance Win32_OperatingSystem).Caption, [Environment]::OSVersion.Version.Build)
-Note ("Secure Boot: {0}  Test mode: {1}" -f $(try { Confirm-SecureBootUEFI } catch { 'unknown' }),
-  $((bcdedit /enum '{current}' 2>$null | Select-String -Quiet 'testsigning\s+Yes')))
+# From the registry: Confirm-SecureBootUEFI and bcdedit need admin rights, the self-test runs without them.
+$control = 'HKLM:\SYSTEM\CurrentControlSet\Control'
+$secureBoot = (Get-ItemProperty "$control\SecureBoot\State" -ErrorAction SilentlyContinue).UEFISecureBootEnabled
+Note ("Secure Boot: {0}  Test mode: {1}" -f $(if ($null -eq $secureBoot) { 'unknown' } else { $secureBoot -eq 1 }),
+  ((Get-ItemProperty $control).SystemStartOptions -match '\bTESTSIGNING\b'))
 
 # --- Installation ------------------------------------------------------------
 $app = Split-Path -Parent $PSScriptRoot
@@ -58,9 +61,16 @@ foreach ($k in $asio) { Note "  $($k.PSChildName)" }
 # --- Engine ------------------------------------------------------------------
 $state = Join-Path $env:LOCALAPPDATA 'SoundBar\state'
 $info = Join-Path $state 'control.json'
+$engineOut = Join-Path ([IO.Path]::GetTempPath()) 'soundbar-selftest-engine.log'
+$engineErr = "$engineOut.err"
+$started = $false
 if (-not (Get-Process soundbar-engine -ErrorAction SilentlyContinue)) {
   Note "Engine not running - starting it."
-  if (Test-Path $engineExe) { Start-Process $engineExe -WindowStyle Hidden; Start-Sleep 4 }
+  if (Test-Path $engineExe) {
+    Start-Process $engineExe -WindowStyle Hidden -RedirectStandardOutput $engineOut -RedirectStandardError $engineErr
+    $started = $true
+    Start-Sleep 4
+  }
 }
 if (-not (Test-Path $info)) { Note "ERROR: $info missing - the engine did not start."; }
 else {
@@ -93,6 +103,12 @@ else {
     $dev = Req @{ op = 'devices' }
     Note "Devices: $(@($dev.devices).Count)"
     foreach ($d in $dev.devices) { Note ("  [{0} {1}] {2}" -f $d.api, $d.dir, $d.name) }
+    if ($dev.devices | Where-Object { $_.dir -eq 'out' -and $_.virtual -and $_.name -eq $st.master.device }) {
+      Note "WARNING: A1 plays into the virtual device '$($st.master.device)', not directly into speakers. Choose the speakers on A1."
+    }
+    if ($st.driver.endpoints -eq 0 -and $st.driver.vb_cable -eq 0) {
+      Note 'WARNING: no virtual cable found. Other apps cannot record bus B1 (virtual microphone) until one is installed, e.g. VB-CABLE.'
+    }
 
     Write-Host "`nTest tone: 2 seconds, 1 kHz at -20 dB on the default output."
     $r = Req @{ op = 'device_test'; action = 'start'; dir = 'out'; device = ''; tone_hz = 1000; level_db = -20 }
@@ -126,8 +142,10 @@ else {
     $tcp.Close()
   } catch { Note "ERROR talking to the engine: $($_.Exception.Message)" }
 }
-$log = Join-Path $state 'engine.log'
-if (Test-Path $log) { Note "`n--- last engine log lines ---"; Get-Content $log -Tail 40 | ForEach-Object { Note $_ } }
+if ($started) {
+  Note "`n--- engine output ---"
+  Get-Content $engineOut, $engineErr -Tail 40 -ErrorAction SilentlyContinue | ForEach-Object { Note $_ }
+}
 
 Note "`n--- Hardware checks already performed ---"
 Write-Host 'Choose skipped for anything you have not tried yet.'

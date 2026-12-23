@@ -639,7 +639,7 @@ Channel (stable/beta/nightly), mode (install automatically / download and ask / 
 | `C:\ProgramData\SoundBar\` | `install-state.json` (helper), driver state |
 | `%APPDATA%\SoundBar\` | `settings.json`, `profiles\`, `scenes\`, `presets\`, `themes\`, `midi\`, `macros\` |
 | `%LOCALAPPDATA%\SoundBar\` | `devices.json` (machine-specific device binding), `state\` (autosave, handover), `logs\`, `diagnostics\`, `updates\`, `apps\` (installed apps per version incl. the language pack, catalog cache, downloads) |
-| `C:\Program Files\SoundBar\bundled-apps\` | app packages shipped with the installer (Macro Buttons, Device Checker, ASIO Bridge, Voicemeeter Import) |
+| `C:\Program Files\SoundBar\bundled-apps\` | app packages shipped with the installer for installing offline (Language Pack, DJ Decks, Soundboard, Noise Filter) |
 
 Profiles carry `format_version`; loading an older version migrates it and first creates `*.bak-<timestamp>`. **Voicemeeter XML import:** mapping through the data model's `vm` names, entries that cannot be mapped end up in an import report. Real sample files are needed for the implementation (open question, deviations.md).
 

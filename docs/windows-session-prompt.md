@@ -17,7 +17,7 @@ Things I want checked on this PC first:
 - The window has a fixed size, no Windows title bar, cannot be resized, and the top bar of the interface drags it (code: `shell/main.cpp`, `ui/js/app.js`).
 - Check that Spotify, Chrome and Discord appear in the device list while idle. Test capturing each program on Windows 11. Microsoft documents [process loopback from build 20348](https://learn.microsoft.com/en-us/samples/microsoft/windows-classic-samples/applicationloopbackaudio-sample/).
 - Settings are split into categories (`ui/js/settings.js`).
-- All languages appear under Settings → General → Language (the Language Pack is bundled in `bundled-apps/` and installed at the first start).
+- All languages appear under Settings → General → Language once the Language Pack is installed (choose a language on the welcome screen or install it in the App Manager; the package in `bundled-apps/` also works offline).
 - Audio path: bus A1 plays through my speakers; virtual microphone through VB-CABLE (bus B1 → "CABLE Input").
 
 Important rules: never touch or print the private release key; no downloads without asking me; ask before anything that publishes (releases, tags).
